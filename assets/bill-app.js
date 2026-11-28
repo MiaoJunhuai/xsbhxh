@@ -1958,7 +1958,7 @@ function lineCardHtml(r) {
       '<div class="q-line-sub">' +
         '<span>' + ESC(r.bill_date) + '</span>' +
         '<span>' + ESC(r.raid_type || '未填远征类型') + '</span>' +
-        '<span>找 <b>' + ESC(r.payee || r.owner_name || '—') + '</b> 结' + certTag(r.owner_certified) + '</span>' +
+        '<span>找 <b>' + ESC(r.payee || r.owner_name || '—') + '</b> 结</span>' +
       '</div>' +
     '</div>' +
     '<div class="q-line-amt">' +
