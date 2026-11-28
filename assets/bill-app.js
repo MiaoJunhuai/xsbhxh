@@ -336,6 +336,7 @@ function collectItems() {
       tax_mode: tm ? (tm.dataset.taxmode === 'face' ? 'face' : (tm.dataset.taxmode === 'none' ? 'none' : 'free')) : 'none',
       status: st && st.dataset.status === 'sell' ? 'sell' : 'claim',
       pool: mk && mk.dataset.milk === '1' ? 'milk' : 'general',
+      per_unit: !!(row.querySelector('.item-perunit-tax') && row.querySelector('.item-perunit-tax').checked),
       sort_no: i
     };
   }).filter(x => x.name || x.price_gold || x.price_rmb);
@@ -467,7 +468,7 @@ function applyBill(p, opts) {
       qty: it.qty != null ? String(it.qty) : '1',
       gold: it.price_gold ? String(it.price_gold) : '',
       rmb: it.price_rmb ? String(it.price_rmb) : '',
-      perUnit: !!it.perUnit,
+      perUnit: !!(it.per_unit || it.perUnit),   // 云端字段是 per_unit，本地缓存是 perUnit
       status: it.status === 'sell' ? 'sell' : 'claim',
       taxMode: it.tax_mode === 'none' ? 'none' : (it.tax_mode === 'face' ? 'face' : 'free'),
       unionTax: false,
@@ -1121,7 +1122,9 @@ function renderItemsTable(d) {
       '<td class="th-check">' + st + '</td>' +
       '<td class="th-check">' + pool + '</td>' +
       '<td class="th-check">' + tm + '</td>' +
-      '<td class="th-check"><span class="bm-box"></span></td>' +
+      '<td class="th-check">' + (it.per_unit
+        ? '<span class="bm-box bm-box-on">✓</span>'
+        : '<span class="bm-box"></span>') + '</td>' +
       '<td class="bm-taxline">' + ESC(itemTaxText(it)) + '</td>' +
       '</tr>';
   }).join('');
