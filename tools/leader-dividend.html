@@ -1278,6 +1278,14 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     display: inline-flex; align-items: center; gap: 5px;
 }
 .bm-share-btn:hover { background: #0f766e; border-color: #0f766e; color: #fff; }
+
+/* 「上传云端」下面的备份提示 */
+.upload-hint {
+    margin: 10px 0 0; text-align: right; font-size: .74rem; line-height: 1.7;
+    color: #94a3b8;
+}
+.upload-hint b { color: #64748b; font-weight: 600; }
+.upload-hint-why { color: #b45309; }
 </style>
 </head>
 <body>
@@ -1747,6 +1755,10 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
             </span>
             <button class="action-btn" id="saveAndUploadBtn"><span data-icon="cloudUp" data-color="#636e72"></span>保存并上传</button>
         </div>
+        <p class="upload-hint" id="uploadHint">
+            <b>建议绑定一个本地文件夹做备份</b>：绑定后点「上传云端」会同时在本机也存一份 json。
+            <span class="upload-hint-why">测试版云端暂时没有容灾备份，自己多留一份更稳。</span>
+        </p>
 
         <div class="note">
                 <p>· 「奶补」物品的收益只分给主教 / 奶妈；「均分」物品按权重分给全员。</p>

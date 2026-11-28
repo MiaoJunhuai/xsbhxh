@@ -696,6 +696,61 @@ async function autoSaveLocal() {
   renderBillState();
 }
 
+/* 把账单写一份到用户选的文件夹（不弹窗、不报错，失败就算了） */
+async function saveLocalCopy(bill) {
+  if (!bill) return false;
+  const h = await ensureFolder(false);
+  if (!h) return false;
+  if (!ST.localId) ST.localId = uuid();
+  const name = billFileName(bill, ST.localId);
+  const payload = {
+    schema: 1,
+    localId: ST.localId,
+    cloudId: ST.cloudId || null,
+    savedAt: Date.now(),
+    bill: Object.assign({ public_id: ST.localId }, bill)
+  };
+  try {
+    const fh = await h.getFileHandle(name, { create: true });
+    const w = await fh.createWritable();
+    await w.write(JSON.stringify(payload, null, 2));
+    await w.close();
+    renderFolderName();
+    updateFolderBtn();
+    return true;
+  } catch (e) {
+    console.warn('[backup]', e);
+    return false;
+  }
+}
+
+/* 第一次上传前问一次：要不要绑定备份文件夹 */
+async function maybeAskBackupFolder() {
+  if (await ensureFolder(false)) return true;          // 已经绑过了
+  let asked = '';
+  try { asked = localStorage.getItem('xsb_ask_backup') || ''; } catch (e) {}
+  if (asked === 'no') return false;                    // 之前拒绝过，不再烦他
+  if (!window.showDirectoryPicker) return false;       // 浏览器不支持，跳过
+  if (navigator.webdriver || /noblock/.test(location.search)) return false;   // 自动化测试里不弹系统对话框
+
+  const want = confirm(
+    '要不要顺便绑定一个本地备份文件夹？\n\n' +
+    '绑定之后，每次点「上传云端」都会自动在本地也存一份 json。\n' +
+    '（云端是测试版，暂时没有容灾备份，自己多留一份更稳。）'
+  );
+  if (!want) {
+    try { localStorage.setItem('xsb_ask_backup', 'no'); } catch (e) {}
+    return false;
+  }
+  // 系统选目录对话框在无头环境里可能永远不返回，加个超时兜底
+  const h = await Promise.race([
+    pickLocalFolder().catch(() => null),
+    new Promise(r => setTimeout(() => r(null), 2500))
+  ]);
+  if (h) { try { localStorage.removeItem('xsb_ask_backup'); } catch (e) {} }
+  return !!h;
+}
+
 async function saveAndUpload() {
   const btn = $('saveAndUploadBtn');
   if (btn && btn.disabled) return;
@@ -721,6 +776,9 @@ async function saveAndUpload() {
       return;
     }
 
+    // 上传前问一次要不要绑定备份文件夹（问过就不再烦）
+    await maybeAskBackupFolder();
+
     // 2) 上传
     const payload = Object.assign({}, bill, { public_id: ST.localId });
     const res = await SB.rpc('bill_save', { p: payload });
@@ -732,9 +790,13 @@ async function saveAndUpload() {
     await Store.put({ localId: ST.localId, cloudId: res.id, uploadedAt: res.updated_at, updatedAt: Date.now(), bill });
     await Store.metaPut('lastBillId', ST.localId);
 
+    // 顺带存一份到本地文件夹（绑过才存）
+    const backedUp = await saveLocalCopy(bill);
+
     renderBillState(); renderSaveBtn();
     const left = (res.unsettled_gold || 0) + (res.unsettled_rmb || 0);
-    toast('已上传。现在队友可以在「查询账单」里查到了' + (left ? '' : '（全部已结清）'));
+    toast('已上传' + (backedUp ? '，本地也存了一份' : '') +
+          '。现在队友可以在「查询账单」里查到了' + (left ? '' : '（全部已结清）'));
   } catch (e) {
     console.error('[bill_save]', e);
     toast(e.message || '上传失败，本地已保存', 'err');
