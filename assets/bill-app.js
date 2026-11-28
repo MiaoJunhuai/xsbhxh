@@ -691,6 +691,7 @@ async function autoSaveLocal() {
     bill
   };
   await Store.put(rec);
+  await Store.metaPut('lastBillId', ST.localId);   // 记下这次草稿，下次打开能找回
   ST.dirty = false;         // 本地存好了
   // cloudDirty 不能清 —— 云端还是旧版
   renderSaveBtn();
@@ -2950,8 +2951,8 @@ async function offerRestoreDraft() {
     const b = rec.bill;
     if (!b.members || !b.members.length) return;
 
-    ST.localId = rec.localId;
-    ST.cloudId = rec.cloudId || null;
+    // 注意：这里绝对不能提前设 ST.localId / ST.cloudId
+    // 否则用户不点「继续编辑上次的账单」，直接改内容上传，就会覆盖上次那条
     const p = $('billState');
     if (!p) return;
     p.style.display = '';
