@@ -643,6 +643,33 @@ function newBlankBill(skipConfirm) {
  * 8. 保存 / 上传
  * ============================================================ */
 let saveTimer = null;
+/* 轻量表单快照：只读 DOM，不触发重算。用来兜底发现「没冒泡上来」的改动 */
+function formSnapshot() {
+  try {
+    const parts = [];
+    $$('.item-row', itemsContainer).forEach(r => {
+      const q = (sel) => { const el = r.querySelector(sel); return el ? (el.value !== undefined ? el.value : '') : ''; };
+      const ds = (sel, attr) => { const el = r.querySelector(sel); return el && el.dataset ? (el.dataset[attr] || '') : ''; };
+      parts.push([q('.item-name-input'), q('.item-quantity-input'), q('.item-gold-input'), q('.item-rmb-input'),
+                  ds('.status-switch', 'status'), ds('.taxmode-switch', 'taxmode'), ds('.milk-switch', 'milk')].join('|'));
+    });
+    $$('tr.g-person-row', generalPeopleBody).forEach(r => {
+      const q = (sel) => { const el = r.querySelector(sel); return el ? el.value : ''; };
+      parts.push([q('.g-name-input'), q('.g-job-select'), q('.g-weight-input'),
+                  r.dataset.team || '', r.dataset.leader || '', r.dataset.chief || ''].join('|'));
+    });
+    $$('tr', fixedPeopleBody).forEach(r => {
+      const n = r.querySelector('.f-name-input');
+      if (!n) return;
+      parts.push([n.value, r.querySelector('.f-gold-input').value, r.querySelector('.f-rmb-input').value].join('|'));
+    });
+    const md = $('missionDate'), mt = $('missionType'), gr = $('goldRate');
+    parts.push([md ? md.value : '', mt ? mt.value : '', gr ? gr.value : '',
+                (typeof payMode !== 'undefined' ? payMode : '')].join('|'));
+    return parts.join('\n');
+  } catch (e) { return ''; }
+}
+
 function markDirty() {
   ST.dirty = true;
   ST.cloudDirty = true;   // 只要改过，云端就跟本地不一样了
@@ -2608,19 +2635,38 @@ function bindEvents() {
   // 编辑页任何输入都标记「有改动」，顺手自动存本地
   const paneEdit = $('paneEdit');
   if (paneEdit) {
+    const isNoise = (t) => {
+      if (!t) return true;
+      if (t.closest('#actionButtons')) return true;   // 截图 / 保存 / 目录
+      if (t.closest('#billState')) return true;       // 在查询页打开 / 新建空白账单
+      if (t.closest('.tax-info-wrap')) return true;   // 税费说明浮窗
+      return false;
+    };
     paneEdit.addEventListener('input', (ev) => {
-      const t = ev.target;
-      if (!t) return;
-      if (t.closest('#actionButtons')) return;
+      if (isNoise(ev.target)) return;
       markDirty();
     });
     paneEdit.addEventListener('change', (ev) => {
-      const t = ev.target;
-      if (!t) return;
-      if (t.closest('#actionButtons')) return;
+      if (isNoise(ev.target)) return;
       markDirty();
     });
+    // 滑块（可领/待售、均分/奶补、交易税）和下拉、增删行都只有 click，没有 input/change
+    paneEdit.addEventListener('click', (ev) => {
+      if (isNoise(ev.target)) return;
+      const hit = ev.target.closest(
+        '.status-switch, .milk-switch, .taxmode-switch, .del-switch, ' +
+        '.pay-opt, .mode-btn, .view-switch, .remove-g-person, .remove-f-person, ' +
+        '.add-person-btn, #addItemBtn, #addGeneralPersonBtn, #addFixedPersonBtn, ' +
+        '#clearGeneralPeopleBtn, #clearFixedPeopleBtn');
+      if (hit) markDirty();
+    });
   }
+
+  // 队伍窗口 / 团长窗口确认后也算改动（它们改的是 dataset，不冒泡）
+  ['confirmTeamBtn', 'confirmChiefBtn'].forEach(id => {
+    const b = $(id);
+    if (b) b.addEventListener('click', () => setTimeout(markDirty, 120));
+  });
 
   // 查询：来源切换 / 过滤 / 刷新 / 文件夹
   $$('.q-src-btn').forEach(b => b.addEventListener('click', () => switchQSource(b.dataset.src)));
