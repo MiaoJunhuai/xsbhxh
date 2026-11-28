@@ -1292,6 +1292,24 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     display: inline-flex; align-items: center; justify-content: center;
     font-size: .7rem; font-weight: 900; line-height: 1;
 }
+
+/* 历史版本面板 */
+.bm-history {
+    border-top: 1px solid #eef2f7; background: #fbfcff; padding: 12px 18px 14px; flex: none;
+    max-height: 42vh; overflow-y: auto;
+}
+.bm-history-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.bm-history-head b { font-size: .86rem; color: #2d3436; }
+.bm-history-head .bm-close { margin-left: auto; }
+.bm-history-list { display: flex; flex-direction: column; gap: 8px; }
+.bm-history-row {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    background: #fff; border: 1px solid #e8edf4; border-radius: 10px; padding: 9px 12px;
+}
+.bm-history-info { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bm-history-info b { font-size: .84rem; color: #2d3436; }
+.bm-history-info span { font-size: .76rem; color: #64748b; }
+.bm-history-when { color: #94a3b8 !important; font-size: .72rem !important; }
 </style>
 </head>
 <body>

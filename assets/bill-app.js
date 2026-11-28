@@ -858,6 +858,68 @@ function closeBill() {
   ST.sessCode = null;   // 队长模式只在这一次有效
 }
 
+/* 历史版本：列出这张账单被覆盖过几次，可以挑一版导回编辑页 */
+async function openHistory(d) {
+  let rows = [];
+  try {
+    const res = await SB.rpc('bill_history_list', { p_bill_id: d.id });
+    rows = (res && res.rows) || [];
+  } catch (e) {
+    toast(e.message || '读不到历史版本', 'err');
+    return;
+  }
+
+  const modal = $('billModal');
+  const box = modal ? modal.querySelector('.bill-modal-box') : null;
+  if (!box) return;
+
+  const old = $('bmHistoryPanel');
+  if (old) old.remove();
+
+  const panel = document.createElement('div');
+  panel.id = 'bmHistoryPanel';
+  panel.className = 'bm-history';
+  panel.innerHTML =
+    '<div class="bm-history-head"><b>历史版本（' + rows.length + ' 版）</b>' +
+    '<button type="button" class="bm-close" id="bmHistClose" style="width:26px;height:26px;font-size:.95rem;">✕</button></div>' +
+    (rows.length
+      ? '<div class="bm-history-list">' + rows.map((r, i) => {
+          const when = shortTime(r.saved_at);
+          const day = r.bill_date ? String(r.bill_date).slice(0, 10) : '—';
+          return '<div class="bm-history-row">' +
+            '<div class="bm-history-info"><b>第 ' + (rows.length - i) + ' 版</b>' +
+              '<span>' + ESC(day) + ' · ' + ESC(r.raid_type || '未填远征') + ' · ' + (r.member_count || 0) + ' 人</span>' +
+              '<span class="bm-history-when">被覆盖于 ' + ESC(when) + '</span>' +
+            '</div>' +
+            '<button type="button" class="bm-mini" data-hist="' + r.history_id + '">导回编辑页</button>' +
+            '</div>';
+        }).join('') + '</div>'
+      : '<p class="bm-hint" style="margin:0;">还没有历史版本。以后再覆盖这张账单，旧版本会自动存在这里。</p>') +
+    '<p class="bm-hint" style="margin:10px 0 0;">「导回编辑页」只是把那一版填进编辑页，确认无误后再点「上传改动」才会真正覆盖云端。</p>';
+
+  box.appendChild(panel);
+
+  $('bmHistClose').addEventListener('click', () => panel.remove());
+  $$('[data-hist]', panel).forEach(b => {
+    b.addEventListener('click', async () => {
+      try {
+        busy(b, true, '读取中…');
+        const r = await SB.rpc('bill_history_get', { p_history_id: parseInt(b.dataset.hist, 10) });
+        if (!r || !r.ok) throw new Error('读不到这一版');
+        panel.remove();
+        closeBill();
+        switchPane('edit');
+        const okk = applyBill(Object.assign({ public_id: r.public_id }, r.payload || {}), { cloudDirty: true });
+        if (okk) toast('已把第 ' + (r.bill_date || '') + ' 那一版导回编辑页，确认后点「上传改动」');
+        else toast('这一版的数据读不出来', 'err');
+      } catch (e) {
+        toast(e.message || '导入失败', 'err');
+        busy(b, false);
+      }
+    });
+  });
+}
+
 function billLink(id) {
   return location.origin + location.pathname + '?bill=' + encodeURIComponent(id);
 }
@@ -959,6 +1021,9 @@ function renderBillDetail(d) {
     bar.push('<button type="button" class="auth-mini primary" id="bmEditBtn" style="padding:5px 13px;">编辑这张账单</button>');
     bar.push('<button type="button" class="auth-mini" id="bmDeleteBtn" style="padding:5px 13px;">删除</button>');
   }
+  if (d.is_owner) {
+    bar.push('<button type="button" class="auth-mini" id="bmHistoryBtn" style="padding:5px 13px;" title="这张账单被覆盖过的旧版本，可以翻回去">历史版本</button>');
+  }
   bar.push('<span class="bm-bar-push"></span>');
   bar.push('<button type="button" class="auth-mini bm-share-btn" id="bmShotBtn" title="把整张账单截成图片复制到剪贴板">' +
     '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>复制截图</button>');
@@ -979,6 +1044,9 @@ function renderBillDetail(d) {
 
   const delBtn = $('bmDeleteBtn');
   if (delBtn) delBtn.addEventListener('click', () => showDeleteConfirm(d));
+
+  const histBtn = $('bmHistoryBtn');
+  if (histBtn) histBtn.addEventListener('click', () => openHistory(d));
 
   const shotBtn = $('bmShotBtn');
   if (shotBtn) shotBtn.addEventListener('click', () => copyBillImage(shotBtn));
