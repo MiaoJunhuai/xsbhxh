@@ -65,8 +65,8 @@ WingsMS 服务器新手保护联盟的家族官网。
 首页导航栏的四项对应首页里的四个分区，点击后滚动到该分区，再从卡片进入具体页面。
 导航栏全站只有一份代码（`assets/site-nav.css` + `assets/site-nav.js`）：页面里只留挂载点
 `<div id="site-nav" data-page="…"></div>` 和两行 `<script>`（`auth-state.js` 先、`site-nav.js` 后），
-不许再复制导航的 HTML/CSS/JS。PC 端常驻，移动端向下滚动时收起、向上滚动时重新出现，
-点击导航即可回到首页对应分类。加 / 删 / 改导航项只改 `site-nav.js` 的 `ITEMS`；
+不许再复制导航的 HTML/CSS/JS。PC 端常驻；移动端子页面向下滚动时收起、向上滚动时重新出现，
+首页导航常驻、不收起（首页靠滚动高亮当前分区）；点击导航即可回到首页对应分类。加 / 删 / 改导航项只改 `site-nav.js` 的 `ITEMS`；
 贡品页的木色主题用 `data-theme="tribute"`，只换颜色变量。
 
 **导航图标规范**：全站导航项都带图标，和首页板块卡片用同一套线性图标（`viewBox="0 0 24 24"`、`stroke-width="1.7"`、圆角端点、`fill: none`、颜色继承 `currentColor`）。新增导航项时直接照这个规格画。

@@ -7,7 +7,7 @@
  * data-page：home / apply / tools / rules / account（决定哪一项高亮；首页按滚动自动高亮）
  * data-theme：可选，目前只有贡品页用 tribute（只换配色，见 site-nav.css）
  *
- * 本文件负责：导航结构、导航项、当前页高亮、右上角登录态、手机端滚动隐藏、选中胶囊滑动。
+ * 本文件负责：导航结构、导航项、当前页高亮、右上角登录态、手机端滚动隐藏（仅子页）、选中胶囊滑动。
  * 登录态判断仍然只在 assets/auth-state.js（XSB_AUTH），这里只负责画。
  */
 (function () {
@@ -124,42 +124,45 @@
     window.addEventListener('load', function () { initAuth(); });
   }
 
-  /* ===== 手机端：向下滚隐藏、向上滚出现 ===== */
-  (function () {
-    var lastY = window.pageYOffset || 0;
-    var ticking = false;
-    var mq = window.matchMedia('(max-width: 760px)');
+  /* ===== 手机端子页面：向下滚隐藏、向上滚出现 =====
+   * 首页导航常驻，不参与收起（首页本身要一边滚一边用导航切分区）。 */
+  if (!home) {
+    (function () {
+      var lastY = window.pageYOffset || 0;
+      var ticking = false;
+      var mq = window.matchMedia('(max-width: 760px)');
 
-    function update() {
-      ticking = false;
-      var y = window.pageYOffset || 0;
+      function update() {
+        ticking = false;
+        var y = window.pageYOffset || 0;
 
-      if (!mq.matches) {
-        navEl.classList.remove('is-hidden');
+        if (!mq.matches) {
+          navEl.classList.remove('is-hidden');
+          lastY = y;
+          return;
+        }
+
+        var delta = y - lastY;
+        if (delta > 6 && y > 72) {
+          navEl.classList.add('is-hidden');
+        } else if (delta < -6) {
+          navEl.classList.remove('is-hidden');
+        }
         lastY = y;
-        return;
       }
 
-      var delta = y - lastY;
-      if (delta > 6 && y > 72) {
-        navEl.classList.add('is-hidden');
-      } else if (delta < -6) {
-        navEl.classList.remove('is-hidden');
-      }
-      lastY = y;
-    }
+      window.addEventListener('scroll', function () {
+        if (!ticking) {
+          ticking = true;
+          window.requestAnimationFrame(update);
+        }
+      }, { passive: true });
 
-    window.addEventListener('scroll', function () {
-      if (!ticking) {
-        ticking = true;
-        window.requestAnimationFrame(update);
-      }
-    }, { passive: true });
-
-    window.addEventListener('resize', function () {
-      if (!mq.matches) navEl.classList.remove('is-hidden');
-    });
-  })();
+      window.addEventListener('resize', function () {
+        if (!mq.matches) navEl.classList.remove('is-hidden');
+      });
+    })();
+  }
 
   /* ===== 首页：按滚动位置切换高亮（子页面是固定的一项） ===== */
   if (home) {
