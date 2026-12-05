@@ -62,84 +62,6 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* ================= 顶部导航 ================= */
-  .nav {
-    position: sticky;
-    top: 0;
-    z-index: 50;
-    background: rgba(255, 255, 255, .42);
-    -webkit-backdrop-filter: blur(24px) saturate(1.8);
-    backdrop-filter: blur(24px) saturate(1.8);
-    border-bottom: 1px solid rgba(120, 98, 64, .1);
-  }
-
-  .nav-inner {
-    width: min(1120px, calc(100% - 32px));
-    height: 48px;
-    margin: 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-  }
-
-  .brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    text-decoration: none;
-    color: var(--ink);
-    font-weight: 700;
-    font-size: 14px;
-    letter-spacing: .3px;
-    white-space: nowrap;
-  }
-
-  .brand-badge {
-    width: 26px;
-    height: 26px;
-    display: grid;
-    place-items: center;
-  }
-
-  .brand-badge img {
-    display: block;
-    width: 26px;
-    height: 26px;
-    image-rendering: pixelated;
-  }
-
-  .nav-links {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-  }
-
-  .nav-links a {
-    position: relative;
-    display: inline-block;
-    padding: 5px 11px;
-    border-radius: 999px;
-    color: var(--ink-2);
-    text-decoration: none;
-    font-size: 12.5px;
-    font-weight: 600;
-    letter-spacing: .2px;
-    transition: color .24s ease, background .24s ease;
-  }
-
-  /* 只有支持 hover 的设备才启用悬停效果；触屏点击后浏览器会一直保持 :hover，
-     导致被点过的按钮和滚动高亮同时显示，出现两个“选中项”。 */
-  @media (hover: hover) {
-    .nav-links a:hover { color: var(--ink); background: rgba(59, 51, 39, .08); }
-  }
-
-  .nav-links a.active {
-    color: #fffdf8;
-    /* 深色胶囊 + 米白字：和悬停（浅底深字）形成明确区分，文字也看得清 */
-    background: rgba(59, 51, 39, .60);
-  }
-
   /* ================= 主体 ================= */
   main { width: min(1120px, calc(100% - 32px)); margin: 0 auto; padding: 26px 0 10px; scroll-margin-top: 76px; }
 
@@ -692,12 +614,6 @@
 
   /* ================= 响应式 ================= */
   @media (max-width: 760px) {
-    .nav-inner { height: 44px; }
-    .brand { font-size: 12.5px; gap: 6px; }
-    .brand-badge { width: 22px; height: 22px; }
-    .brand-badge img { width: 22px; height: 22px; }
-    .nav-links { gap: 0; }
-    .nav-links a { padding: 4px 8px; font-size: 12px; }
     main { padding-top: 18px; }
     .hero-media { border-radius: 18px; }
     .hero-copy { padding: 22px 6px 4px; }
@@ -733,103 +649,19 @@
     .feature-go { width: 100%; justify-content: center; justify-self: stretch; }
   }
 
-  @media (max-width: 480px) {
-    .nav-inner { gap: 8px; }
-    .brand { font-size: 12px; gap: 5px; }
-    .brand-badge { width: 20px; height: 20px; }
-    .brand-badge img { width: 20px; height: 20px; }
-    .nav-links a { padding: 4px 5px; font-size: 11.5px; }
-  }
-
-  @media (max-width: 360px) {
-    .brand-badge { display: none; }
-    .nav-links a { padding: 4px 4px; font-size: 11px; }
-  }
-
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     * { transition: none !important; }
   }
 
-  /* ===== 导航图标（与板块卡片同一套：24 网格 / stroke 1.7 / 圆角） ===== */
-  .nav-links a, .nav-auth { display: inline-flex; align-items: center; gap: 5px; }
-  .nav-ico, .nav-auth-ico { display: inline-flex; align-items: center; }
-  .nav-ico svg, .nav-auth-ico svg { width: 15px; height: 15px; display: block; }
-  .nav-auth {
-    flex: none; margin-left: 8px; height: 26px; padding: 0 11px;
-    font-size: 12.5px; font-weight: 700;
-    color: var(--ink-2); background: rgba(128, 128, 128, .16);
-    border: 1px solid rgba(128, 128, 128, .26); border-radius: 999px;
-    text-decoration: none; white-space: nowrap;
-    transition: background .18s ease, border-color .18s ease;
-  }
-  .nav-auth:hover { background: rgba(128, 128, 128, .26); border-color: rgba(128, 128, 128, .4); }
-  @media (max-width: 760px) {
-    /* 手机端：只有当前分区显示文字，其余只留图标 */
-    .nav-links a .nav-txt {
-      display: inline-block;
-      max-width: 0;
-      opacity: 0;
-      overflow: hidden;
-      white-space: nowrap;
-      vertical-align: bottom;
-      transition: max-width .15s ease, opacity .1s ease;
-    }
-    .nav-links a.active .nav-txt {
-      max-width: 8em;
-      opacity: 1;
-      transition: max-width .3s cubic-bezier(.4, 0, .2, 1), opacity .3s ease-in;
-    }
-    .nav-auth-txt { display: none; }
-    .nav-auth { margin-left: 4px; padding: 0 8px; }
-  }
-  .xsb-links, .nav-links { --pill-bg: rgba(59, 51, 39, .55); }
-
-  /* ===== 导航选中胶囊：单独一个元素在各项之间滑动，不再整块淡入淡出 ===== */
-  .nav-pill { display: none; }
-  @media (max-width: 760px) {
-    .xsb-links, .nav-links { position: relative; }
-    .nav-pill {
-      display: block;
-      position: absolute;
-      left: 0; top: 0;
-      width: 0; height: 0;
-      border-radius: 999px;
-      background: var(--pill-bg, rgba(59, 51, 39, .55));
-      opacity: 0;
-      pointer-events: none;
-      z-index: 0;
-      transition: left .3s cubic-bezier(.4, 0, .2, 1),
-                  width .3s cubic-bezier(.4, 0, .2, 1),
-                  top .2s ease, height .2s ease, opacity .16s ease;
-    }
-    /* 选中项自己不再画底色，交给胶囊 */
-    .xsb-links a.is-active, .nav-links a.active { background: transparent !important; }
-    .xsb-links a, .nav-links a { z-index: 1; }
-  }
 </style>
+  <link rel="stylesheet" href="assets/site-nav.css?v=3">
 </head>
 <body>
-
-<header class="nav">
-  <div class="nav-inner">
-    <a class="brand" href="#top" aria-label="回到顶部">
-      <span class="brand-badge" aria-hidden="true"><img src="assets/family-icon.png" alt="" width="60" height="60" /></span>
-      <span class="word">新手保护联盟</span>
-    </a>
-    <nav class="nav-links" aria-label="页面导航">
-      <span class="nav-pill" aria-hidden="true"></span>
-      <a href="#apply"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg></span><span class="nav-txt">申请入会</span></a>
-      <a href="#tools"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg></span><span class="nav-txt">工具</span></a>
-      <a href="#rules"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3 3 5v16l6-2 6 2 6-2V3l-6 2-6-2Z"/><path d="M9 3v16"/><path d="M15 5v16"/></svg></span><span class="nav-txt">远征规则</span></a>
-      <a href="#about" class="only-pc"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16.5v-4.5"/><path d="M12 8h.01"/></svg></span><span class="nav-txt">关于我们</span></a>
-    </nav>
-    <a href="account/index.html" class="nav-auth" aria-label="账号">
-      <span class="nav-auth-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
-      <span class="nav-auth-txt">登录</span>
-    </a>
-  </div>
-</header>
+<!-- ===== 全站导航：结构 / 样式 / 登录态都在 assets/site-nav.*，页面只留挂载点（G1） ===== -->
+<div id="site-nav" data-page="home"></div>
+<script src="assets/auth-state.js?v=3"></script>
+<script src="assets/site-nav.js?v=3"></script>
 
 <main id="top">
 
@@ -1029,62 +861,6 @@
   <p>WingsMS 服务器 · 守护每一位新手</p>
 </footer>
 
-<script>
-  (function () {
-    var links = Array.prototype.slice.call(document.querySelectorAll('.nav-links a'));
-    if (!links.length) return;
-
-    var map = {};
-    links.forEach(function (a) {
-      var id = a.getAttribute('href').slice(1);
-      if (id) map[id] = a;
-    });
-
-    var sections = Object.keys(map)
-      .map(function (id) { return document.getElementById(id); })
-      .filter(Boolean);
-
-    var ticking = false;
-
-    function setActive(id) {
-      links.forEach(function (a) {
-        a.classList.toggle('active', !!id && a === map[id]);
-      });
-    }
-
-    function update() {
-      ticking = false;
-      var current = null;
-      // 判定线放在视口上部约 1/3：板块标题滚进这个位置就算当前，不必等它顶到最上面。
-      // 板块较矮（如「远征规则」387px）时也能稳定选中。
-      var line = Math.max(120, window.innerHeight * 0.35);
-      sections.forEach(function (s) {
-        if (s.getBoundingClientRect().top <= line) current = s;
-      });
-      var doc = document.documentElement;
-      if (window.innerHeight + window.pageYOffset >= doc.scrollHeight - 4) {
-        current = sections[sections.length - 1];
-      }
-      setActive(current ? current.id : null);
-    }
-
-    function requestUpdate() {
-      if (ticking) return;
-      ticking = true;
-      window.requestAnimationFrame(update);
-    }
-
-    window.addEventListener('scroll', requestUpdate, { passive: true });
-    window.addEventListener('resize', requestUpdate);
-    // 从子页面跳到 index.html#rules 这类锚点时，浏览器直接定位、不一定触发 scroll 事件，
-    // 这里在加载完成和 hash 变化时各补一次，保证高亮能对上。
-    window.addEventListener('hashchange', requestUpdate);
-    window.addEventListener('load', function () {
-      requestUpdate();
-      setTimeout(requestUpdate, 350);
-    });
-    update();
-  })();
 
   (function () {
     var links = Array.prototype.slice.call(document.querySelectorAll('[data-lightbox]'));
@@ -1212,100 +988,8 @@
   })();
 </script>
 
-<!-- 登录状态：判断逻辑全站只有一份（assets/auth-state.js?v=2），这里只负责点亮导航栏图标 -->
-<script src="assets/auth-state.js?v=2"></script>
-<script src="assets/nav-auth.js?v=2"></script>
 
-<!-- 让选中的胶囊滑动到当前项（移动端） -->
-<script>
-(function () {
-  function init() {
-    var nav = document.querySelector('.xsb-links, .nav-links');
-    if (!nav) return;
-    var pill = nav.querySelector('.nav-pill');
-    if (!pill) return;
-    var raf = 0;
 
-    function place() {
-      raf = 0;
-      var active = nav.querySelector('a.is-active, a.active');
-
-      // 没有选中项（比如首页停在最顶上）：把胶囊收起来，并记住「这次是从无到有」
-      if (!active) {
-        pill.style.opacity = '0';
-        pill.style.width = '0px';
-        hadActive = false;
-        return;
-      }
-
-      var nr = nav.getBoundingClientRect();
-      var ar = active.getBoundingClientRect();
-
-      // 文字可能还在 max-width 过渡中；用 scrollWidth 补出它最终要占的宽度
-      var txt = active.querySelector('.xsb-txt, .nav-txt');
-      var extra = 0;
-      if (txt) {
-        var tr = txt.getBoundingClientRect();
-        extra = Math.max(0, txt.scrollWidth - tr.width);
-      }
-
-      // 旧选中项正在把文字收回去，它变窄会让右边的项整体左移。
-      // 只统计位于目标左侧的那些（右边的不影响目标位置）
-      var shift = 0;
-      var items = nav.querySelectorAll('a');
-      for (var i = 0; i < items.length; i++) {
-        var a = items[i];
-        if (a === active) continue;
-        var t2 = a.querySelector('.xsb-txt, .nav-txt');
-        if (!t2) continue;
-        var r2 = a.getBoundingClientRect();
-        if (r2.left >= ar.left) continue;
-        shift += t2.getBoundingClientRect().width;
-      }
-
-      var targetLeft = (ar.left - nr.left - shift) + 'px';
-
-      // 「从无到有」的那一次：先瞬移到目标位置（不做 left 过渡），
-      // 再把宽度从 0 展开。看起来就是原地从图标里长出来，而不是从旁边横着滑过来。
-      if (!hadActive) {
-        pill.style.transition = 'none';
-        pill.style.left = targetLeft;
-        pill.style.top = (ar.top - nr.top) + 'px';
-        pill.style.height = ar.height + 'px';
-        pill.style.width = '0px';
-        void pill.offsetWidth;
-        pill.style.transition = '';
-        hadActive = true;
-      }
-
-      pill.style.opacity = '1';
-      pill.style.left = targetLeft;
-      pill.style.top = (ar.top - nr.top) + 'px';
-      pill.style.width = (ar.width + extra) + 'px';
-      pill.style.height = ar.height + 'px';
-    }
-
-    function schedule() {
-      if (!raf) raf = requestAnimationFrame(place);
-      // 过渡走完、布局稳定后再对一次，防止量到中间态
-      setTimeout(place, 420);
-    }
-
-    place();
-    setTimeout(place, 220);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
-    window.addEventListener('resize', schedule);
-    window.addEventListener('orientationchange', schedule);
-
-    var obs = new MutationObserver(schedule);
-    Array.prototype.forEach.call(nav.querySelectorAll('a'), function (a) {
-      obs.observe(a, { attributes: true, attributeFilter: ['class'] });
-    });
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
-})();
-</script>
 
 </body>
 </html>

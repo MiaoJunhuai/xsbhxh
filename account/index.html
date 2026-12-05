@@ -19,102 +19,7 @@
       background: linear-gradient(160deg, #f7efdd 0%, #efe2c9 100%);
       color: #4e3e2b;
       font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
-      padding-top: 60px;
       -webkit-text-size-adjust: 100%;
-    }
-
-    /* ===== 导航（与其他页面同一套） ===== */
-    .xsb-nav {
-      position: fixed;
-      top: 0; left: 0; right: 0;
-      z-index: 900;
-      background: rgba(250, 242, 224, .72);
-      -webkit-backdrop-filter: blur(24px) saturate(1.8);
-      backdrop-filter: blur(24px) saturate(1.8);
-      border-bottom: 1px solid rgba(110, 94, 62, .28);
-    }
-    .xsb-nav-inner {
-      max-width: 1120px;
-      margin: 0 auto;
-      height: 60px;
-      padding: 0 18px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .xsb-brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      flex: none;
-      color: #4e3e2b;
-      font-size: 13.5px;
-      font-weight: 700;
-      text-decoration: none;
-      white-space: nowrap;
-    }
-    .xsb-badge { display: inline-flex; }
-    .xsb-badge img {
-      width: 26px; height: 26px;
-      display: block;
-      image-rendering: pixelated;
-      border-radius: 6px;
-    }
-    .xsb-links { display: flex; align-items: center; gap: 2px; margin-left: auto; }
-    .xsb-links a {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 5px 11px;
-      border-radius: 999px;
-      color: #7b6a50;
-      text-decoration: none;
-      font-size: 12.5px;
-      font-weight: 600;
-      white-space: nowrap;
-      transition: color .24s ease, background .24s ease;
-    }
-    .xsb-links a:hover { color: #4e3e2b; background: rgba(120, 98, 64, .14); }
-    .xsb-ico { display: inline-flex; align-items: center; }
-    .xsb-ico svg { width: 15px; height: 15px; display: block; }
-
-    .xsb-auth {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      flex: none;
-      margin-left: 8px;
-      height: 26px;
-      padding: 0 11px;
-      font-size: 12.5px;
-      font-weight: 700;
-      color: #4e3e2b;
-      background: rgba(47, 125, 79, .18);
-      border: 1px solid rgba(47, 125, 79, .4);
-      border-radius: 999px;
-      text-decoration: none;
-      white-space: nowrap;
-    }
-    .xsb-auth-ico { display: inline-flex; align-items: center; }
-    .xsb-auth-ico svg { width: 15px; height: 15px; display: block; }
-
-    @media (max-width: 760px) {
-      body { padding-top: 56px; }
-      .xsb-nav-inner { height: 44px; padding: 0 12px; gap: 6px; }
-      .xsb-brand { font-size: 12.5px; gap: 6px; }
-      .xsb-badge img { width: 22px; height: 22px; }
-      .xsb-links a { padding: 4px 8px; font-size: 12px; }
-      .xsb-links a .xsb-txt {
-      display: inline-block;
-      max-width: 0;
-      opacity: 0;
-      overflow: hidden;
-      white-space: nowrap;
-      vertical-align: bottom;
-      transition: max-width .15s ease, opacity .1s ease;
-    }
-      .xsb-auth { margin-left: 4px; padding: 0 8px; }
-      .xsb-auth-txt { display: none; }
     }
 
     /* ===== 账号卡片 ===== */
@@ -257,53 +162,17 @@
     }
     .acct-back a { color: #8b7a5e; text-decoration: none; }
     .acct-back a:hover { color: #4e3e2b; }
-    .xsb-links, .nav-links { --pill-bg: rgba(47, 125, 79, .2); }
-
-  /* ===== 导航选中胶囊：单独一个元素在各项之间滑动，不再整块淡入淡出 ===== */
-  .nav-pill { display: none; }
-  @media (max-width: 760px) {
-    .xsb-links, .nav-links { position: relative; }
-    .nav-pill {
-      display: block;
-      position: absolute;
-      left: 0; top: 0;
-      width: 0; height: 0;
-      border-radius: 999px;
-      background: var(--pill-bg, rgba(59, 51, 39, .55));
-      opacity: 0;
-      pointer-events: none;
-      z-index: 0;
-      transition: left .3s cubic-bezier(.4, 0, .2, 1),
-                  width .3s cubic-bezier(.4, 0, .2, 1),
-                  top .2s ease, height .2s ease, opacity .16s ease;
-    }
-    /* 选中项自己不再画底色，交给胶囊 */
-    .xsb-links a.is-active, .nav-links a.active { background: transparent !important; }
-    .xsb-links a, .nav-links a { z-index: 1; }
-  }
 </style>
+  <link rel="stylesheet" href="../assets/site-nav.css?v=3">
 </head>
 <body>
+<!-- ===== 全站导航：结构 / 样式 / 登录态都在 assets/site-nav.*，页面只留挂载点（G1） ===== -->
+<div id="site-nav" data-page="account"></div>
+<script src="../assets/auth-state.js?v=3"></script>
+<script src="../assets/site-nav.js?v=3"></script>
 
-<header class="xsb-nav">
-  <div class="xsb-nav-inner">
-    <a class="xsb-brand" href="../index.html" aria-label="返回官网首页">
-      <span class="xsb-badge" aria-hidden="true"><img src="../assets/family-icon.png" alt="" width="60" height="60" /></span>
-      <span class="xsb-word">新手保护联盟</span>
-    </a>
-    <nav class="xsb-links" aria-label="官网导航">
-      <span class="nav-pill" aria-hidden="true"></span>
-      <a href="../index.html#apply"><span class="xsb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg></span><span class="xsb-txt">申请入会</span></a>
-      <a href="../index.html#tools"><span class="xsb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg></span><span class="xsb-txt">工具</span></a>
-      <a href="../index.html#rules"><span class="xsb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3 3 5v16l6-2 6 2 6-2V3l-6 2-6-2Z"/><path d="M9 3v16"/><path d="M15 5v16"/></svg></span><span class="xsb-txt">远征规则</span></a>
-      <a href="../index.html#about" class="xsb-only-pc"><span class="xsb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16.5v-4.5"/><path d="M12 8h.01"/></svg></span><span class="xsb-txt">关于我们</span></a>
-    </nav>
-    <a href="#" class="xsb-auth" aria-label="当前页面：账号">
-      <span class="xsb-auth-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
-      <span class="xsb-auth-txt">账号</span>
-    </a>
-  </div>
-</header>
+
+
 
 <main class="acct-wrap">
   <section class="acct-card">
@@ -350,15 +219,14 @@
   <p class="acct-back"><a href="../index.html">← 返回首页</a></p>
 </main>
 
-<!-- 登录状态：判断逻辑全站唯一一份（导航栏、贡品页都用它） -->
-<script src="../assets/auth-state.js?v=2"></script>
+<!-- 登录状态：判断逻辑在 assets/auth-state.js，由页面顶部的 site-nav.js 一并加载 -->
 
 <script>
 (function () {
   var LB_URL = 'https://xjyovpninpfztldqoddj.supabase.co';
   var LB_KEY = 'sb_publishable_uDRHXpUMaX9Wa2WJrqefrA_cK27Qqxl';
 
-  // 登录状态（判断、续期、存删）统一在 assets/auth-state.js?v=2，这里只保留渲染用的快照
+  // 登录状态（判断、续期、存删）统一在 assets/auth-state.js?v=3，这里只保留渲染用的快照
   var AUTH = window.XSB_AUTH;
   var K_PID = 'xsbhxh_player_id_v1';
 
@@ -551,7 +419,7 @@
       .catch(function () {});
   }
 
-  // 令牌判断和续期都在 assets/auth-state.js?v=2，这里不再各写一份
+  // 令牌判断和续期都在 assets/auth-state.js?v=3，这里不再各写一份
   function render() {
     var state = AUTH.state();
     if (state === 'on') {
@@ -686,12 +554,6 @@
     render();
   });
 
-  document.querySelectorAll('.xsb-links a, .xsb-auth').forEach(function (a) {
-    a.addEventListener('click', function (e) {
-      if (a.getAttribute('href') === '#') e.preventDefault();
-    });
-  });
-
   loadAuth();
   getPlayerId();
   // 先按现有状态渲染一次，令牌过期就先悄悄续期再刷新界面
@@ -708,97 +570,7 @@
 })();
 </script>
 
-<!-- 让选中的胶囊滑动到当前项（移动端） -->
-<script>
-(function () {
-  function init() {
-    var nav = document.querySelector('.xsb-links, .nav-links');
-    if (!nav) return;
-    var pill = nav.querySelector('.nav-pill');
-    if (!pill) return;
-    var raf = 0;
-    var hadActive = false;   // 上一次绘制时有没有选中项
 
-    function place() {
-      raf = 0;
-      var active = nav.querySelector('a.is-active, a.active');
-
-      // 没有选中项（比如首页停在最顶上）：把胶囊收起来，并记住「这次是从无到有」
-      if (!active) {
-        pill.style.opacity = '0';
-        pill.style.width = '0px';
-        hadActive = false;
-        return;
-      }
-
-      var nr = nav.getBoundingClientRect();
-      var ar = active.getBoundingClientRect();
-
-      // 文字可能还在 max-width 过渡中；用 scrollWidth 补出它最终要占的宽度
-      var txt = active.querySelector('.xsb-txt, .nav-txt');
-      var extra = 0;
-      if (txt) {
-        var tr = txt.getBoundingClientRect();
-        extra = Math.max(0, txt.scrollWidth - tr.width);
-      }
-
-      // 旧选中项正在把文字收回去，它变窄会让右边的项整体左移。
-      // 只统计位于目标左侧的那些（右边的不影响目标位置）
-      var shift = 0;
-      var items = nav.querySelectorAll('a');
-      for (var i = 0; i < items.length; i++) {
-        var a = items[i];
-        if (a === active) continue;
-        var t2 = a.querySelector('.xsb-txt, .nav-txt');
-        if (!t2) continue;
-        var r2 = a.getBoundingClientRect();
-        if (r2.left >= ar.left) continue;
-        shift += t2.getBoundingClientRect().width;
-      }
-
-      var targetLeft = (ar.left - nr.left - shift) + 'px';
-
-      // 「从无到有」的那一次：先瞬移到目标位置（不做 left 过渡），
-      // 再把宽度从 0 展开。看起来就是原地从图标里长出来，而不是从旁边横着滑过来。
-      if (!hadActive) {
-        pill.style.transition = 'none';
-        pill.style.left = targetLeft;
-        pill.style.top = (ar.top - nr.top) + 'px';
-        pill.style.height = ar.height + 'px';
-        pill.style.width = '0px';
-        void pill.offsetWidth;
-        pill.style.transition = '';
-        hadActive = true;
-      }
-
-      pill.style.opacity = '1';
-      pill.style.left = targetLeft;
-      pill.style.top = (ar.top - nr.top) + 'px';
-      pill.style.width = (ar.width + extra) + 'px';
-      pill.style.height = ar.height + 'px';
-    }
-
-    function schedule() {
-      if (!raf) raf = requestAnimationFrame(place);
-      // 过渡走完、布局稳定后再对一次，防止量到中间态
-      setTimeout(place, 420);
-    }
-
-    place();
-    setTimeout(place, 220);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
-    window.addEventListener('resize', schedule);
-    window.addEventListener('orientationchange', schedule);
-
-    var obs = new MutationObserver(schedule);
-    Array.prototype.forEach.call(nav.querySelectorAll('a'), function (a) {
-      obs.observe(a, { attributes: true, attributeFilter: ['class'] });
-    });
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
-})();
-</script>
 
 </body>
 </html>

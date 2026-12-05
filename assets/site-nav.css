@@ -1,0 +1,204 @@
+/* ===== 全站导航（G1）：唯一样式文件 =====
+ *
+ * 页面里只放挂载点 + 引入本文件，不许再复制导航的 HTML/CSS/JS：
+ *   <div id="site-nav" data-page="tools"></div>
+ *   <script src="../assets/site-nav.js"></script>
+ *
+ * 加 / 删 / 改导航项改 assets/site-nav.js 的 ITEMS；
+ * 某一页要换配色，给挂载点加 data-theme（目前只有贡品页的 tribute），
+ * 变量在下面 .xsb-nav.nav-theme-* 里覆盖，不要改结构。
+ */
+
+html.has-site-nav { overflow-x: hidden; }
+/* 导航是 fixed，不占文档流，body 顶部留白由这里统一给（页面不要再写 padding-top） */
+html.has-site-nav body { padding-top: 60px !important; overflow-x: hidden; }
+
+.xsb-nav {
+  /* 默认配色：全站一份。要改颜色只改这些变量 */
+  --nav-bg: rgba(255, 255, 255, .42);
+  --nav-border: rgba(120, 98, 64, .1);
+  --nav-brand: #3b3327;
+  --nav-link: #6f6353;
+  --nav-link-hover: #3b3327;
+  --nav-hover-bg: rgba(59, 51, 39, .08);
+  --nav-active-fg: #fffdf8;
+  --nav-active-bg: rgba(59, 51, 39, .60);
+  --nav-pill-bg: rgba(59, 51, 39, .55);
+  --nav-auth-fg: #3b3327;
+
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 900;
+  background: var(--nav-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  backdrop-filter: blur(24px) saturate(1.8);
+  border-bottom: 1px solid var(--nav-border);
+  transition: transform .28s ease;
+  will-change: transform;
+}
+
+.xsb-nav.is-hidden { transform: translateY(-100%); }
+
+.xsb-nav-inner {
+  width: min(1120px, calc(100% - 32px));
+  height: 48px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+               "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+
+.xsb-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  text-decoration: none;
+  color: var(--nav-brand);
+  font-weight: 700;
+  font-size: 13.5px;
+  letter-spacing: .3px;
+  white-space: nowrap;
+}
+
+.xsb-badge {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+}
+
+.xsb-badge img {
+  display: block;
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+}
+
+.xsb-links { display: flex; align-items: center; gap: 2px; }
+
+.xsb-links a {
+  padding: 5px 11px;
+  border-radius: 999px;
+  color: var(--nav-link);
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: .2px;
+  transition: color .24s ease, background .24s ease;
+}
+
+/* 只有支持 hover 的设备才启用悬停效果；触屏点击后浏览器会一直保持 :hover，
+   导致被点过的按钮和选中高亮同时显示，出现两个「选中项」。 */
+@media (hover: hover) {
+  .xsb-links a:hover { color: var(--nav-link-hover); background: var(--nav-hover-bg); }
+}
+
+.xsb-links a.is-active, .xsb-links a.active {
+  color: var(--nav-active-fg);
+  background: var(--nav-active-bg);
+}
+
+@media (max-width: 760px) {
+  html.has-site-nav body { padding-top: 56px !important; }
+  .xsb-nav-inner { height: 44px; }
+  .xsb-brand { font-size: 12.5px; gap: 6px; }
+  .xsb-badge { width: 22px; height: 22px; }
+  .xsb-badge img { width: 22px; height: 22px; }
+  .xsb-links a { padding: 4px 8px; font-size: 12px; }
+}
+
+@media (max-width: 480px) {
+  .xsb-brand { font-size: 12px; gap: 5px; }
+  .xsb-badge { width: 20px; height: 20px; }
+  .xsb-badge img { width: 20px; height: 20px; }
+  .xsb-links a { padding: 4px 5px; font-size: 11.5px; }
+}
+
+@media (max-width: 360px) {
+  .xsb-badge { display: none; }
+  .xsb-links a { padding: 4px 4px; font-size: 11px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xsb-nav { transition: none; }
+}
+
+/* ===== 导航图标（与首页板块图标同一套：24 网格 / stroke 1.7 / 圆角） ===== */
+.xsb-links a, .xsb-auth { display: inline-flex; align-items: center; gap: 5px; }
+.xsb-ico, .xsb-auth-ico { display: inline-flex; align-items: center; }
+.xsb-ico svg, .xsb-auth-ico svg { width: 15px; height: 15px; display: block; }
+
+/* 右上角登录入口：桌面显示文字，手机只留图标，避免挤爆 */
+.xsb-auth {
+  flex: none; margin-left: 8px; height: 26px; padding: 0 11px;
+  font-size: 12.5px; font-weight: 700;
+  color: var(--nav-auth-fg); background: rgba(128, 128, 128, .16);
+  border: 1px solid rgba(128, 128, 128, .26);
+  border-radius: 999px; text-decoration: none; white-space: nowrap;
+  transition: background .18s ease, border-color .18s ease;
+}
+.xsb-auth:hover { background: rgba(128, 128, 128, .26); border-color: rgba(128, 128, 128, .4); }
+.xsb-auth.is-on { background: rgba(47, 125, 79, .2); border-color: rgba(47, 125, 79, .45); }
+
+@media (max-width: 760px) {
+  /* 手机端：只有当前这一页显示文字，其余只留图标，省下的宽度都归它 */
+  .xsb-links a .xsb-txt {
+    display: inline-block;
+    max-width: 0;
+    opacity: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    vertical-align: bottom;
+    transition: max-width .15s ease, opacity .1s ease;
+  }
+  .xsb-links a.is-active .xsb-txt, .xsb-links a.active .xsb-txt {
+    max-width: 8em;
+    opacity: 1;
+    transition: max-width .3s cubic-bezier(.4, 0, .2, 1), opacity .3s ease-in;
+  }
+  .xsb-auth-txt { display: none; }
+  .xsb-auth { margin-left: 4px; padding: 0 8px; }
+}
+
+/* ===== 导航选中胶囊：单独一个元素在各项之间滑动，不再整块淡入淡出 ===== */
+.nav-pill { display: none; }
+@media (max-width: 760px) {
+  .xsb-links { position: relative; }
+  .nav-pill {
+    display: block;
+    position: absolute;
+    left: 0; top: 0;
+    width: 0; height: 0;
+    border-radius: 999px;
+    background: var(--nav-pill-bg, rgba(59, 51, 39, .55));
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+    transition: left .3s cubic-bezier(.4, 0, .2, 1),
+                width .3s cubic-bezier(.4, 0, .2, 1),
+                top .2s ease, height .2s ease, opacity .16s ease;
+  }
+  /* 选中项自己不再画底色，交给胶囊 */
+  .xsb-links a.is-active, .xsb-links a.active { background: transparent !important; }
+  .xsb-links a { z-index: 1; }
+}
+
+/* ===== 页面主题（只换颜色，不动结构） ===== */
+/* 贡品页：跟祭坛的木色 / 米色一致 */
+.xsb-nav.nav-theme-tribute {
+  --nav-bg: rgba(250, 242, 224, .6);
+  --nav-border: rgba(110, 94, 62, .32);
+  --nav-brand: #4e3e2b;
+  --nav-link: #7b6a50;
+  --nav-link-hover: #4e3e2b;
+  --nav-hover-bg: rgba(120, 98, 64, .14);
+  --nav-active-fg: #4e3e2b;
+  --nav-active-bg: rgba(184, 134, 30, .26);
+  --nav-pill-bg: rgba(184, 134, 30, .3);
+  --nav-auth-fg: #4e3e2b;
+}
