@@ -3758,13 +3758,14 @@
       confirmAction = null;
     }
 
-    function showConfirm(html, yesText, noText, onYes, onNo) {
+    // G4：只收纯文字（用 textContent），不收 HTML 字符串
+    function showConfirm(text, yesText, noText, onYes, onNo) {
       const box = document.getElementById('rankConfirm');
       const textEl = document.getElementById('rankConfirmText');
       const yes = document.getElementById('rankConfirmYes');
       const no = document.getElementById('rankConfirmNo');
       if (!box) return;
-      if (textEl) textEl.innerHTML = html;
+      if (textEl) textEl.textContent = text;
       if (yes) yes.textContent = yesText;
       if (no) no.textContent = noText;
       confirmAction = { yes: onYes, no: onNo };

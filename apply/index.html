@@ -1068,7 +1068,11 @@ function showLoading(msg) {
   const el = document.createElement("div");
   el.id = "capLoading";
   el.className = "cap-loading";
-  el.innerHTML = `<div class="cap-loading-inner">${msg}</div>`;
+  // G4：只当纯文字显示；msg 里带 < > 也不会被当成标签
+  const inner = document.createElement("div");
+  inner.className = "cap-loading-inner";
+  inner.textContent = msg;
+  el.appendChild(inner);
   document.body.appendChild(el);
   return el;
 }
