@@ -1734,7 +1734,7 @@ function renderResult(correctCount, scoreText, pass, results, score) {
 
   const nickEl = document.getElementById("capFooterNick");
   const timeEl = document.getElementById("capFooterTime");
-  if (nickEl) nickEl.textContent = state.nickname || "-";
+  if (nickEl) nickEl.textContent = state.nickname || "—";
   if (timeEl) {
     const now = new Date();
     const pad = n => String(n).padStart(2, "0");
@@ -1841,7 +1841,7 @@ async function composeFinalCanvas(contentCanvas) {
 
   ctx.fillStyle = "#5c7b70";
   ctx.font = `400 ${12 * CAP_SCALE}px "Microsoft YaHei", "PingFang SC", sans-serif`;
-  ctx.fillText(`答题者：${state.nickname || "-"}`, finalW / 2, footerTop + 28 * CAP_SCALE);
+  ctx.fillText(`答题者：${state.nickname || "—"}`, finalW / 2, footerTop + 28 * CAP_SCALE);
   ctx.fillText(`生成时间：${timeStr}`, finalW / 2, footerTop + 46 * CAP_SCALE);
 
   ctx.fillStyle = "#07835f";

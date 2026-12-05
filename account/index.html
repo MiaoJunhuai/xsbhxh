@@ -520,11 +520,9 @@
 
   function paintProfile() {
     if (!nickViewEl) return;
-    nickViewEl.textContent = (profile && profile.nickname) ? profile.nickname : '还没设置';
-    // 把昵称同步到本地，游戏页会直接读它当默认昵称
-    if (profile && profile.nickname) {
-      try { localStorage.setItem('xsbhxh_nickname', profile.nickname); } catch (e) {}
-    }
+    // 昵称只显示 my_profile 的实时值，不往 localStorage 写长期缓存：
+    // 昵称能改，缓存给别的页面当默认名就会显示旧名字（G2）。
+    nickViewEl.textContent = (profile && profile.nickname) ? profile.nickname : '—';
   }
 
   function loadStats() {

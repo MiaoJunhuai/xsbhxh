@@ -263,7 +263,7 @@ function renderAuthBar() {
   const st = window.XSB_AUTH ? XSB_AUTH.state() : 'off';
   if (st === 'on') {
     dot.className = 'auth-dot is-on';
-    const who = myNick || '（还没设昵称）';
+    const who = myNick || '—';
     const certified = !!(certState && certState.is_certified);
     text.innerHTML = '已登录 <b>' + ESC(who) + '</b>' + certTag(certified) +
       ' · 可以上传账单、生成队长分享码';
@@ -1003,7 +1003,7 @@ function renderBillDetail(d) {
       (d.owner_contact_type === 'kook' ? 'KOOK' : 'QQ') + ' ' + ESC(d.owner_contact) + '</button>'
     : '';
   $('bmSub').innerHTML =
-    '创建人 <b>' + ESC(d.owner_name || '匿名团长') + '</b>' + certTag(d.owner_certified) + contactStr +
+    '创建人 <b>' + ESC(d.owner_name || '—') + '</b>' + certTag(d.owner_certified) + contactStr +
     ' · ' + (d.mode === 'house' ? '家务模式' : '通用模式') +
     ' · ' + (d.pay_mode === 'team' ? '团长付队长' : '一人付所有') +
     ' · 上传于 ' + ESC(shortTime(d.updated_at));
@@ -2393,7 +2393,7 @@ async function renderCertBody() {
     const ct = st.contact_type || 'qq';
     const cc = st.contact || '';
     body.innerHTML =
-      '<div class="cert-badge-row"><span class="vtag">认证团长</span><b>' + ESC(st.nickname || '') + '</b> 已通过认证</div>' +
+      '<div class="cert-badge-row"><span class="vtag">认证团长</span><b>' + ESC(st.nickname || '—') + '</b> 已通过认证</div>' +
       '<div class="cert-field">' +
         '<label>联系方式 <em>队友靠它找你结账，会显示在账单上</em></label>' +
         '<div class="cert-contact-row">' +
@@ -2651,10 +2651,12 @@ async function loadApplyList() {
 
 async function issueCertCode(userId, btn) {
   const row = certListRows.find(r => r.user_id === userId) || {};
-  const name = row.nickname || '团长';
   try {
     busy(btn, true, '生成中…');
     const res = await SB.rpc('leader_cert_issue', { p_user_id: userId });
+    // 认证码那段话属于「导出名」：服务端刚回传实时昵称，优先用它，
+    // 别用申请列表停留期间看到的旧快照（G2）
+    const name = res.nickname || row.nickname || '—';
     const text = certCodeText(name, res.code);
     try {
       await copyText(text);
@@ -2978,6 +2980,13 @@ async function offerRestoreDraft() {
     });
   } catch (e) { /* 恢复失败不影响使用 */ }
 }
+
+// 从别的标签页切回来时重新读一次昵称：账号页可能刚改过名（G2 不拿旧缓存一直用）
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden && Auth.isOn()) {
+    loadMyNick(true).then(function () { renderAuthBar(); }, function () {});
+  }
+});
 
 window.addEventListener('beforeunload', (ev) => {
   if (location.search.indexOf('noblock') >= 0) return;

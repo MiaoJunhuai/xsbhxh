@@ -1677,7 +1677,7 @@
 <div class="game-container">
   <h1><span class="h1-emoji">🗿</span> 贤者贡品 · 四象祭坛 <span class="h1-emoji">🗿</span></h1>
   <div class="producer">✦ WingsMS 新手保护协会出品 ✦</div>
-  <div class="page-ver" id="pageVer">v1.6.20</div>
+  <div class="page-ver" id="pageVer">v1.6.21</div>
 
   <div class="mode-switch" role="tablist" aria-label="模式切换">
     <button type="button" class="mode-btn active" data-mode="play" role="tab" aria-selected="true">手动练习</button>
@@ -1803,7 +1803,7 @@
       <div class="rank-locked" id="rankLocked" hidden>
         <div class="rank-locked-head">
           <span class="rank-locked-tag">游客临时名字</span>
-          <b id="rankLockedNick">无名冒险家#0000</b>
+          <b id="rankLockedNick">—</b>
         </div>
         <p class="rank-locked-tip">
           注册登录后才能自己取名。分数也会跟着账号走，换设备不会丢。
@@ -1913,8 +1913,9 @@
     const LB_CACHE_VER = 2;
     const LB_CACHE_TTL = 5 * 60 * 1000;
     const LB_REFRESH_GAP = 3000;
-    const LB_NICK_KEY = 'xsbhxh_nickname';
     const LB_BEST_KEY = 'xsbhxh_best';
+    // 最好成绩的存储结构版本：2 起带 pid（设备身份），昵称不再参与身份判断
+    const LB_BEST_VER = 2;
     const LB_PID_KEY = 'xsbhxh_player_id_v1';
     // 提交冷却：服务端同一浏览器 ID 10 秒内只收一次，前端也给个明确提示
     const LB_SUBMIT_KEY = 'xsbhxh_last_submit';
@@ -2176,7 +2177,7 @@
       return { bulls, cows };
     }
 
-    function submitGuess() {
+    async function submitGuess() {
       if (gameOver) {
         feedbackDiv.innerHTML = '<div class="feedback-line">🏁 本轮已结束，请重置答案继续挑战。</div>';
         return;
@@ -2264,7 +2265,7 @@
         feedbackDiv.innerHTML = `<div class="feedback-line">🎉 奇迹降临！所有贤者满意！</div>
                                  <div class="feedback-line">正确答案正是「${guessStr}」。</div>
                                  <div class="feedback-line">用了 ${usedRounds} 轮（${PATTERN_NOTE[secretPattern]}）。请重置答案再次挑战。</div>`;
-        showRankSubmit(usedRounds, usedMs, secretPattern);
+        await showRankSubmit(usedRounds, usedMs, secretPattern);
         return;
       }
 
@@ -2790,6 +2791,12 @@
     let authToken = '';
     let authEmail = '';
     let authUid = '';
+    // 登录账号的实时昵称：只放内存、来自 my_profile。
+    // 不许再读 localStorage 的旧缓存——昵称能改，缓存会过期（G2）。
+    let liveNick = '';
+    let liveNickFor = '';
+    let liveNickAt = 0;
+    let liveNickPromise = null;
 
     function loadAuth() {
       authToken = AUTH.token();
@@ -2813,6 +2820,7 @@
     // 续期成功 / 退出登录后自动同步快照并重画账号栏
     AUTH.onChange(function () {
       loadAuth();
+      if (AUTH.state() !== 'on') { liveNick = ''; liveNickFor = ''; }
       renderAuthBar();
     });
 
@@ -2825,9 +2833,9 @@
       if (who) {
         // 这一行是截图高发区，只显示昵称，不显示邮箱
         if (state === 'on') {
-          let nick = '';
-          try { nick = localStorage.getItem(LB_NICK_KEY) || ''; } catch (e) {}
-          who.textContent = '已登录' + (nick && nick !== '无名贤者' ? '：' + nick : '');
+          // liveNick 只来自 my_profile；还没回来 / 读不到就只写「已登录」,
+          // 绝不用 localStorage 里的旧名字顶上
+          who.textContent = '已登录' + (liveNick ? '：' + liveNick : '');
         } else if (state === 'expired') {
           who.textContent = '登录已过期 · 成绩暂时记成游客，重新登录即可恢复';
         } else {
@@ -2913,22 +2921,36 @@
       if (currentTab === 'total') loadTotalRank(true);
     }
 
-    // 把账号昵称同步到本地（提交框和排行榜都靠它显示名字）
-    async function loadProfileIntoCache() {
-      if (!authToken) return;
-      try {
-        const res = await fetch(LB_URL + '/rest/v1/rpc/my_profile', {
-          method: 'POST',
-          headers: Object.assign({}, lbHeaders(), { 'Content-Type': 'application/json' }),
-          body: '{}'
-        });
-        if (!res.ok) return;
-        const rows = await res.json();
-        if (Array.isArray(rows) && rows[0] && rows[0].nickname) {
-          try { localStorage.setItem(LB_NICK_KEY, rows[0].nickname); } catch (e) {}
+    // 从后台读当前账号的实时昵称放进内存。失败就保持空，不拿旧缓存冒充。
+    async function refreshLiveNick(force) {
+      if (!authToken) { liveNick = ''; liveNickFor = ''; return ''; }
+      const uid = authUid || AUTH.uid() || '';
+      if (!force && liveNickFor === uid) return liveNick;
+      // 强制刷新也做个 5 秒去重：一局里开局 / 通关 / 提交会连着问三次，没必要发三次请求
+      if (force && liveNickFor === uid && Date.now() - liveNickAt < 5000) return liveNick;
+      if (liveNickPromise) return liveNickPromise;
+      liveNickPromise = (async function () {
+        try {
+          const res = await fetch(LB_URL + '/rest/v1/rpc/my_profile', {
+            method: 'POST',
+            headers: Object.assign({}, lbHeaders(), { 'Content-Type': 'application/json' }),
+            body: '{}'
+          });
+          if (!res.ok) return liveNick;
+          const rows = await res.json();
+          const row = (Array.isArray(rows) && rows.length) ? rows[0] : null;
+          liveNick = (row && row.nickname) ? String(row.nickname) : '';
+          liveNickFor = uid;
+          liveNickAt = Date.now();
           renderAuthBar();
+          return liveNick;
+        } catch (e) {
+          return liveNick;
+        } finally {
+          liveNickPromise = null;
         }
-      } catch (e) {}
+      })();
+      return liveNickPromise;
     }
 
     function initAuthUI() {
@@ -2939,10 +2961,10 @@
       if (AUTH.state() === 'expired') {
         AUTH.refresh().then(function (ok) {
           renderAuthBar();
-          if (ok) loadProfileIntoCache();
+          if (ok) refreshLiveNick(true);
         }).catch(function () { renderAuthBar(); });
       } else if (AUTH.state() === 'on') {
-        loadProfileIntoCache();
+        refreshLiveNick();
         // 每次打开页面都顺手认领一次：
         // 登录过期期间玩的局会被记成匿名，光等「重新登录」那个时机不够，
         // 玩家只要开着页面、令牌自动续期着，就永远不会触发登录流程。
@@ -3055,25 +3077,22 @@
                     msgEl.className = 'auth-msg is-err';
                   }
                 } else {
-                  try { localStorage.setItem(LB_NICK_KEY, signupNick); } catch (e) {}
+                  liveNick = signupNick;
+                  liveNickFor = authUid || AUTH.uid() || '';
+                  renderAuthBar();
                 }
               } catch (e) {}
             } else {
               try {
-                const pr = await fetch(LB_URL + '/rest/v1/rpc/my_profile', {
-                  method: 'POST',
-                  headers: Object.assign({}, lbHeaders(), { 'Content-Type': 'application/json' }),
-                  body: '{}'
-                });
-                const rows = pr.ok ? await pr.json() : [];
-                if (!Array.isArray(rows) || !rows.length) {
+                // 登录后以 profiles 里的实时昵称为准；还没有资料就补一个「无名贤者」
+                const nick = await refreshLiveNick(true);
+                if (!nick) {
                   await fetch(LB_URL + '/rest/v1/rpc/create_profile', {
                     method: 'POST',
                     headers: Object.assign({}, lbHeaders(), { 'Content-Type': 'application/json' }),
                     body: JSON.stringify({ p_nick: '无名贤者', p_player: getPlayerId() })
                   });
-                } else if (rows[0] && rows[0].nickname) {
-                  try { localStorage.setItem(LB_NICK_KEY, rows[0].nickname); } catch (e) {}
+                  await refreshLiveNick(true);
                 }
               } catch (e) {}
               renderAuthBar();
@@ -3164,14 +3183,19 @@
       return '无名冒险家#' + String(h % 10000).padStart(4, '0');
     }
 
-    // 当前该用哪个昵称：登录有效才用账号昵称，否则用自动昵称
+    // 当前该用哪个昵称：登录有效就用实时资料里的昵称，否则用系统自动昵称。
+    // 这里同步返回，只服务于显示；要写进成绩前先 await ensureNickname() 保证已加载。
     function currentNickname() {
-      if (AUTH.state() === 'on') {
-        let n = '';
-        try { n = localStorage.getItem(LB_NICK_KEY) || ''; } catch (e) {}
-        if (n && n !== '无名贤者') return n;
-      }
+      if (AUTH.state() === 'on') return liveNick;
       return anonNickname();
+    }
+
+    // 提交 / 登记成绩前拿昵称：登录就等 my_profile 回来（每次都读实时，不吃旧缓存），
+    // 拿不到才退回系统自动名，绝不把 localStorage 里的旧名字写进新成绩。
+    async function ensureNickname() {
+      if (AUTH.state() !== 'on') return anonNickname();
+      await refreshLiveNick(true);
+      return liveNick || anonNickname();
     }
 
     function escapeHtml(s) {
@@ -3190,32 +3214,81 @@
       return h + ' 小时 ' + (m % 60) + ' 分';
     }
 
-    // 「你的最好成绩」存在本地，用于和本局成绩对比；每次拉到新榜单会用它校准（见 syncBestFromRows）
-    function readBest() {
-      try { return JSON.parse(localStorage.getItem(LB_BEST_KEY) || 'null'); } catch (e) { return null; }
+    // 「你的最好成绩」存在本地，只用来和本局成绩对比。
+    // 身份基准是设备 ID（player_id），不是昵称：昵称能改，改完榜上还是旧名，
+    // 拿昵称找「有没有记录」会把改名的人当成新玩家（见 G2）。
+    // 服务端判定一局有没有刷新纪录，用的也是同一个 player_id。
+    function bestOwner() {
+      return getPlayerId();
     }
 
-    // 拉到榜单后让本地记录和服务器对齐，避免服务器数据被删后本地还留着一个过期的"最好成绩"
+    function readBest() {
+      let b = null;
+      try { b = JSON.parse(localStorage.getItem(LB_BEST_KEY) || 'null'); } catch (e) { return null; }
+      if (!b || typeof b.score !== 'number') return null;
+      // 老版本存的记录没有身份字段，它本来就是这个浏览器写的，补上后继续用
+      if (!b.pid) {
+        b.pid = bestOwner();
+        b.v = LB_BEST_VER;
+        try { localStorage.setItem(LB_BEST_KEY, JSON.stringify(b)); } catch (e) {}
+      }
+      // 换了设备 / 清了 player_id：旧记录不属于现在这个人，别拿来比
+      if (b.pid !== bestOwner()) return null;
+      return b;
+    }
+
+    function writeBest(score, rounds, durationMs, pattern) {
+      if (!(Number(score) > 0)) return;
+      try {
+        localStorage.setItem(LB_BEST_KEY, JSON.stringify({
+          v: LB_BEST_VER,
+          pid: bestOwner(),
+          score: Number(score),
+          rounds: Number(rounds) || 0,
+          durationMs: Number(durationMs) || 0,
+          pattern: pattern || ''
+        }));
+      } catch (e) {}
+    }
+
+    // 按「这台设备」从后台取回真正的活跃最好成绩，校准本地缓存。
+    // 不靠昵称：昵称改过以后，榜上那一行可能还是旧名字。
+    let myBestPromise = null;
+    let myBestAt = 0;
+    function ensureMyBest(force) {
+      const now = Date.now();
+      if (!force && myBestPromise && now - myBestAt < 60000) return myBestPromise;
+      myBestAt = now;
+      myBestPromise = fetchMyScores().then(function (rows) {
+        if (!Array.isArray(rows) || !rows.length) return readBest();
+        let top = rows[0];
+        for (let i = 1; i < rows.length; i++) {
+          if (Number(rows[i].score) > Number(top.score)) top = rows[i];
+        }
+        const cur = readBest();
+        const same = cur && Number(cur.score) === Number(top.score);
+        // 后台记录就是权威：轮数 / 用时本地有同分记录时沿用，避免文案凭空丢字段
+        writeBest(top.score,
+                  same ? cur.rounds : 0,
+                  same ? cur.durationMs : 0,
+                  same ? cur.pattern : '');
+        return readBest();
+      }).catch(function () { return readBest(); });
+      return myBestPromise;
+    }
+
+    // 拉到榜单后顺手校准一次。注意两点：
+    // 1) 找不到绝不删除——改名后榜上是旧昵称，找不到 ≠ 服务器上没有记录；
+    //    删掉就会让下一局任何分数都被判成破纪录（2026-12-05 修的 bug）。
+    // 2) 本地已经有记录时不拿榜单覆盖，昵称不是身份，可能撞上别人的匿名名。
+    //    「我的最好成绩」以 ensureMyBest()（按设备 ID 查后台）为准。
     function syncBestFromRows(rows) {
       if (!Array.isArray(rows)) return;
-      let nick = '';
-      try { nick = localStorage.getItem(LB_NICK_KEY) || ''; } catch (e) { nick = ''; }
+      if (readBest()) return;
+      const nick = currentNickname();
       if (!nick) return;
       const row = rows.find(function (r) { return r.nickname === nick; });
-      try {
-        if (row) {
-          localStorage.setItem(LB_BEST_KEY, JSON.stringify({
-            score: row.score,
-            rounds: row.rounds,
-            durationMs: row.duration_ms,
-            pattern: row.pattern
-          }));
-        } else if (rows.length < LB_LIMIT) {
-          // 榜单条数没到上限，说明这就是全部数据：找不到自己 = 服务器上确实没有记录
-          localStorage.removeItem(LB_BEST_KEY);
-        }
-        // 榜单满 20 条时找不到自己，可能只是没进前 20，本地记录保持不动
-      } catch (e) {}
+      if (row) writeBest(row.score, row.rounds, row.duration_ms, row.pattern);
     }
 
     // 分数高就是更好（题型已经折算进分数了）
@@ -3238,10 +3311,10 @@
     // 玩家看答案后刷新页面、或者直接关掉，都逃不掉——记录已经在服务器上了。
     async function registerRun(gid) {
       await ensureFreshToken();
-      let nick = currentNickname();
+      let nick = await ensureNickname();
       const chars = Array.from(nick);
       if (chars.length > 12) nick = chars.slice(0, 12).join('');
-      if (!nick) nick = anonNickname();
+      if (!nick) return;
       try {
         await fetch(LB_URL + '/rest/v1/runs', {
           method: 'POST',
@@ -3329,8 +3402,8 @@
         listEl.innerHTML = '<div class="rank-empty">还没有人上榜，你可以当第一个</div>';
         return;
       }
-      let myNick = '';
-      try { myNick = localStorage.getItem(LB_NICK_KEY) || ''; } catch (e) {}
+      // 昵称只用来高亮自己那一行；能改，所以每次都用当前的
+      const myNick = currentNickname();
       listEl.innerHTML = rows.map(function (r, i) {
         const no = i + 1;
         const cls = ['rank-row'];
@@ -3480,7 +3553,7 @@
       const nameCount = {};
       listEl.innerHTML = rows.map(function (r, i) {
         const no = i + 1;
-        const base = r.nickname || '无名贤者';
+        const base = r.nickname || '—';
         nameCount[base] = (nameCount[base] || 0) + 1;
         const shown = nameCount[base] > 1 ? base + '（' + nameCount[base] + '）' : base;
         const cls = ['rank-row'];
@@ -3523,16 +3596,24 @@
           writeTotalCache(rows);
         }
 
-        // 榜上过滤掉了「一局没赢过」的人，但自己还是应该能看到自己的成绩
+        // 榜上过滤掉了「一局没赢过」的人，但自己还是应该能看到自己的成绩。
+        // 改名后榜单上还是旧昵称，所以不能只用当前昵称判断「我在不在榜上」，
+        // 要拿后台返回的「我」那一行的昵称再比一次，避免同一个人显示两行。
         const myNick = currentNickname();
-        const onBoard = rows.some(function (r) { return r.nickname === myNick; });
+        const onBoard = !!myNick && rows.some(function (r) { return r.nickname === myNick; });
         let merged = rows;
         if (!onBoard) {
           try {
             const mine = await fetchMyTotalRank();
             if (mine) {
-              mine.is_me = true;
-              merged = rows.concat([mine]);
+              const mineNick = mine.nickname || '';
+              const dup = rows.some(function (r) {
+                return mineNick && r.nickname === mineNick;
+              });
+              if (!dup) {
+                mine.is_me = true;
+                merged = rows.concat([mine]);
+              }
             }
           } catch (e) {}
         }
@@ -3773,6 +3854,7 @@
       if (!pendingScore) return;
       const s = pendingScore;
       pendingScore = null;
+      nick = await ensureNickname();
       try {
         await postScore(nick, s.pattern, s.rounds, s.durationMs, s.trace, s.gameId);
       } catch (e) {}
@@ -3781,9 +3863,14 @@
       if (currentTab === 'total') loadTotalRank(true);
     }
 
-    function showRankSubmit(rounds, durationMs, pattern) {
+    async function showRankSubmit(rounds, durationMs, pattern) {
       const box = document.getElementById('rankSubmit');
       if (!box) return;
+      // 先按设备身份把「我的最好成绩」校准一次，再判断这局算不算破纪录。
+      // 不能用昵称去找：昵称改过之后，榜上那条记录还是旧名字。
+      await ensureMyBest();
+      // 同时把账号昵称刷新成实时资料，账号栏和这局提交都用新名
+      if (AUTH.state() === 'on') await refreshLiveNick(true);
       const score = calcScore(pattern, rounds, durationMs);
       const best = readBest();
       // 只有「超过自己单局最高分」才需要玩家确认提交；
@@ -3819,9 +3906,12 @@
 
       let note = '';
       if (best && !brokeRecord) {
-        note = '<span class="rank-best">单局最高分还是 <b>' + best.score + '</b> 分（' +
-               best.rounds + ' 轮 · ' + fmtSeconds(best.durationMs) +
-               '）；本局 <b>' + score + '</b> 分已经计入总分</span>';
+        // 轮数 / 用时可能来自后台校准（只有分数没有明细），缺了就不硬编数字
+        const bestDetail = best.rounds
+          ? '（' + best.rounds + ' 轮 · ' + fmtSeconds(best.durationMs) + '）'
+          : '';
+        note = '<span class="rank-best">单局最高分还是 <b>' + best.score + '</b> 分' +
+               bestDetail + '；本局 <b>' + score + '</b> 分已经计入总分</span>';
       }
       if (txt) {
         txt.innerHTML = '本局 <b>' + rounds + '</b> 轮 · 用时 <b>' + fmtSeconds(durationMs) + '</b>' +
@@ -3960,6 +4050,8 @@
     async function doSubmit(nick, auto) {
       if (!pendingScore) return;
       const msg = document.getElementById('rankMsg');
+      // 名字每次现取（登录账号走 my_profile），不再用调用方手里可能过期的值
+      nick = await ensureNickname();
 
       // 冷却只对「手动重试」生效；自动交卷不拦（玩家刚打完一局，本来就要提交）
       if (!auto) {
@@ -3990,6 +4082,7 @@
           return;
         }
         // 提交前先记住「当时的最好成绩」，用来区分「分数确实不够」和「分数够了但被服务端判异常」
+        await ensureMyBest();
         const bestBefore = readBest();
         let subs = 0;
         try {
@@ -3997,9 +4090,11 @@
           localStorage.setItem(LB_SUBS_KEY, String(subs));
         } catch (e) {}
         const accepted = await postScore(nick, submitted.pattern, submitted.rounds, submitted.durationMs, submitted.trace, submitted.gameId);
+        // 上榜成功：立刻把本局记成这台设备的最好成绩，不再等榜单回来
+        // （榜单刷新失败时，下一局也不会继续拿旧值误判破纪录）
+        if (accepted) writeBest(submitted.score, submitted.rounds, submitted.durationMs, submitted.pattern);
         const shouldHaveWon = !bestBefore || submitted.score > bestBefore.score;
         try {
-          localStorage.setItem(LB_NICK_KEY, nick);
           if (accepted) localStorage.setItem(LB_SUBMIT_KEY, String(Date.now()));
         } catch (e) {}
         if (msg) {
@@ -4019,10 +4114,16 @@
               msg.textContent = '已计入排行榜';
             }
           } else if (shouldHaveWon) {
-            // 分数明明更高却被丢掉：只可能是服务端把这一局判成异常（比如某一轮操作过快），
-            // 不能再说成「没超过最好成绩」——那句话把玩家引到错误的排查方向上了
+            // 分数看着更高却被丢掉。先按设备身份重新问一次后台：
+            // 可能是本地缓存没跟上（比如改过昵称），也可能真被服务端判成异常。
+            await ensureMyBest(true);
+            const realBest = readBest();
             msg.className = 'rank-msg is-err';
-            msg.textContent = '这一局没有被排行榜接受（可能被判定操作异常），过一会儿再试';
+            if (realBest && submitted.score <= realBest.score) {
+              msg.textContent = '本局没有超过你之前的最好成绩（' + realBest.score + ' 分），榜上保留原记录';
+            } else {
+              msg.textContent = '这一局没有被排行榜接受（可能被判定操作异常），过一会儿再试';
+            }
           } else {
             msg.className = 'rank-msg';
             msg.textContent = '本局没有超过你之前的最好成绩，榜上保留原记录';
@@ -4072,6 +4173,10 @@
 
     // 先恢复登录状态，再拉榜单（榜单请求要带上令牌才会按账号视角返回）
     initAuthUI();
+
+    // 页面打开就按设备身份把「我的最好成绩」拉回来：
+    // 账号昵称刚改过时，本地缓存和榜单上的名字都可能对不上，先以服务器记录为准。
+    ensureMyBest();
 
     // 玩法说明：点按钮在它旁边展开，点外面 / 再点一次 / 按 Esc 收起
     const helpBtn = document.getElementById('helpBtn');
