@@ -41,7 +41,8 @@
     tools: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/>',
     rules: '<path d="M9 3 3 5v16l6-2 6 2 6-2V3l-6 2-6-2Z"/><path d="M9 3v16"/><path d="M15 5v16"/>',
     about: '<circle cx="12" cy="12" r="9"/><path d="M12 16.5v-4.5"/><path d="M12 8h.01"/>',
-    account: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'
+    account: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>'
   };
 
   // 加 / 删 / 改导航项只改这里，所有页面一起生效
@@ -76,10 +77,48 @@
           '<span class="nav-pill" aria-hidden="true"></span>' +
           ITEMS.map(itemHtml).join('') +
         '</nav>' +
-        '<a href="' + linkBase + 'account/index.html" class="xsb-auth" aria-label="账号">' +
-          '<span class="xsb-auth-ico" aria-hidden="true">' + svg(ICONS.account) + '</span>' +
-          '<span class="xsb-auth-txt">登录</span>' +
-        '</a>' +
+        '<div class="xsb-auth-wrap">' +
+          '<button type="button" class="xsb-auth" id="xsbAuthBtn" aria-label="账号" aria-expanded="false">' +
+            '<span class="xsb-auth-ico" aria-hidden="true">' + svg(ICONS.account) + '</span>' +
+            '<span class="xsb-auth-txt">登录</span>' +
+            '<span class="xsb-auth-dot" id="xsbAuthDot" hidden></span>' +
+          '</button>' +
+          '<div class="xsb-auth-pop" id="xsbAuthPop" hidden>' +
+            '<div class="xsb-pop-head"><b>登录 / 注册</b>' +
+              '<button type="button" class="xsb-pop-x" data-x="auth" aria-label="关闭">✕</button></div>' +
+            '<div class="xsb-auth-form" id="xsbNavForm">' +
+              '<div class="xsb-auth-tabs">' +
+                '<button type="button" data-amode="login" class="is-on">登录</button>' +
+                '<button type="button" data-amode="signup">注册</button>' +
+              '</div>' +
+              '<input id="xsbNavNick" class="xsb-input" type="text" placeholder="昵称（注册时填，账单上显示）" maxlength="12" autocomplete="off" spellcheck="false" hidden>' +
+              '<input id="xsbNavEmail" class="xsb-input" type="text" name="xsb-nav-account" placeholder="邮箱（当账号名用）" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">' +
+              '<input id="xsbNavPass" class="xsb-input" type="password" name="xsb-nav-secret" placeholder="密码" autocomplete="new-password" data-lpignore="true" data-form-type="other">' +
+              '<p class="xsb-auth-hint">密码至少 10 位，含大写字母、数字和符号</p>' +
+              '<div class="xsb-auth-msg" id="xsbNavMsg"></div>' +
+              '<button type="button" class="xsb-auth-submit" id="xsbNavSubmit">登录</button>' +
+              '<p class="xsb-auth-foot">忘记密码找群主重置；注册后可直接上传账单</p>' +
+            '</div>' +
+            '<div class="xsb-user-view" id="xsbNavUser" hidden>' +
+              '<div class="xsb-user-row">' +
+                '<span class="xsb-user-name" id="xsbNavName">—</span>' +
+                '<span class="xsb-user-mail" id="xsbNavMail"></span>' +
+              '</div>' +
+              '<button type="button" class="xsb-notice-entry" id="xsbNoticeEntry">' +
+                '<span class="xsb-notice-ico" aria-hidden="true">' + svg(ICONS.mail) + '</span>' +
+                '<span>信息</span>' +
+                '<i class="xsb-dot" id="xsbNoticeDot" hidden></i>' +
+              '</button>' +
+              '<a class="xsb-pop-link" href="' + linkBase + 'account/index.html">账号设置</a>' +
+              '<button type="button" class="xsb-pop-link danger" id="xsbSignOut">退出登录</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="xsb-notice-pop" id="xsbNoticePop" hidden>' +
+            '<div class="xsb-pop-head"><b>信息</b>' +
+              '<button type="button" class="xsb-pop-x" data-x="notice" aria-label="关闭">✕</button></div>' +
+            '<div class="xsb-notice-list" id="xsbNoticeList"><div class="xsb-empty">加载中…</div></div>' +
+          '</div>' +
+        '</div>' +
       '</div>' +
     '</header>';
 
@@ -91,7 +130,7 @@
   var linksEl = navEl.querySelector('.xsb-links');
   var navLinks = Array.prototype.slice.call(linksEl.querySelectorAll('a'));
 
-  /* ===== 右上角登录入口：只负责「点亮图标 / 换文字」 ===== */
+  /* ===== 右上角：登录浮窗 + 站内信息（全站唯一一份） ===== */
   var authBound = false;
 
   function initAuth() {
@@ -99,18 +138,313 @@
     if (!A || authBound) return !!A;
     authBound = true;
 
-    var btn = navEl.querySelector('.xsb-auth');
+    var btn = navEl.querySelector('#xsbAuthBtn');
     var txt = navEl.querySelector('.xsb-auth-txt');
+    var pop = navEl.querySelector('#xsbAuthPop');
+    var noticePop = navEl.querySelector('#xsbNoticePop');
+    var authDot = navEl.querySelector('#xsbAuthDot');
+    var noticeDot = navEl.querySelector('#xsbNoticeDot');
+    var form = navEl.querySelector('#xsbNavForm');
+    var userView = navEl.querySelector('#xsbNavUser');
+    var nameEl = navEl.querySelector('#xsbNavName');
+    var mailEl = navEl.querySelector('#xsbNavMail');
+    var msgEl = navEl.querySelector('#xsbNavMsg');
+    var nickEl = navEl.querySelector('#xsbNavNick');
+    var emailEl = navEl.querySelector('#xsbNavEmail');
+    var passEl = navEl.querySelector('#xsbNavPass');
+    var submitEl = navEl.querySelector('#xsbNavSubmit');
+    var noticeList = navEl.querySelector('#xsbNoticeList');
+    var noticeRows = [];
+    var unread = 0;
+    var mode = 'login';
+    var lastUnreadAt = 0;
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+    function fmtTime(iso) {
+      var d = new Date(iso);
+      if (isNaN(d)) return '';
+      function p(n) { return (n < 10 ? '0' : '') + n; }
+      return (d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    }
+
+    function setDots(n) {
+      unread = Math.max(0, parseInt(n, 10) || 0);
+      [authDot, noticeDot].forEach(function (d) {
+        if (!d) return;
+        d.hidden = unread <= 0;
+        d.textContent = unread > 9 ? '9+' : String(unread);
+      });
+    }
+
+    function closePops() {
+      if (pop) pop.hidden = true;
+      if (noticePop) noticePop.hidden = true;
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+
+    function togglePop(el) {
+      var show = !!(el && el.hidden);
+      closePops();
+      if (show) {
+        el.hidden = false;
+        if (btn) btn.setAttribute('aria-expanded', 'true');
+      }
+    }
+
+    function api(path, body) {
+      return fetch(A.LB_URL + path, {
+        method: 'POST',
+        headers: { 'apikey': A.LB_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body || {})
+      }).then(function (res) {
+        return res.json().catch(function () { return null; }).then(function (d) {
+          if (!res.ok) {
+            var m = (d && (d.error_description || d.msg || d.message)) || ('请求失败（' + res.status + '）');
+            throw new Error(m);
+          }
+          return d;
+        });
+      });
+    }
+
+    function rpc(name, body) {
+      return fetch(A.LB_URL + '/rest/v1/rpc/' + name, {
+        method: 'POST',
+        headers: {
+          'apikey': A.LB_KEY,
+          'Authorization': 'Bearer ' + A.token(),
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(body || {})
+      }).then(function (res) {
+        return res.json().catch(function () { return null; }).then(function (d) {
+          if (!res.ok) throw new Error((d && d.message) || ('请求失败（' + res.status + '）'));
+          return d;
+        });
+      });
+    }
+
+    function playerId() {
+      var K = 'xsbhxh_player_id_v1';
+      var v = '';
+      try { v = localStorage.getItem(K) || ''; } catch (e) {}
+      if (/^[0-9a-f-]{36}$/i.test(v)) return v;
+      var id = '';
+      try {
+        if (window.crypto && crypto.randomUUID) id = crypto.randomUUID();
+      } catch (e) {}
+      if (!id) {
+        id = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+          var r = Math.random() * 16 | 0;
+          return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+        });
+      }
+      try { localStorage.setItem(K, id); } catch (e) {}
+      return id;
+    }
+
+    function pwOk(p) {
+      return String(p || '').length >= 10 && /[A-Z]/.test(p) && /[0-9]/.test(p) && /[^A-Za-z0-9]/.test(p);
+    }
+
+    function setMode(m) {
+      mode = m === 'signup' ? 'signup' : 'login';
+      Array.prototype.forEach.call(navEl.querySelectorAll('.xsb-auth-tabs [data-amode]'), function (b) {
+        b.classList.toggle('is-on', b.getAttribute('data-amode') === mode);
+      });
+      if (nickEl) nickEl.hidden = mode !== 'signup';
+      if (submitEl) submitEl.textContent = mode === 'signup' ? '注册' : '登录';
+      if (msgEl) { msgEl.textContent = ''; msgEl.className = 'xsb-auth-msg'; }
+    }
+
+    function showMsg(m) {
+      if (!msgEl) return;
+      msgEl.textContent = m;
+      msgEl.className = 'xsb-auth-msg is-err';
+    }
+
+    function loadNickname() {
+      rpc('my_profile', {}).then(function (rows) {
+        var r = Array.isArray(rows) ? rows[0] : rows;
+        if (r && r.nickname && nameEl) nameEl.textContent = r.nickname;
+      }).catch(function () {});
+    }
+
+    function loadUnread(force) {
+      if (A.state() !== 'on') { setDots(0); return Promise.resolve(0); }
+      var now = Date.now();
+      if (!force && now - lastUnreadAt < 60000) return Promise.resolve(unread);
+      lastUnreadAt = now;
+      return rpc('notify_unread_count', {}).then(function (d) {
+        var n = (d && d.unread) || 0;
+        setDots(n);
+        return n;
+      }).catch(function () { return unread; });
+    }
 
     function paint() {
       var on = A.state() === 'on';
       if (txt) txt.textContent = on ? '已登录' : '登录';
       if (btn) btn.classList.toggle('is-on', on);
+      if (form) form.hidden = on;
+      if (userView) userView.hidden = !on;
+      if (on) {
+        if (mailEl) mailEl.textContent = A.email();
+        if (nameEl) nameEl.textContent = '—';
+        loadNickname();
+        loadUnread(true);
+      } else {
+        setDots(0);
+      }
     }
 
+    async function submit() {
+      if (!submitEl) return;
+      var email = (emailEl.value || '').trim();
+      var pass = passEl.value || '';
+      var nick = (nickEl.value || '').trim();
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showMsg('邮箱格式不对');
+      if (mode === 'signup') {
+        if (!nick) return showMsg('请填一个昵称，账单上会显示这个名字');
+        if (Array.from(nick).length > 12) return showMsg('昵称最多 12 个字');
+        if (!pwOk(pass)) return showMsg('密码要至少 10 位，并且同时有大写字母、数字和符号');
+      } else if (!pass) {
+        return showMsg('请输入密码');
+      }
+
+      submitEl.disabled = true;
+      submitEl.textContent = '处理中…';
+      try {
+        var data = await api(mode === 'signup'
+          ? '/auth/v1/signup'
+          : '/auth/v1/token?grant_type=password', { email: email, password: pass });
+        if (!data || !data.access_token) {
+          throw new Error('注册成功但还需要邮箱确认，请切到「登录」再试');
+        }
+        A.save(data);
+        if (mode === 'signup') {
+          try { await rpc('create_profile', { p_nick: nick, p_player: playerId() }); } catch (e) {}
+        }
+        paint();
+        closePops();
+        loadUnread(true);
+        loadNickname();
+      } catch (e) {
+        var m = e.message || '操作失败';
+        if (/already registered|already been registered/i.test(m)) m = '这个邮箱已经注册过了，切到「登录」';
+        else if (/Invalid login credentials/i.test(m)) m = '邮箱或密码不对';
+        showMsg(m);
+      } finally {
+        submitEl.disabled = false;
+        submitEl.textContent = mode === 'signup' ? '注册' : '登录';
+      }
+    }
+
+    function openNotice(row) {
+      if (!row) return;
+      closePops();
+      if (window.BillApp && typeof window.BillApp.openNotice === 'function') {
+        window.BillApp.openNotice(row);
+      } else {
+        var base = linkBase + 'tools/leader-dividend.html';
+        location.href = base + '?notice=' + encodeURIComponent(row.id);
+      }
+    }
+
+    function loadNotices() {
+      if (A.state() !== 'on') return;
+      if (noticeList) noticeList.innerHTML = '<div class="xsb-empty">加载中…</div>';
+      rpc('notify_list', {}).then(function (d) {
+        noticeRows = (d && d.rows) || [];
+        setDots((d && d.unread) || 0);
+        if (!noticeList) return;
+        if (!noticeRows.length) {
+          noticeList.innerHTML = '<div class="xsb-empty">还没有信息</div>';
+          return;
+        }
+        noticeList.innerHTML = noticeRows.map(function (r) {
+          return '<button type="button" class="xsb-notice-row' + (r.read_at ? '' : ' is-unread') +
+            '" data-nid="' + esc(r.id) + '">' +
+            '<span class="xsb-notice-title">' + esc(r.title || '信息') + '</span>' +
+            '<span class="xsb-notice-time">' + esc(fmtTime(r.created_at)) + '</span>' +
+            '<span class="xsb-notice-body">' + esc(r.body || '') + '</span>' +
+            '</button>';
+        }).join('');
+        Array.prototype.forEach.call(noticeList.querySelectorAll('[data-nid]'), function (b) {
+          b.addEventListener('click', function () {
+            var id = b.getAttribute('data-nid');
+            var row = null;
+            noticeRows.forEach(function (r) { if (String(r.id) === String(id)) row = r; });
+            if (!row) return;
+            rpc('notify_mark_read', { p_ids: [row.id] }).then(function () {
+              loadUnread(true);
+            }, function () {
+              loadUnread(true);
+            });
+            row.read_at = row.read_at || new Date().toISOString();
+            openNotice(row);
+          });
+        });
+      }).catch(function () {
+        if (noticeList) noticeList.innerHTML = '<div class="xsb-empty">读不到信息，稍后再试</div>';
+      });
+    }
+
+    // 绑定
+    if (btn) btn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      togglePop(pop);
+    });
+    Array.prototype.forEach.call(navEl.querySelectorAll('.xsb-pop-x'), function (x) {
+      x.addEventListener('click', function (ev) { ev.stopPropagation(); closePops(); });
+    });
+    Array.prototype.forEach.call(navEl.querySelectorAll('.xsb-auth-tabs [data-amode]'), function (b) {
+      b.addEventListener('click', function () { setMode(b.getAttribute('data-amode')); });
+    });
+    if (submitEl) submitEl.addEventListener('click', submit);
+    [emailEl, passEl, nickEl].forEach(function (el) {
+      if (!el) return;
+      el.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); submit(); }
+      });
+    });
+    var noticeEntry = navEl.querySelector('#xsbNoticeEntry');
+    if (noticeEntry) noticeEntry.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (pop) pop.hidden = true;
+      if (noticePop) noticePop.hidden = false;
+      loadNotices();
+    });
+    var signOut = navEl.querySelector('#xsbSignOut');
+    if (signOut) signOut.addEventListener('click', function () {
+      A.clear();
+      paint();
+      closePops();
+    });
+
+    document.addEventListener('click', function (ev) {
+      if ((!pop || pop.hidden) && (!noticePop || noticePop.hidden)) return;
+      var wrap = navEl.querySelector('.xsb-auth-wrap');
+      if (wrap && wrap.contains(ev.target)) return;
+      closePops();
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') closePops();
+    });
+
+    // 每 60 秒刷新一次未读（只在登录且页面可见时）
+    setInterval(function () {
+      if (!document.hidden && A.state() === 'on') loadUnread(true);
+    }, 60000);
+
     paint();
-    // 续期成功 / 退出登录时重新画一次（save 和 clear 都会触发）
-    A.onChange(paint);
+    A.onChange(function () { paint(); });
 
     // 令牌过期时先试一次静默续期，成功了 onChange 会自动点亮
     if (A.state() === 'expired') {
