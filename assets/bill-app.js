@@ -80,6 +80,16 @@ function showAnchorTip(anchor, msg, kind) {
   }, 3600);
 }
 
+/* 鼠标移开就提前收起气泡 */
+function hideAnchorTip() {
+  const tip = anchorTipEl;
+  if (!tip) return;
+  anchorTipEl = null;
+  clearTimeout(anchorTipTimer);
+  tip.classList.add('is-out');
+  setTimeout(function () { tip.remove(); }, 220);
+}
+
 function busy(btn, on, label) {
   if (!btn) return;
   if (on) {
@@ -484,7 +494,12 @@ function openBanner(opts) {
   }
 
   if ($('bannerTitleInput')) $('bannerTitleInput').value = '赠 ' + (opts.ownerName || '团长') + ' 锦旗';
+  // 默认不让自己给自己送锦旗；临时放开用 ?selfgift=1（只在带参数的页面里生效，别人不受影响）
+  const selfGiftAllowed = (function () {
+    try { return new URLSearchParams(location.search).get('selfgift') === '1'; } catch (e) { return false; }
+  })();
   const isSelf = Auth.isOn() && String(Auth.uid()) === String(opts.ownerUid);
+  const selfBlocked = isSelf && !selfGiftAllowed;
   const giver = $('bannerGiver');
   if (giver) {
     const list = Array.isArray(opts.members) ? opts.members : [];
@@ -508,12 +523,14 @@ function openBanner(opts) {
     giver.disabled = isSelf;
   }
   if ($('bannerSave')) {
-    $('bannerSave').disabled = isSelf || !bannerState.ownerUid || !Auth.isOn();
-    $('bannerSave').title = isSelf ? '不能给自己做锦旗' : (bannerState.ownerUid ? '' : '从账单详情打开才能保存到锦旗墙');
+    $('bannerSave').disabled = selfBlocked || !bannerState.ownerUid || !Auth.isOn();
+    $('bannerSave').title = selfBlocked ? '不能给自己做锦旗' : (bannerState.ownerUid ? '' : '从账单详情打开才能保存到锦旗墙');
   }
   if ($('bannerHint')) {
     $('bannerHint').textContent = bannerState.ownerUid
-      ? (Auth.isOn() ? '保存后先放进团长的锦旗收纳柜，团长确认后才挂到墙上；导出 PNG 可以直接发群里。' : '登录后才能保存到锦旗墙，现在可以先导出图片。')
+      ? (Auth.isOn()
+        ? '保存后先进团长的收纳柜；每个账号每天只能送一面锦旗，同一账单再送会改这一面。'
+        : '登录后才能保存到锦旗墙，现在可以先导出图片。')
       : '从账单详情打开才能保存到锦旗墙；这里可以先导出图片。';
   }
   if ($('bannerSub')) {
@@ -526,6 +543,25 @@ function openBanner(opts) {
   paintBanner();
   modal.classList.add('is-on');
   modal.setAttribute('aria-hidden', 'false');
+
+  // 这面锦旗是不是已经送过了：送去就不能再改，先把保存按钮锁上
+  bannerState.alreadySent = false;
+  if (bannerState.ownerUid && bannerState.billId && Auth.isOn()) {
+    const bid = bannerState.billId, owner = bannerState.ownerUid, uid = String(Auth.uid());
+    SB.rpc('banner_list', { p_leader_uid: owner }).then(function (list) {
+      if (bannerState.billId !== bid) return;          // 已经换了一张账单，别串台
+      const mine = (list || []).some(function (x) {
+        return x && x.bill_id === bid && String(x.created_by) === uid;
+      });
+      if (!mine) return;
+      bannerState.alreadySent = true;
+      const save = $('bannerSave');
+      if (save) { save.disabled = true; save.title = '这面锦旗已经送出去了，不能再改'; }
+      if ($('bannerHint')) {
+        $('bannerHint').textContent = '你已经给这张账单送过锦旗了；送到团长那边之后就不能再改啦。';
+      }
+    }).catch(function () {});
+  }
 }
 
 function closeBanner() {
@@ -538,6 +574,7 @@ function closeBanner() {
 async function saveBanner(btn) {
   if (!bannerState.ownerUid) { toast('从账单详情打开才能保存到锦旗墙', 'err'); return; }
   if (!Auth.isOn()) { toast('先登录再保存锦旗', 'err'); openAuth('login'); return; }
+  if (bannerState.alreadySent) { toast('这面锦旗已经送到团长那里了，不能再改', 'err'); return; }
   const els = bannerState.elements.map(function (e) {
     return {
       type: e.type,
@@ -1757,6 +1794,45 @@ function loadAccess() { try { ST.access = JSON.parse(localStorage.getItem(ACCESS
 function saveAccess() { try { localStorage.setItem(ACCESS_KEY, JSON.stringify(ST.access)); } catch (e) {} }
 loadAccess();
 
+/* 队长模式：记住我粘过哪些队的分享码 —— 「查看我的队伍」就是它。
+ * 满 7 天的记录不删，只是灰掉：还能看见，但点了会提示「不支持结账」。 */
+const MYTEAMS_KEY = 'xsb_bill_myteams_v1';
+const MYTEAMS_DAYS = 7;
+
+function loadMyTeams() {
+  let o = {};
+  try { o = JSON.parse(localStorage.getItem(MYTEAMS_KEY) || '{}') || {}; } catch (e) { o = {}; }
+  return o;
+}
+
+function myTeamExpired(t) {
+  const at = t && (t.codeAt || t.at) ? new Date(t.codeAt || t.at).getTime() : 0;
+  return !at || (Date.now() - at > MYTEAMS_DAYS * 864e5);
+}
+
+function saveMyTeams(o) {
+  try { localStorage.setItem(MYTEAMS_KEY, JSON.stringify(o || {})); } catch (e) {}
+}
+
+/* 用分享码打开账单时记一笔，下次不用再去翻聊天记录 */
+function rememberMyTeam(d, team, code, codeAt) {
+  if (!d || !d.id || !code) return;
+  const o = loadMyTeams();
+  o[d.id + ':' + (Number(team) || 1)] = {
+    id: d.id,
+    team: Number(team) || 1,
+    code: String(code).toUpperCase(),
+    // at = 我粘的时间；codeAt = 团长生成这个码的时间（过期按它算，服务器也按它拦）
+    at: new Date().toISOString(),
+    codeAt: codeAt || '',
+    date: d.bill_date || '',
+    raid: d.raid_type || '',
+    name: d.bill_name || '',
+    owner: d.owner_name || ''
+  };
+  saveMyTeams(o);
+}
+
 /* ============================================================
  * 4. 登录状态
  * ============================================================ */
@@ -2401,6 +2477,8 @@ async function openBill(id, opt) {
   $('bmBody').innerHTML = '<div class="q-empty">正在打开账单…</div>';
   $('bmBar').innerHTML = '';
   $('bmTitle').textContent = '账单';
+  $('bmDate').textContent = '';
+  $('bmUploaded').textContent = '';
   $('bmSub').textContent = '';
   modal.classList.add('is-open');
 
@@ -2409,6 +2487,7 @@ async function openBill(id, opt) {
     ST.bill = d;
     if (d.owner_uid) await loadLeaderCards([d.owner_uid]);
     ST.sessCode = opt.code ? { billId: d.id, team: Number(opt.team), code: opt.code } : null;
+    if (opt.code) rememberMyTeam(d, opt.team, opt.code, opt.codeAt);
     renderBillDetail(d);
     if (opt.highlight) flashMemberRow(opt.highlight);
   } catch (e) {
@@ -2507,7 +2586,7 @@ async function copyBillImage(btn) {
     clone.style.width = box.offsetWidth + 'px';
     clone.style.boxShadow = 'none';
     // 截图里不要按钮、也不要「生成分享码」那段操作说明
-    clone.querySelectorAll('.bm-close, .bm-bar, .bm-danger, .q-page, .bm-hint-share, .bm-sec-teamsum').forEach(el => el.remove());
+    clone.querySelectorAll('.bm-close, .bm-head-actions, .bm-bar, .bm-danger, .q-page, .bm-hint-share, .bm-sec-teamsum').forEach(el => el.remove());
     document.body.appendChild(clone);
 
     const canvas = await html2canvas(clone, {
@@ -2549,20 +2628,50 @@ async function copyBillImage(btn) {
   }
 }
 
+/* 结账状态以「未结人数」为准（含固定工资人员），不要再自己按 members 重算 */
+function detailStatusText(bill) {
+  if (bill.status === 'pending') return '待售';
+  const ug = Number(bill.unsettled_gold) || 0;
+  const ur = Number(bill.unsettled_rmb) || 0;
+  if (ug === 0 && ur === 0) return '已结清';
+  const fixed = (bill.payload && Array.isArray(bill.payload.fixed)) ? bill.payload.fixed : [];
+  const anyPaid = (bill.members || []).some(m => m.gold_paid || m.rmb_paid) ||
+                  fixed.some(f => f && (f.gold_paid || f.rmb_paid));
+  return anyPaid ? '部分已结' : '未结清';
+}
+
 function statusPill(bill) {
-  if (bill.status === 'pending') return '<span class="bst-pill bst-sell">待售</span>';
-  const ms = bill.members || [];
-  const needG = ms.filter(m => num(m.gold_final) > 0).length;
-  const needR = ms.filter(m => num(m.rmb_final) > 0).length;
-  const gotG = ms.filter(m => num(m.gold_final) > 0 && m.gold_paid).length;
-  const gotR = ms.filter(m => num(m.rmb_final) > 0 && m.rmb_paid).length;
-  if (gotG >= needG && gotR >= needR) return '<span class="bst-pill bst-done">已结清</span>';
-  if (gotG === 0 && gotR === 0) return '<span class="bst-pill bst-part">未结清</span>';
-  return '<span class="bst-pill bst-part">部分已结</span>';
+  const t = detailStatusText(bill);
+  const cls = t === '待售' ? 'bst-sell' : (t === '已结清' ? 'bst-done' : 'bst-part');
+  return '<span class="bst-pill ' + cls + '">' + t + '</span>';
+}
+
+/* 勾完一个人，只刷新数据条，不整表重绘 */
+function updateDetailFacts(d) {
+  const bar = $('bmBar');
+  if (!bar) return;
+  const ugEl = bar.querySelector('[data-k="ug"]');
+  if (ugEl) {
+    ugEl.className = 'chip ' + ((d.unsettled_gold || 0) ? 'warn' : 'ok');
+    ugEl.textContent = '金币未结 ' + (d.unsettled_gold || 0) + ' 人';
+  }
+  const urEl = bar.querySelector('[data-k="ur"]');
+  if (urEl) {
+    urEl.className = 'chip ' + ((d.unsettled_rmb || 0) ? 'warn' : 'ok');
+    urEl.textContent = '人民币未结 ' + (d.unsettled_rmb || 0) + ' 人';
+  }
+  const p = bar.querySelector('.bst-pill');
+  if (p && d.status !== 'pending') {
+    const t = detailStatusText(d);
+    p.className = 'bst-pill ' + (t === '已结清' ? 'bst-done' : 'bst-part');
+    p.textContent = t;
+  }
 }
 
 function renderBillDetail(d) {
-  $('bmTitle').textContent = (d.bill_date || '') + ' · ' + (d.raid_type || '未填远征类型') +
+  // 抬头和查询列表一个读法：日期列（居中）｜ 上排 类型·名称、下排 团长信息
+  $('bmDate').textContent = d.bill_date || '—';
+  $('bmTitle').textContent = (d.raid_type || '未填远征类型') +
     (d.bill_name ? ' · ' + d.bill_name : '');
   const contactStr = d.owner_contact
     ? '<button type="button" class="bm-contact-btn" id="bmContactBtn" title="点击复制联系方式">' +
@@ -2570,64 +2679,62 @@ function renderBillDetail(d) {
       (d.owner_contact_type === 'kook' ? 'KOOK' : 'QQ') + ' ' + ESC(d.owner_contact) + '</button>'
     : '';
 
+  $('bmUploaded').textContent = d.updated_at ? ('上传于 ' + shortTime(d.updated_at)) : '';
+  const billSettled = (Number(d.unsettled_gold) || 0) === 0 && (Number(d.unsettled_rmb) || 0) === 0;
+
   $('bmSub').innerHTML =
     '<span class="bm-owner-line">' +
       '<span class="bm-owner-label">团长</span>' +
       '<span class="bm-owner-name">' + leaderBadgeHtml(d.owner_uid, d.owner_name, d.owner_certified, ST.leaderCards[d.owner_uid]) + '</span>' +
       contactStr +
       bannerWallLink(d.owner_uid, d.owner_name, d.owner_certified) +
-      '<span id="bmCheckinChip"></span>' +
-    '</span>' +
-    '<span class="bm-meta-line">' +
-      (d.bill_name ? '<span class="bm-name-chip">' + ESC(d.bill_name) + '</span>' : '') +
-      '<span>' + (d.mode === 'house' ? '家务模式' : '通用模式') + '</span>' +
-      '<span>' + (d.pay_mode === 'team' ? '团长付队长' : '一人付所有') + '</span>' +
-      '<span>上传于 ' + ESC(shortTime(d.updated_at)) + '</span>' +
     '</span>';
   bindWallLinks($('bmSub'));
 
   if (d.owner_uid) {
     SB.rpc('leader_get_checkin', { p_uid: d.owner_uid }).then(c => {
-      const el = $('bmCheckinChip');
-      if (el && c && c.checkin_at) {
-        el.innerHTML = '<span class="chip ok">下一波结账 ' + ESC(shortTime(c.checkin_at)) +
-          (c.place ? ' · ' + ESC(c.place) : '') + '</span>';
-      }
+      if (!c || !c.checkin_at) return;
+      const facts = document.querySelector('#bmBar .bm-facts');
+      if (!facts) return;
+      const span = document.createElement('span');
+      span.className = 'chip ok';
+      span.textContent = '下一波结账 ' + shortTime(c.checkin_at) + (c.place ? ' · ' + c.place : '');
+      facts.appendChild(span);
     }).catch(() => {});
   }
 
-  // 状态栏
-  const bar = [];
-  bar.push(statusPill(d));
-  bar.push('<span class="chip">' + d.member_count + ' 人 / ' + d.item_count + ' 项物品</span>');
-  bar.push('<span class="chip">总额 <b>' + fmtG(d.total_gold) + '</b> 万 / <b>' + (num(d.total_rmb) ? '¥' + num(d.total_rmb).toFixed(2) : '—') + '</b></span>');
-  bar.push('<span class="chip ' + ((d.unsettled_gold || 0) ? 'warn' : 'ok') + '" data-k="ug">金币未结 ' + (d.unsettled_gold || 0) + ' 人</span>');
+  // 数据条：状态 / 好评率 / 人数 / 总额 / 未结 —— 只放事实
+  const facts = [];
+  facts.push(statusPill(d));
+  const rateHtml = billRateHtml(d, '好评率');
+  if (rateHtml) facts.push('<span id="bmFactsRate">' + rateHtml + '</span>');
+  facts.push('<span class="chip">' + d.member_count + ' 人 / ' + d.item_count + ' 项物品</span>');
+  facts.push('<span class="chip">总额 <b>' + fmtG(d.total_gold) + '</b> 万 / <b>' + (num(d.total_rmb) ? '¥' + num(d.total_rmb).toFixed(2) : '—') + '</b></span>');
+  facts.push('<span class="chip ' + ((d.unsettled_gold || 0) ? 'warn' : 'ok') + '" data-k="ug">金币未结 ' + (d.unsettled_gold || 0) + ' 人</span>');
   if (num(d.total_rmb) > 0) {
-    bar.push('<span class="chip ' + ((d.unsettled_rmb || 0) ? 'warn' : 'ok') + '" data-k="ur">人民币未结 ' + (d.unsettled_rmb || 0) + ' 人</span>');
+    facts.push('<span class="chip ' + ((d.unsettled_rmb || 0) ? 'warn' : 'ok') + '" data-k="ur">人民币未结 ' + (d.unsettled_rmb || 0) + ' 人</span>');
   }
 
+  // 操作条：只放账单管理，右对齐；顺序按用户要求「历史版本 / 编辑 / 删除」
+  const acts = [];
   if (d.is_owner) {
-    bar.push('<button type="button" class="auth-mini primary" id="bmEditBtn" style="padding:5px 13px;">编辑这张账单</button>');
-    bar.push('<button type="button" class="auth-mini" id="bmDeleteBtn" style="padding:5px 13px;">删除</button>');
-  }
-  if (d.is_owner) {
-    bar.push('<button type="button" class="auth-mini" id="bmHistoryBtn" style="padding:5px 13px;" title="这张账单被覆盖过的旧版本，可以翻回去">历史版本</button>');
+    acts.push('<button type="button" class="auth-mini" id="bmHistoryBtn" style="padding:5px 13px;" title="这张账单被覆盖过的旧版本，可以翻回去">历史版本</button>');
+    acts.push('<button type="button" class="auth-mini primary" id="bmEditBtn" style="padding:5px 13px;">编辑这张账单</button>');
+    acts.push('<button type="button" class="auth-mini" id="bmDeleteBtn" style="padding:5px 13px;">删除</button>');
   }
   if (Auth.isOn() && !d.is_owner) {
-    bar.push('<button type="button" class="auth-mini" id="bmFollowBtn" style="padding:5px 13px;">关注结账</button>');
+    acts.push('<button type="button" class="auth-mini" id="bmFollowBtn" style="padding:5px 13px;">关注结账</button>');
   }
-  const billSettled = (Number(d.unsettled_gold) || 0) === 0 && (Number(d.unsettled_rmb) || 0) === 0;
-  if (Auth.isOn()) {
-    bar.push('<button type="button" class="auth-mini' + (billSettled ? '' : ' bm-banner-off') + '" id="bmBannerBtn"' +
-      (billSettled ? '' : ' title="这张账单结清后才能送锦旗"') +
-      ' style="padding:5px 13px;">为团长制作锦旗</button>');
-  }
-  bar.push('<span class="bm-bar-push"></span>');
-  bar.push('<button type="button" class="auth-mini bm-share-btn" id="bmShotBtn" title="把整张账单截成图片复制到剪贴板">' +
-    '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>复制截图</button>');
-  bar.push('<button type="button" class="auth-mini" id="bmLinkBtn" title="复制这张账单的链接">' +
-    '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>复制链接</button>');
-  $('bmBar').innerHTML = bar.join('');
+  $('bmBar').innerHTML =
+    '<div class="bm-facts">' + facts.join('') + '</div>' +
+    '<div class="bm-acts">' + acts.join('') + '</div>';
+
+  // 复制截图 / 复制链接挪到抬头最右、关闭按钮左边
+  $('bmHeadActions').innerHTML =
+    '<button type="button" class="auth-mini bm-share-btn" id="bmShotBtn" title="把整张账单截成图片复制到剪贴板">' +
+      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>复制截图</button>' +
+    '<button type="button" class="auth-mini" id="bmLinkBtn" title="复制这张账单的链接">' +
+      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>复制链接</button>';
 
   const editBtn = $('bmEditBtn');
   if (editBtn) editBtn.addEventListener('click', () => {
@@ -2681,20 +2788,6 @@ function renderBillDetail(d) {
     });
   }
 
-  const bannerBtn = $('bmBannerBtn');
-  if (bannerBtn) bannerBtn.addEventListener('click', () => {
-    if (!billSettled) {
-      showAnchorTip(bannerBtn, '这张账单还没结清，结清后才能送锦旗', 'err');
-      return;
-    }
-    openBanner({
-      ownerUid: d.owner_uid,
-      ownerName: d.owner_name,
-      billId: d.id,
-      members: d.members || []
-    });
-  });
-
   const cbtn = $('bmContactBtn');
   if (cbtn) cbtn.addEventListener('click', () => {    const orig = cbtn.innerHTML;
     const done = () => {
@@ -2715,8 +2808,7 @@ function renderBillDetail(d) {
   html.push(renderTaxChips(d));
   html.push(renderMembersTable(d));
   html.push(renderPayModeHint(d));
-  html.push('<p class="bm-hint">打勾表示「这笔钱已经给到对方」。团长可以勾所有人；队长拿着自己队的分享码，只能勾本队的人。</p>');
-  html.push(reviewSectionHtml(d));
+  html.push(reviewSectionHtml(d, billSettled));
 
   $('bmBody').innerHTML = html.join('');
   if (window.hydrateIcons) hydrateIcons($('bmBody'));
@@ -2851,11 +2943,9 @@ function renderItemsTable(d) {
 
 
 /* 税费汇总条（和编辑页那排 chips 一样） */
-/* 支付方式说明：团长付队长时，把「队长那行为什么是税前总额」讲清楚 */
+/* 支付方式说明：模式已经显示在分配表标题上，这里只解释反直觉的金额 */
 function renderPayModeHint(d) {
-  if (d.pay_mode !== 'team') {
-    return '<p class="bm-hint">一人付所有：团长直接按上表的金额付给每个人，中间不经过队长。</p>';
-  }
+  if (d.pay_mode !== 'team') return '';
   return '<p class="bm-hint"><b>团长付队长</b>：团长把<b>整队税前总额</b>一次性交给队长，' +
     '队长在面对面交易时扣掉一次交易税，再按权重分给队里的人。' +
     '所以<b>队长那一行显示的是税前队总额</b>（他要从团长手里接过的钱），' +
@@ -2880,17 +2970,36 @@ function renderTaxChips(d) {
 /* 固定工资人员 */
 function renderFixedTable(d) {
   const fixed = (d.payload && Array.isArray(d.payload.fixed)) ? d.payload.fixed : [];
-  const rows = fixed.filter(f => f && (f.name || num(f.gold) || num(f.rmb)));
+  // 记住原始下标：后端按 payload.fixed 的下标改打勾，过滤空行后不能错位
+  const rows = fixed.map((f, idx) => ({ f: f, idx: idx }))
+    .filter(x => x.f && (x.f.name || num(x.f.gold) || num(x.f.rmb)));
   if (!rows.length) return '';
+  const canPay = !!d.is_owner;                    // 固定人员不属于任何一队，只有团长能勾
+  const dis = canPay ? '' : ' disabled';
+  const ttl = canPay ? '点一下就记下「已给」' : '只有团长能勾固定工资人员';
+  const box = (x, field) => {
+    const v = field === 'gold' ? x.f.gold_paid : x.f.rmb_paid;
+    return '<td class="th-check"><input type="checkbox" class="bm-check bm-check-fixed"' +
+      ' data-fixed-idx="' + x.idx + '" data-field="' + field + '" title="' + ttl + '"' +
+      (v ? ' checked' : '') + dis + '></td>';
+  };
+  // 金额是「—」的那一栏没有「已领」可勾，和编辑页一个逻辑
+  const cell = (x, field) => {
+    const v = field === 'gold' ? num(x.f.gold) : num(x.f.rmb);
+    return v ? box(x, field) : '<td class="th-check"></td>';
+  };
   return '<div class="bm-sec"><h4>固定工资人员（不参与权重）</h4>' +
     '<table class="bm-table"><thead><tr>' +
-    '<th>职业</th><th>游戏角色名</th><th class="num">固定金币（万）</th><th class="num">固定人民币（元）</th><th>备注</th>' +
-    '</tr></thead><tbody>' + rows.map(f => '<tr>' +
-      '<td>' + ESC(f.job || '—') + '</td>' +
-      '<td class="who">' + ESC(f.name || '—') + '</td>' +
-      '<td class="num">' + (num(f.gold) ? num(f.gold).toFixed(2) : '—') + '</td>' +
-      '<td class="num">' + (num(f.rmb) ? '¥' + num(f.rmb).toFixed(2) : '—') + '</td>' +
-      '<td>' + ESC(f.note || '—') + '</td>' +
+    '<th>职业</th><th>游戏角色名</th><th class="num">固定金币（万）</th><th class="th-check">已领</th>' +
+    '<th class="num">固定人民币（元）</th><th class="th-check">已领</th><th>备注</th>' +
+    '</tr></thead><tbody>' + rows.map(x => '<tr>' +
+      '<td>' + ESC(x.f.job || '—') + '</td>' +
+      '<td class="who">' + ESC(x.f.name || '—') + '</td>' +
+      '<td class="num">' + (num(x.f.gold) ? num(x.f.gold).toFixed(2) : '—') + '</td>' +
+      cell(x, 'gold') +
+      '<td class="num">' + (num(x.f.rmb) ? '¥' + num(x.f.rmb).toFixed(2) : '—') + '</td>' +
+      cell(x, 'rmb') +
+      '<td>' + ESC(x.f.note || '—') + '</td>' +
       '</tr>').join('') + '</tbody></table></div>';
 }
 
@@ -2966,7 +3075,10 @@ function renderMembersTable(d) {
         : '') + '</div>';
   }
 
-  return '<div class="bm-sec"><h4>分配表（' + d.members.length + ' 人）' +
+  const modeChip = '<span class="bm-mode-chip">' +
+    (d.pay_mode === 'team' ? '团长付队长' : '一人付所有') + '</span>';
+
+  return '<div class="bm-sec"><h4>分配表（' + d.members.length + ' 人）' + modeChip +
     (editAll ? '' : '<span class="bm-hint" style="font-weight:400;margin-left:6px;">灰色勾表示你没有这一队的权限</span>') +
     '</h4><table class="bm-table"><thead><tr>' +
     '<th class="num">队</th><th>游戏角色名</th><th>职业</th><th class="num">权重</th>' +
@@ -3047,7 +3159,58 @@ function certCodeText(name, code) {
 }
 
 function bindDetailEvents(d) {
+  // 「给团长送锦旗」在评价区里（body 渲染完才有这个节点），所以放在这儿绑
+  const bannerBtn = $('bmBannerBtn');
+  if (bannerBtn) bannerBtn.addEventListener('click', () => {
+    if (!Auth.isOn()) {
+      showAnchorTip(bannerBtn, '登录后才能给团长送锦旗', 'err');
+      return;
+    }
+    if (!d.owner_certified) {
+      showAnchorTip(bannerBtn, '这位团长还没认证，锦旗墙还没开', 'err');
+      return;
+    }
+    const settled = (Number(d.unsettled_gold) || 0) === 0 && (Number(d.unsettled_rmb) || 0) === 0;
+    if (!settled) {
+      showAnchorTip(bannerBtn, '这张账单还没结清，结清后才能送锦旗', 'err');
+      return;
+    }
+    openBanner({
+      ownerUid: d.owner_uid,
+      ownerName: d.owner_name,
+      billId: d.id,
+      members: d.members || []
+    });
+  });
+  // 固定工资人员的勾单独处理：他们不在 bill_member 里，走 bill_set_fixed_paid
+  $$('.bm-check-fixed', $('bmBody')).forEach(cb => {
+    cb.addEventListener('change', async () => {
+      const idx = parseInt(cb.dataset.fixedIdx, 10);
+      const field = cb.dataset.field;
+      const want = cb.checked;
+      cb.disabled = true;
+      try {
+        const res = await SB.rpc('bill_set_fixed_paid', {
+          p_bill_id: d.id, p_index: idx, p_field: field, p_value: want
+        });
+        const arr = (d.payload && Array.isArray(d.payload.fixed)) ? d.payload.fixed : [];
+        const f = arr[idx];
+        if (f) { if (field === 'gold') f.gold_paid = want; else f.rmb_paid = want; }
+        d.unsettled_gold = res.unsettled_gold;
+        d.unsettled_rmb = res.unsettled_rmb;
+        updateDetailFacts(d);
+        toast(want ? '记下了：已给' : '已取消勾选');
+      } catch (e) {
+        cb.checked = !want;
+        toast(e.message || '改不动这个勾', 'err');
+      } finally {
+        cb.disabled = false;
+      }
+    });
+  });
+
   $$('.bm-check', $('bmBody')).forEach(cb => {
+    if (cb.dataset.fixedIdx !== undefined) return;   // 固定人员那条已经单独绑过
     cb.addEventListener('change', async () => {
       const mid = parseInt(cb.dataset.mid, 10);
       const field = cb.dataset.field;
@@ -3064,31 +3227,7 @@ function bindDetailEvents(d) {
         d.unsettled_gold = res.unsettled_gold;
         d.unsettled_rmb = res.unsettled_rmb;
         // 只刷新状态栏，避免整表重绘
-        const bar = $('bmBar');
-        if (bar) {
-          const ugEl = bar.querySelector('[data-k="ug"]');
-          if (ugEl) {
-            ugEl.className = 'chip ' + ((d.unsettled_gold || 0) ? 'warn' : 'ok');
-            ugEl.textContent = '金币未结 ' + (d.unsettled_gold || 0) + ' 人';
-          }
-          const urEl = bar.querySelector('[data-k="ur"]');
-          if (urEl) {
-            urEl.className = 'chip ' + ((d.unsettled_rmb || 0) ? 'warn' : 'ok');
-            urEl.textContent = '人民币未结 ' + (d.unsettled_rmb || 0) + ' 人';
-          }
-          const p = bar.querySelector('.bst-pill');
-          if (p && d.status !== 'pending') {
-            const ms2 = d.members || [];
-            const nG = ms2.filter(x => num(x.gold_final) > 0).length;
-            const nR = ms2.filter(x => num(x.rmb_final) > 0).length;
-            const gG = ms2.filter(x => num(x.gold_final) > 0 && x.gold_paid).length;
-            const gR = ms2.filter(x => num(x.rmb_final) > 0 && x.rmb_paid).length;
-            const done = (gG >= nG && gR >= nR);
-            const none = (gG === 0 && gR === 0);
-            p.className = 'bst-pill ' + (done ? 'bst-done' : 'bst-part');
-            p.textContent = done ? '已结清' : (none ? '未结清' : '部分已结');
-          }
-        }
+        updateDetailFacts(d);
         toast(want ? '记下了：已给' : '已取消勾选');
         loadCloud(ST.query.page || 1);
       } catch (e) {
@@ -3626,12 +3765,13 @@ function leaderRateHtml(stats) {
   return '<span class="leader-rate-pill" title="好评率 ' + pct + '% · ' + stats.review_total + ' 张账单已评价">好评率 ' + pct + '%</span>';
 }
 
-/* 查询卡片里的“本单好评率”：只看这一张账单，不是团长累计 */
-function billRateHtml(r) {
+/* 查询卡片 / 详情弹窗里的“这张账单的好评率”：只看这一张账单，不是团长累计 */
+function billRateHtml(r, label) {
   const total = Number(r && r.review_total) || 0;
   if (!total) return '';
   const pct = Math.round((Number(r.review_rate) || 0) * 100);
-  return '<span class="leader-rate-pill is-bill" title="此账单好评率 ' + pct + '% · ' + total + ' 人评价">本单好评 ' + pct + '%</span>';
+  return '<span class="leader-rate-pill is-bill" title="这张账单好评率 ' + pct + '% · ' + total + ' 人评价">' +
+    (label || '本单好评') + ' ' + pct + '%</span>';
 }
 
 async function loadLeaderCards(uids) {
@@ -3649,18 +3789,18 @@ async function loadLeaderCards(uids) {
  * ============================================================ */
 function reviewStatLine(d) {
   const total = d.review_total || 0;
-  if (total < 5) {
-    return total > 0 ? ('已有 ' + total + ' 条评价，满 5 条后显示好评率') : '还没有评价';
-  }
+  if (!total) return '还没有评价';
   const pct = Math.round((d.review_rate || 0) * 100);
   return '好评率 ' + pct + '% · ' + total + ' 人评价';
 }
 
-function reviewSectionHtml(d) {
+function reviewSectionHtml(d, settled) {
   return '<div class="bm-review" id="bmReview">' +
     '<div class="bm-review-head">' +
       '<b>评价团长</b>' +
       '<span class="bm-review-stat" id="bmReviewStat">' + ESC(reviewStatLine(d)) + '</span>' +
+      // 送锦旗紧跟好评率，左对齐；没登录也显示（灰的），点了提示要登录
+      bannerGiftBtn(settled, !!d.owner_certified, Auth.isOn()) +
       '<span class="bm-bar-push"></span>' +
       '<div class="bm-review-actions" id="bmReviewActions"></div>' +
     '</div>' +
@@ -3812,6 +3952,19 @@ async function refreshReviews(d) {
   d.review_rate = fresh.review_rate;
   const st = $('bmReviewStat');
   if (st) st.textContent = reviewStatLine(d);
+  // 头部数据条里的好评率也要跟着变，不然点完好评头部还是旧数字
+  const rateHtml = billRateHtml(d, '好评率');
+  let rateBox = $('bmFactsRate');
+  if (!rateBox && rateHtml) {
+    rateBox = document.createElement('span');
+    rateBox.id = 'bmFactsRate';
+    const factsBox = document.querySelector('#bmBar .bm-facts');
+    const pill = factsBox && factsBox.querySelector('.bst-pill');
+    if (pill) pill.insertAdjacentElement('afterend', rateBox);
+    else if (factsBox) factsBox.appendChild(rateBox);
+    else rateBox = null;
+  }
+  if (rateBox) rateBox.innerHTML = rateHtml;
   await loadBillReviews(d);
 }
 
@@ -3971,8 +4124,20 @@ function bannerWallLink(uid, name, certified) {
     '<circle cx="3" cy="4" r="1.1"/><circle cx="21" cy="4" r="1.1"/></svg>锦旗墙</button>';
 }
 
-function bindWallLinks(root) {
-  $$('[data-banner-wall]', root || document).forEach(function (btn) {
+/* 「给团长送锦旗」：放在评价区，紧跟「评价团长 + 好评率」。没登录也显示，但是灰的 */
+function bannerGiftBtn(settled, certified, loggedIn) {
+  const off = (loggedIn && settled && certified) ? '' : ' bm-banner-off';
+  const tip = !loggedIn ? '登录后才能给团长送锦旗'
+    : (!certified ? '这位团长还没认证，锦旗墙还没开'
+      : (settled ? '' : '这张账单结清后才能送锦旗'));
+  return '<button type="button" class="auth-mini bm-gift-btn' + off + '" id="bmBannerBtn"' +
+    (tip ? ' title="' + tip + '"' : '') + '>' +
+    '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M3 4h18"/><path d="M7 4v12h10V4"/><path d="M10 16v3M14 16v3"/>' +
+    '<circle cx="3" cy="4" r="1.1"/><circle cx="21" cy="4" r="1.1"/></svg>给团长送锦旗</button>';
+}
+
+function bindWallLinks(root) {  $$('[data-banner-wall]', root || document).forEach(function (btn) {
     if (btn.dataset.bound === '1') return;
     btn.dataset.bound = '1';
     btn.addEventListener('click', function () {
@@ -3983,30 +4148,41 @@ function bindWallLinks(root) {
 
 function billCardHtml(r) {
   const st = r.status === 'pending'
-    ? '<span class="bst-pill bst-sell">待售</span>'
-    : (r.settled ? '<span class="bst-pill bst-done">已结清</span>' : '<span class="bst-pill bst-part">未结清</span>');
-  return '<div class="q-bill' + (r.owner_certified ? ' is-leader' : '') + '">' +
+    ? { cls: 'bst-sell', text: '待售', card: 'is-sell' }
+    : (r.settled
+      ? { cls: 'bst-done', text: '已结清', card: 'is-done' }
+      : { cls: 'bst-part', text: '未结清', card: 'is-part' });
+  // 卡片四段：日期（居中）｜ 中间两排（上排 类型·名称、下排 团长）｜ 右侧（左列两排字 + 跨两排高的「查看账单」）｜ 状态（竖排）
+  // 底色跟着状态走（is-done / is-part / is-sell）
+  // 类型和账单名称合在同一个胶囊里
+  const typeName = '<span class="q-bill-tag">' +
+    '<span class="q-tag-type">' + ESC(r.raid_type || '未填远征类型') + '</span>' +
+    (r.bill_name
+      ? '<span class="q-tag-sep" aria-hidden="true">·</span><span class="q-tag-name">' + ESC(r.bill_name) + '</span>'
+      : '') +
+    '</span>';
+  return '<div class="q-bill ' + st.card + (r.owner_certified ? ' is-leader' : '') + '">' +
+    '<div class="q-bill-date-cell"><span class="q-bill-date">' + ESC(r.bill_date) + '</span></div>' +
     '<div class="q-bill-main">' +
-      '<div class="q-bill-top">' +
-        '<span class="q-bill-date">' + ESC(r.bill_date) + '</span>' +
-        '<span class="q-bill-raid">' + ESC(r.raid_type || '未填远征类型') + '</span>' +
-        (r.bill_name ? '<span class="q-bill-name">' + ESC(r.bill_name) + '</span>' : '') +
-        st +
-      '</div>' +
-      '<div class="q-bill-meta">' +
-        '<span class="q-bill-leader">' + leaderBadgeHtml(r.owner_uid, r.owner_name, r.owner_certified, ST.leaderCards[r.owner_uid]) +
-          bannerWallLink(r.owner_uid, r.owner_name, r.owner_certified) + '</span>' +
-        '<span class="q-bill-stats">' +
-          billRateHtml(r) +
-          '<span>' + r.member_count + ' 人</span>' +
-          '<span>金币 <b>' + fmtG(r.total_gold) + '</b> 万</span>' +
-          (num(r.total_rmb) ? '<span>人民币 <b>¥' + num(r.total_rmb).toFixed(2) + '</b></span>' : '') +
-          '<span>已结 ' + (num(r.paid_members) || 0) + ' / ' + (num(r.member_count) || 0) + '</span>' +
-        '</span>' +
-      '</div>' +
+      '<div class="q-bill-top">' + typeName + '</div>' +
+      '<span class="q-bill-leader">' +
+        leaderBadgeHtml(r.owner_uid, r.owner_name, r.owner_certified, ST.leaderCards[r.owner_uid]) +
+        bannerWallLink(r.owner_uid, r.owner_name, r.owner_certified) +
+      '</span>' +
     '</div>' +
     '<div class="q-bill-right">' +
+      '<div class="q-bill-figures">' +
+        '<span class="q-bill-rate">' + billRateHtml(r) + '</span>' +
+        '<div class="q-bill-actions">' +
+          '<span>金币 <b>' + fmtG(r.total_gold) + '</b> 万</span>' +
+          (num(r.total_rmb) ? '<span>人民币 <b>¥' + num(r.total_rmb).toFixed(2) + '</b></span>' : '') +
+          '<span>已结 ' + (num(r.paid_members) || 0) + ' / ' + (num(r.member_count) || 0) + ' 人</span>' +
+        '</div>' +
+      '</div>' +
       '<button type="button" class="q-bill-open" data-open-bill="' + ESC(r.id) + '">查看账单</button>' +
+    '</div>' +
+    '<div class="q-bill-status-wrap">' +
+      '<span class="bst-pill ' + st.cls + ' q-bill-status">' + st.text + '</span>' +
     '</div>' +
   '</div>';
 }
@@ -4236,9 +4412,13 @@ async function useCode(raw) {
   busy(btn, true, '查找…');
   try {
     const res = await SB.rpc('bill_by_code', { p_code: code });
-    if (!res || !res.ok) { toast('这个分享码不对，或者已经被团长重新生成了', 'err'); return; }
+    if (!res || !res.ok) {
+      if (res && res.reason === 'expired') toast('这个分享码超过一周了，团长重新发一个才能结账', 'err');
+      else toast('这个分享码不对，或者已经被团长重新生成了', 'err');
+      return;
+    }
     switchPane('query');
-    openBill(res.id, { code: code, team: res.team });
+    openBill(res.id, { code: code, team: res.team, codeAt: res.code_at });
     toast('已打开账单，你可以给第 ' + res.team + ' 队打勾了');
   } catch (e) {
     toast(e.message || '查不到这个码', 'err');
@@ -4850,8 +5030,62 @@ async function redeemCertCode() {
 }
 
 /* ---------- 粘贴分享码窗口 ---------- */
-function openPasteModal() {
-  const m = $('pasteModal');
+/* 「查看我的队伍」：粘过的分享码，点一下就打开，不用再翻聊天记录 */
+function openMyTeams() {
+  const o = loadMyTeams();
+  const all = Object.keys(o).map(k => o[k]).filter(t => t && t.at);
+  const byTime = (a, b) => String(b.at).localeCompare(String(a.at));
+  // 没过期的排前面，过期的灰着排在后面（不删，用户还能看到自己用过的队）
+  const rows = all.filter(t => !myTeamExpired(t)).sort(byTime)
+    .concat(all.filter(t => myTeamExpired(t)).sort(byTime));
+
+  const body = rows.length
+    ? '<div class="myteam-list">' + rows.map(t => {
+        const exp = myTeamExpired(t);
+        return '<div class="myteam-row' + (exp ? ' is-expired' : '') + '">' +
+          '<div class="myteam-main" title="记住于 ' + ESC(shortTime(t.at)) + '">' +
+            '<b>' + ESC(t.raid || '未填远征类型') + (t.name ? ' · ' + ESC(t.name) : '') + '</b>' +
+            '<span>' + ESC(t.date || '—') + ' · 团长 <b>' + ESC(t.owner || '—') + '</b>' +
+              ' · 第 ' + t.team + ' 队</span>' +
+          '</div>' +
+          (exp ? '<span class="myteam-badge">已过期</span>' : '') +
+          '<span class="myteam-code">' + ESC(t.code) + '</span>' +
+          '<button type="button" class="bm-mini" data-myteam="' + ESC(t.id) +
+            '" data-team="' + t.team + '" data-code="' + ESC(t.code) +
+            '" data-codeat="' + ESC(t.codeAt || '') +
+            '" data-expired="' + (exp ? '1' : '0') + '">' + (exp ? '普通打开' : '队长打开') + '</button>' +
+        '</div>';
+      }).join('') + '</div>'
+    : '<div class="q-empty">还没有粘贴过分享码。收到队长发来的那一整段话，点上面的「粘贴队长分享码」粘进来，就会自动记在这里。</div>';
+
+  openUiModal({
+    title: '我的队伍',
+    body: body,
+    buttons: [{ label: '关闭' }],
+    onMount: function () {
+      $$('[data-myteam]', $('uiModalBody')).forEach(b => {
+        // 过期的码：鼠标移上去解释一下「普通打开」是什么意思
+        if (b.dataset.expired === '1') {
+          b.addEventListener('mouseenter', () => {
+            showAnchorTip(b, '这个分享码超过一周了，只能像普通游客一样看账单，不能给自己队打勾', '');
+          });
+          b.addEventListener('mouseleave', hideAnchorTip);
+        }
+        b.addEventListener('click', () => {
+          const exp = b.dataset.expired === '1';
+          closeUiModal();
+          // 过期就走普通打开：不带分享码，也就没有这一队的打勾权限
+          if (exp) openBill(b.dataset.myteam, {});
+          else openBill(b.dataset.myteam, {
+            code: b.dataset.code, team: Number(b.dataset.team), codeAt: b.dataset.codeat
+          });
+        });
+      });
+    }
+  });
+}
+
+function openPasteModal() {  const m = $('pasteModal');
   if (!m) return;
   if ($('pasteArea')) $('pasteArea').value = '';
   m.classList.add('is-open');
@@ -4953,6 +5187,8 @@ function bindEvents() {
   if (qfBtn) qfBtn.addEventListener('click', () => toggleFilters());
   const qpBtn = $('qPasteBtn');
   if (qpBtn) qpBtn.addEventListener('click', openPasteModal);
+  const qmtBtn = $('qMyTeamsBtn');
+  if (qmtBtn) qmtBtn.addEventListener('click', openMyTeams);
   const pasteOk = $('pasteOk');
   if (pasteOk) pasteOk.addEventListener('click', confirmPaste);
   const pasteCancel = $('pasteCancel');

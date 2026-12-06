@@ -726,19 +726,33 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .q-result { display: flex; flex-direction: column; gap: 9px; }
 .q-empty { text-align: center; padding: 44px 16px; color: #9aa5b4; font-size: .86rem; }
 
-/* 账单卡 */
+/* 账单卡：日期列（居中）| 类型·名称+状态 / 团长（两行）| 好评率 / 金额+已结+按钮（两行） */
 .q-bill {
     border: 1px solid #e8edf4; border-radius: 13px; background: #fff; padding: 12px 14px;
-    display: flex; gap: 12px; align-items: center; transition: border-color .15s, box-shadow .15s;
+    display: flex; gap: 14px; align-items: center; transition: border-color .15s, box-shadow .15s;
 }
+/* 卡片底色跟着状态走：一眼看出这条结没结清 */
+.q-bill.is-done { background: #eefaf3; border-color: #bfe6cf; }
+.q-bill.is-part { background: #fff7e6; border-color: #efd9a4; }
+.q-bill.is-sell { background: #fff0e4; border-color: #f4cbb0; }
 .q-bill:hover { border-color: #c7d2fe; box-shadow: 0 3px 12px rgba(79, 70, 229, .07); }
-.q-bill-main { flex: 1 1 auto; min-width: 0; }
-.q-bill-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 5px; }
+.q-bill-date-cell { flex: none; width: 96px; display: flex; align-items: center; justify-content: center; }
+.q-bill-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.q-bill-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .q-bill-date { font-size: .92rem; font-weight: 700; color: #2d3436; }
 .q-bill-raid { font-size: .8rem; color: #4f46e5; background: #eef2ff; padding: 2px 9px; border-radius: 999px; font-weight: 600; }
+/* 类型和账单名称合成一个胶囊，别分成两个 */
+.q-bill-tag {
+    display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%;
+    padding: 2px 10px; border-radius: 999px; background: #eef2ff; border: 1px solid #dbe3ff;
+}
+.q-bill-tag .q-tag-type { font-size: .8rem; font-weight: 700; color: #4f46e5; white-space: nowrap; }
+.q-bill-tag .q-tag-sep { color: #a5b4fc; font-weight: 700; }
+.q-bill-tag .q-tag-name { font-size: .78rem; font-weight: 600; color: #475569; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 站内信息里的账单名标签（notice-bill 用） */
+.q-bill-name { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; font-weight: 600; color: #475569; background: #f1f5f9; border-radius: 6px; padding: 1px 7px; }
 .q-bill-meta { font-size: .78rem; color: #8792a2; display: flex; gap: 12px; flex-wrap: wrap; }
 .q-bill-meta b { color: #475569; font-weight: 600; }
-.q-bill-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
 .q-bill-open {
     font: inherit; font-size: .78rem; font-weight: 600; padding: 6px 13px; border-radius: 9px;
     border: 1px solid #d8dee9; background: #f8fafc; color: #475569; cursor: pointer; white-space: nowrap;
@@ -749,7 +763,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .bst-pill { font-size: .72rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
 .bst-claim { background: #d9f2ea; color: #0f766e; }
 .bst-sell { background: #ffe9d1; color: #c2410c; }
-.bst-done { background: #e8eef8; color: #475569; }
+.bst-done { background: #e7f8ef; color: #15803d; }
 .bst-part { background: #fef3c7; color: #b45309; }
 
 /* 明细行 */
@@ -767,15 +781,41 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .q-line-amt .r { font-size: .8rem; font-weight: 600; color: #0f766e; }
 .q-line-amt .none { font-size: .8rem; color: #b0b8c4; }
 
-.q-share {
-    margin-top: 22px; padding-top: 16px; border-top: 1px dashed #e2e8f0;
-    display: flex; align-items: center; gap: 9px; flex-wrap: wrap; font-size: .82rem; color: #64748b;
+/* 队长功能区：粘贴分享码 / 查看我的队伍（放在列表上方，不用滚到底部） */
+.q-team-zone {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    margin: 0 0 12px; padding: 8px 10px;
+    border: 1px solid #e8edf4; border-radius: 12px; background: #f8fafc;
 }
-.q-share input {
-    font: inherit; font-size: .85rem; padding: 7px 11px; border-radius: 9px; border: 1px solid #dde4ee;
-    width: 130px; text-transform: uppercase; letter-spacing: .08em; font-weight: 600;
+.q-team-zone-title {
+    font-size: .74rem; font-weight: 700; color: #64748b; letter-spacing: .02em; margin-right: 2px;
 }
-.q-share input:focus { outline: none; border-color: #a99cf5; }
+
+/* 「我的队伍」列表 */
+.myteam-list { display: flex; flex-direction: column; gap: 8px; }
+.myteam-row {
+    display: flex; align-items: center; gap: 10px; padding: 9px 11px;
+    border: 1px solid #e8edf4; border-radius: 10px; background: #fbfcff;
+}
+.myteam-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.myteam-main b { font-size: .84rem; color: #2d3436; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.myteam-main span { font-size: .74rem; color: #8792a2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.myteam-main span b { color: #475569; font-weight: 600; }
+.myteam-code {
+    flex: none; font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+    font-size: .76rem; font-weight: 700; letter-spacing: .1em; color: #4f46e5;
+    background: #eef2ff; border: 1px solid #dbe3ff; padding: 2px 7px; border-radius: 6px;
+}
+/* 满一周的记录不删，灰着留在列表里，点了会提示已过期 */
+.myteam-row.is-expired { background: #f8fafc; border-color: #eef2f7; }
+.myteam-row.is-expired .myteam-main b { color: #94a3b8; font-weight: 600; }
+.myteam-row.is-expired .myteam-main span { color: #b6bfca; }
+.myteam-row.is-expired .myteam-code { color: #94a3b8; background: #f1f5f9; border-color: #e8edf4; }
+.myteam-row.is-expired .bm-mini { color: #64748b; }
+.myteam-badge {
+    flex: none; font-size: .68rem; font-weight: 700; color: #94a3b8;
+    background: #f1f5f9; border: 1px solid #e8edf4; border-radius: 999px; padding: 1px 7px;
+}
 
 /* ---------- 详情弹层 ---------- */
 .bill-modal {
@@ -793,21 +833,41 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px 12px;
     border-bottom: 1px solid #eef2f7; flex: none;
 }
-.bill-modal-head h3 { margin: 0 0 4px; font-size: 1.05rem; color: #2d3436; }
+.bill-modal-head h3 { margin: 0; font-size: 1.05rem; color: #2d3436; }
+/* 抬头：日期列（居中）｜ 上排 类型·名称、下排 团长信息 —— 和查询列表那四段一个读法 */
+.bm-head { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 14px; }
+/* 复制截图 / 复制链接：放在关闭按钮左边 */
+.bm-head-actions { flex: none; display: flex; align-items: center; gap: 8px; }
+.bm-head-date { flex: none; width: 96px; text-align: center; font-size: .92rem; font-weight: 700; color: #2d3436; }
+.bm-head-main { min-width: 0; }
+/* 标题一行：标题在左，上传时间靠右弱化 */
+.bm-head-top { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 5px; }
+.bm-updated { font-size: .72rem; color: #b0b8c4; white-space: nowrap; }
 .bm-sub { margin: 0; font-size: .79rem; color: #8792a2; line-height: 1.6; }
 .bm-close {
     margin-left: auto; flex: none; border: 1px solid #e2e8f0; background: #f8fafc; color: #64748b;
     width: 32px; height: 32px; border-radius: 10px; cursor: pointer; font-size: 1.1rem; line-height: 1;
 }
 .bm-close:hover { background: #eef2f7; color: #334155; }
-.bm-bar { padding: 10px 18px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; border-bottom: 1px solid #f1f5f9; flex: none; }
+.bm-bar { padding: 12px 18px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #f1f5f9; flex: none; }
+/* 数据条：状态 / 好评率 / 人数 / 总额 / 未结 —— 只放事实，不放按钮 */
+.bm-facts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .78rem; color: #64748b; }
+.bm-facts .chip {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px;
+    background: #f1f5f9; color: #475569; border: 1px solid #e8edf4; font-size: .76rem; font-weight: 500;
+}
+.bm-facts .chip b { color: #2d3436; font-weight: 700; }
+.bm-facts .chip.ok { background: #ecfdf5; color: #15803d; border-color: #bbf7d0; }
+.bm-facts .chip.warn { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+/* 操作条：按钮单独一行，靠右对齐 */
+.bm-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .bill-modal-body { padding: 16px 18px 22px; overflow-y: auto; }
 
 .bm-sec { margin-bottom: 20px; }
 .bm-sec:last-child { margin-bottom: 0; }
 .bm-sec h4 {
     margin: 0 0 9px; font-size: .84rem; color: #64748b; font-weight: 700;
-    letter-spacing: .03em; display: flex; align-items: center; gap: 7px;
+    letter-spacing: .03em; display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
 }
 .bm-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
 .bm-table th {
@@ -917,8 +977,10 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .anchor-tip.is-err { background: #b91c1c; }
 
 @media (max-width: 620px) {
-    .q-bill { flex-direction: column; align-items: stretch; }
-    .q-bill-right { flex-direction: row; align-items: center; justify-content: space-between; }
+    .q-bill { flex-direction: column; align-items: stretch; gap: 8px; }
+    .q-bill-date-cell { width: auto; justify-content: flex-start; }
+    .q-bill-right { align-items: flex-start; }
+    .q-bill-actions { justify-content: flex-start; }
     .q-line { flex-wrap: wrap; }
     .q-line-amt { text-align: left; }
     .bill-modal { padding: 10px 8px; }
@@ -1063,7 +1125,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 /* 查询页里的团长/队长行背景 */
 .q-line.is-chief, .q-bill.is-chief { background: #fef2f2; border-color: #fecaca; }
 .q-line.is-leader { background: #fffbeb; border-color: #fde68a; }
-.q-bill.is-leader { background: #fffdf5; }
+/* 认证团长的卡片不再单独上底色 —— 底色已经用来表示结账状态，团长身份靠铭牌 */
 
 /* ---------- 认证 / 粘贴弹层 ---------- */
 .cert-modal {
@@ -1648,6 +1710,16 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 }
 .q-banner-link:hover { background: #fff7e2; border-color: #d7b269; }
 .q-banner-link svg { width: 11px; height: 11px; }
+/* 账单还没结清：送锦旗是灰的，点了弹气泡说明 */
+.q-banner-link.bm-banner-off { background: #f1f5f9; border-color: #e2e8f0; color: #94a3b8; cursor: not-allowed; }
+.q-banner-link.bm-banner-off:hover { background: #f1f5f9; border-color: #e2e8f0; }
+/* 评价区里的「送锦旗」：和金/黑好评按钮同尺寸，金色描边更显眼 */
+.auth-mini.bm-gift-btn {
+    background: linear-gradient(180deg,#fffdf3,#f8ebcc); border-color: #e6c98f; color: #8a5a10; font-weight: 700;
+}
+.auth-mini.bm-gift-btn:hover { background: #fff7e2; border-color: #d7b269; }
+.auth-mini.bm-gift-btn svg { width: 14px; height: 14px; }
+.auth-mini.bm-gift-btn.bm-banner-off { background: #f1f5f9; border-color: #e2e8f0; color: #94a3b8; }
 
 @media (max-width: 760px) {
   .banner-main { flex-direction: column; padding: 12px; gap: 14px; }
@@ -1748,18 +1820,15 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 }
 .vtag .vtag-ico { width: 11px; height: 11px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
-/* 详情抬头：团长一行 + 账单信息一行 */
+/* 详情抬头：团长一行（账单名称 / 模式已移到标题和分配表上，不再重复） */
 .bm-sub { display: flex; flex-direction: column; gap: 5px; margin: 0; font-size: .78rem; color: #8792a2; line-height: 1.5; }
 .bm-owner-line { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-height: 24px; }
 .bm-owner-label { font-size: .7rem; color: #94a3b8; font-weight: 600; letter-spacing: .04em; }
 .bm-owner-name { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; color: #475569; }
 .bm-owner-line .vtag { margin-left: 0 !important; }
-.bm-meta-line { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: .75rem; color: #94a3b8; }
-.bm-meta-line > span { display: inline-flex; align-items: center; }
-.bm-meta-line > span + span::before { content: '·'; color: #cbd5e1; margin-right: 6px; }
-.bm-meta-line #bmCheckinChip { display: inline-flex; align-items: center; }
-.bm-name-chip {
-    display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px;
+/* 分配表标题上的「当前是什么模式」 */
+.bm-mode-chip {
+    display: inline-flex; align-items: center; height: 20px; padding: 0 9px; border-radius: 999px;
     background: #eef2ff; border: 1px solid #dbe3ff; color: #4f46e5; font-size: .7rem; font-weight: 700;
 }
 .bm-contact-btn {
@@ -1773,10 +1842,25 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 
 /* 查询卡片 meta：让铭牌/认证/好评率在同一行里对齐 */
 .q-bill-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.q-bill-leader { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.q-bill-stats { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; color: #64748b; font-size: .78rem; white-space: nowrap; }
-.q-bill-stats > span { display: inline-flex; align-items: center; gap: 4px; }
-.q-bill-stats b { color: #475569; }
+.q-bill-leader { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* 状态：竖排，占中间两排的高度 */
+.q-bill-status-wrap { flex: none; align-self: stretch; display: flex; align-items: center; justify-content: center; min-height: 48px; }
+.q-bill-status {
+    writing-mode: vertical-rl; text-orientation: upright;
+    display: flex; align-items: center; justify-content: center;
+    align-self: stretch; padding: 6px 4px; border-radius: 999px; letter-spacing: .08em; line-height: 1;
+}
+/* 右列：左一列两排字（上排好评率、下排金额 + 已结人数），右边一个占满高度的「查看账单」 */
+.q-bill-right { display: flex; align-items: center; gap: 12px; flex: none; align-self: stretch; }
+.q-bill-figures { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 5px; }
+.q-bill-right .q-bill-open { align-self: stretch; display: inline-flex; align-items: center; }
+.q-bill-rate:empty { display: none; }
+.q-bill-actions {
+    display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap;
+    color: #64748b; font-size: .76rem;
+}
+.q-bill-actions b { color: #475569; font-weight: 600; }
+.q-bill-actions > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .q-bill-meta > span > b { display: inline-flex; align-items: center; }
 .leader-rate-pill.is-bill { background: #f0f9ff; border-color: #bae6fd; color: #0369a1; }
 
@@ -2072,7 +2156,6 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
         <div id="paneQuery">
             <div class="q-head">
                 <h3><span data-icon="search" data-color="#4f46e5" data-size="19"></span>账单查询</h3>
-                <p class="q-sub">所有人（不用登录）都能查云端账单。点任意一张可以看完整分配表和打勾状态；团长还能在这里勾「已领」。</p>
             </div>
 
             <div class="q-toolbar">
@@ -2091,6 +2174,18 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                 </button>
                 <button type="button" class="q-tool" id="qRefreshBtn" title="重新拉一次">
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>刷新
+                </button>
+            </div>
+
+            <div class="q-team-zone">
+                <span class="q-team-zone-title">队长功能区</span>
+                <button type="button" class="q-tool q-paste-btn" id="qPasteBtn">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+                    粘贴队长分享码
+                </button>
+                <button type="button" class="q-tool" id="qMyTeamsBtn">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    查看我的队伍
                 </button>
             </div>
 
@@ -2150,14 +2245,6 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                     <span class="q-legend-item"><span class="q-dot dot-gray"></span>两边一样 / 本地更新</span>
                 </div>
                 <div class="q-result" id="qLocalResult"></div>
-            </div>
-
-            <div class="q-share">
-                <button type="button" class="q-tool q-paste-btn" id="qPasteBtn">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
-                    粘贴队长分享码
-                </button>
-                <span class="bm-hint">团长发来的那一整段话，粘进来就能打开并只解锁那一队。</span>
             </div>
         </div>
 
@@ -3791,8 +3878,14 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 
             let fixedGold = 0, fixedRmb = 0;
             Array.from(fixedPeopleBody.querySelectorAll('tr')).forEach(tr => {
-                fixedGold += parseFloat(tr.querySelector('.f-gold-input').value) || 0;
-                fixedRmb += parseFloat(tr.querySelector('.f-rmb-input').value) || 0;
+                const g = parseFloat(tr.querySelector('.f-gold-input').value) || 0;
+                const r = parseFloat(tr.querySelector('.f-rmb-input').value) || 0;
+                fixedGold += g;
+                fixedRmb += r;
+                // 金额那栏是「—」就没有「已领」可勾，和上面权重人员表一个逻辑
+                const cbs = tr.querySelectorAll('.paid-check');
+                if (cbs[0]) cbs[0].style.display = g > 0.005 ? '' : 'none';
+                if (cbs[1]) cbs[1].style.display = r > 0.005 ? '' : 'none';
             });
 
             let generalPoolGold = generalGold - fixedGold;
@@ -5149,10 +5242,17 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     <div class="bill-modal" id="billModal">
         <div class="bill-modal-box">
             <div class="bill-modal-head">
-                <div style="min-width:0;">
-                    <h3 id="bmTitle">账单</h3>
-                    <p class="bm-sub" id="bmSub"></p>
+                <div class="bm-head">
+                    <div class="bm-head-date" id="bmDate"></div>
+                    <div class="bm-head-main">
+                        <div class="bm-head-top">
+                            <h3 id="bmTitle">账单</h3>
+                            <span class="bm-updated" id="bmUploaded"></span>
+                        </div>
+                        <p class="bm-sub" id="bmSub"></p>
+                    </div>
                 </div>
+                <div class="bm-head-actions" id="bmHeadActions"></div>
                 <button type="button" class="bm-close" id="bmClose" title="关闭">✕</button>
             </div>
             <div class="bm-bar" id="bmBar"></div>
@@ -5233,7 +5333,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
         <div class="banner-box" role="dialog" aria-modal="true" aria-labelledby="bannerTitle">
             <div class="banner-head">
                 <div class="banner-head-title">
-                    <h3 id="bannerTitle">为团长制作锦旗</h3>
+                    <h3 id="bannerTitle">给团长送锦旗</h3>
                     <p class="banner-sub" id="bannerSub">拖动文字或表情调整位置；选中后可旋转、缩放</p>
                 </div>
                 <button type="button" class="bm-close" id="bannerClose" title="关闭">✕</button>
@@ -5288,12 +5388,13 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                     <div class="banner-label">标题 / 落款</div>
                     <input type="text" id="bannerTitleInput" class="xsb-input" maxlength="40" placeholder="例如：赠 刀个刀 团长">
 
+                    <!-- 限制提示放在保存按钮上面，做之前就看得到 -->
+                    <p class="banner-hint" id="bannerHint">保存后会挂到团长的锦旗墙；导出 PNG 可以直接发群里。</p>
                     <div class="banner-actions">
                         <button type="button" class="btn" id="bannerSave">保存到锦旗墙</button>
                         <button type="button" class="btn btn-secondary" id="bannerExport">导出图片</button>
                     </div>
                     <button type="button" class="banner-close2" id="bannerClose2">关闭</button>
-                    <p class="banner-hint" id="bannerHint">保存后会挂到团长的锦旗墙；导出 PNG 可以直接发群里。</p>
                 </div>
             </div>
         </div>
