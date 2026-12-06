@@ -519,12 +519,9 @@ function openBanner(opts) {
   }
 
   if ($('bannerTitleInput')) $('bannerTitleInput').value = '赠 ' + (opts.ownerName || '团长') + ' 锦旗';
-  // 默认不让自己给自己送锦旗；临时放开用 ?selfgift=1（只在带参数的页面里生效，别人不受影响）
-  const selfGiftAllowed = (function () {
-    try { return new URLSearchParams(location.search).get('selfgift') === '1'; } catch (e) { return false; }
-  })();
+  // 不能给自己送锦旗（这个是硬规则，没有测试开关）
   const isSelf = Auth.isOn() && String(Auth.uid()) === String(opts.ownerUid);
-  const selfBlocked = isSelf && !selfGiftAllowed;
+  const selfBlocked = isSelf;
   const giver = $('bannerGiver');
   if (giver) {
     const list = Array.isArray(opts.members) ? opts.members : [];
@@ -579,22 +576,19 @@ function openBanner(opts) {
   modal.classList.add('is-on');
   modal.setAttribute('aria-hidden', 'false');
 
-  // 这面锦旗是不是已经送过了：送去就不能再改，先把按钮标成灰的（但仍可点，点了给提示）
+  // 这张账单我送过没有：看「送出记录」而不是看锦旗还在不在（团长删了也算送过）
   bannerState.alreadySent = false;
   if (bannerState.ownerUid && bannerState.billId && Auth.isOn()) {
-    const bid = bannerState.billId, owner = bannerState.ownerUid, uid = String(Auth.uid());
-    SB.rpc('banner_list', { p_leader_uid: owner }).then(function (list) {
+    const bid = bannerState.billId;
+    SB.rpc('banner_sent_info', { p_bill_id: bid }).then(function (res) {
       if (bannerState.billId !== bid) return;          // 已经换了一张账单，别串台
-      const mine = (list || []).some(function (x) {
-        return x && x.bill_id === bid && String(x.created_by) === uid;
-      });
-      if (!mine) return;
+      if (!res || !res.sent) return;
       bannerState.alreadySent = true;
       bannerState.blocked = 'sent';
       const save = $('bannerSave');
-      if (save) { save.disabled = false; save.classList.add('is-off'); save.title = '这面锦旗已经送出去了，不能再改'; }
+      if (save) { save.disabled = false; save.classList.add('is-off'); save.title = '这张账单你已经送过锦旗了'; }
       if ($('bannerHint')) {
-        $('bannerHint').textContent = '你已经给这张账单送过锦旗了；送到团长那边之后就不能再改啦。';
+        $('bannerHint').textContent = '你已经给这张账单送过锦旗了；就算团长把锦旗删了，也不能再送第二面。';
       }
     }).catch(function () {});
   }
@@ -612,7 +606,7 @@ async function saveBanner(btn) {
   if (bannerState.blocked === 'noBill') { toast('从账单详情打开才能送锦旗', 'err'); return; }
   if (bannerState.blocked === 'login' || !Auth.isOn()) { toast('先登录再送锦旗', 'err'); openAuth('login'); return; }
   if (bannerState.blocked === 'self') {
-    toast('不能给自己送锦旗；要测自送可以在地址后面加 ?selfgift=1', 'err');
+    toast('不能给自己送锦旗', 'err');
     return;
   }
   if (bannerState.blocked === 'sent' || bannerState.alreadySent) {
@@ -3213,27 +3207,48 @@ function certCodeText(name, code) {
 function bindDetailEvents(d) {
   // 「给团长送锦旗」在评价区里（body 渲染完才有这个节点），所以放在这儿绑
   const bannerBtn = $('bmBannerBtn');
-  if (bannerBtn) bannerBtn.addEventListener('click', () => {
-    if (!Auth.isOn()) {
-      showAnchorTip(bannerBtn, '登录后才能给团长送锦旗', 'err');
-      return;
+  if (bannerBtn) {
+    // 这张账单我送过没有（看送出记录，团长删了锦旗也算）
+    let mySent = false;
+    if (Auth.isOn() && d.owner_uid) {
+      SB.rpc('banner_sent_info', { p_bill_id: d.id }).then(function (res) {
+        if (!res || !res.sent) return;
+        mySent = true;
+        bannerBtn.classList.add('bm-banner-off');
+        bannerBtn.title = '你已经给这张账单送过锦旗了';
+      }).catch(function () {});
     }
-    if (!d.owner_certified) {
-      showAnchorTip(bannerBtn, '这位团长还没认证，锦旗墙还没开', 'err');
-      return;
-    }
-    const settled = (Number(d.unsettled_gold) || 0) === 0 && (Number(d.unsettled_rmb) || 0) === 0;
-    if (!settled) {
-      showAnchorTip(bannerBtn, '这张账单还没结清，结清后才能送锦旗', 'err');
-      return;
-    }
-    openBanner({
-      ownerUid: d.owner_uid,
-      ownerName: d.owner_name,
-      billId: d.id,
-      members: d.members || []
+    bannerBtn.addEventListener('click', () => {
+      if (!Auth.isOn()) {
+        showAnchorTip(bannerBtn, '登录后才能给团长送锦旗', 'err');
+        return;
+      }
+      // 「不能给自己送」拦在这一层，别等打开制作窗口才说
+      if (d.owner_uid && String(d.owner_uid) === String(Auth.uid())) {
+        showAnchorTip(bannerBtn, '不能给自己送锦旗', 'err');
+        return;
+      }
+      if (mySent) {
+        showAnchorTip(bannerBtn, '你已经给这张账单送过锦旗了，不能再送', 'err');
+        return;
+      }
+      if (!d.owner_certified) {
+        showAnchorTip(bannerBtn, '这位团长还没认证，锦旗墙还没开', 'err');
+        return;
+      }
+      const settled = (Number(d.unsettled_gold) || 0) === 0 && (Number(d.unsettled_rmb) || 0) === 0;
+      if (!settled) {
+        showAnchorTip(bannerBtn, '这张账单还没结清，结清后才能送锦旗', 'err');
+        return;
+      }
+      openBanner({
+        ownerUid: d.owner_uid,
+        ownerName: d.owner_name,
+        billId: d.id,
+        members: d.members || []
+      });
     });
-  });
+  }
   // 固定工资人员的勾单独处理：他们不在 bill_member 里，走 bill_set_fixed_paid
   $$('.bm-check-fixed', $('bmBody')).forEach(cb => {
     cb.addEventListener('change', async () => {
@@ -3852,7 +3867,8 @@ function reviewSectionHtml(d, settled) {
       '<b>评价团长</b>' +
       '<span class="bm-review-stat" id="bmReviewStat">' + ESC(reviewStatLine(d)) + '</span>' +
       // 送锦旗紧跟好评率，左对齐；没登录也显示（灰的），点了提示要登录
-      bannerGiftBtn(settled, !!d.owner_certified, Auth.isOn()) +
+      bannerGiftBtn(settled, !!d.owner_certified, Auth.isOn(),
+        !!(d.owner_uid && Auth.isOn() && String(d.owner_uid) === String(Auth.uid()))) +
       '<span class="bm-bar-push"></span>' +
       '<div class="bm-review-actions" id="bmReviewActions"></div>' +
     '</div>' +
@@ -4176,12 +4192,13 @@ function bannerWallLink(uid, name, certified) {
     '<circle cx="3" cy="4" r="1.1"/><circle cx="21" cy="4" r="1.1"/></svg>锦旗墙</button>';
 }
 
-/* 「给团长送锦旗」：放在评价区，紧跟「评价团长 + 好评率」。没登录也显示，但是灰的 */
-function bannerGiftBtn(settled, certified, loggedIn) {
-  const off = (loggedIn && settled && certified) ? '' : ' bm-banner-off';
+/* 「给团长送锦旗」：放在评价区，紧跟「评价团长 + 好评率」。没登录 / 自己账单 / 未认证 / 未结清都是灰的 */
+function bannerGiftBtn(settled, certified, loggedIn, isSelf) {
+  const off = (loggedIn && settled && certified && !isSelf) ? '' : ' bm-banner-off';
   const tip = !loggedIn ? '登录后才能给团长送锦旗'
-    : (!certified ? '这位团长还没认证，锦旗墙还没开'
-      : (settled ? '' : '这张账单结清后才能送锦旗'));
+    : (isSelf ? '不能给自己送锦旗'
+      : (!certified ? '这位团长还没认证，锦旗墙还没开'
+        : (settled ? '' : '这张账单结清后才能送锦旗')));
   return '<button type="button" class="auth-mini bm-gift-btn' + off + '" id="bmBannerBtn"' +
     (tip ? ' title="' + tip + '"' : '') + '>' +
     '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
