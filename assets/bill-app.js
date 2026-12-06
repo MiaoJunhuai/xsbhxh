@@ -246,6 +246,31 @@ function noticeBillCard(b) {
 function openNotice(n) {
   if (!n) return;
   const data = n.data || {};
+
+  // 锦旗通知：告诉团长谁送了什么，给一个按钮直接打开收纳柜
+  if (n.kind === 'banner') {
+    const giver = data.giver_name || '有人';
+    const bt = data.banner_title || '锦旗';
+    openUiModal({
+      title: n.title || '收到一面新锦旗',
+      body: '<p><b>' + ESC(giver) + '</b> 给你送了一面锦旗：' + ESC(bt) + '</p>' +
+        '<p class="ui-note">已经放进你的收纳柜了。点下面按钮去收纳柜看看，可以收藏或挂到墙上。</p>' +
+        '<p class="ui-note" style="margin-top:8px;">' + ESC(shortTime(n.created_at)) + '</p>',
+      buttons: [
+        {
+          label: '打开收纳柜',
+          cls: 'btn',
+          onClick: function (close) {
+            close();
+            openWall({ ownerUid: Auth.uid(), ownerName: myNick, editable: true });
+          }
+        },
+        { label: '关闭', cls: 'btn btn-secondary' }
+      ]
+    });
+    return;
+  }
+
   const bills = Array.isArray(data.bills) ? data.bills : [];
   let when = '';
   if (data.checkin_at) {
@@ -4142,7 +4167,7 @@ function bannerGiftBtn(settled, certified, loggedIn) {
     (tip ? ' title="' + tip + '"' : '') + '>' +
     '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
     '<path d="M3 4h18"/><path d="M7 4v12h10V4"/><path d="M10 16v3M14 16v3"/>' +
-    '<circle cx="3" cy="4" r="1.1"/><circle cx="21" cy="4" r="1.1"/></svg>给团长送锦旗</button>';
+    '<circle cx="3" cy="4" r="1.1"/><circle cx="21" cy="4" r="1.1"/></svg>送给团长</button>';
 }
 
 function bindWallLinks(root) {  $$('[data-banner-wall]', root || document).forEach(function (btn) {
