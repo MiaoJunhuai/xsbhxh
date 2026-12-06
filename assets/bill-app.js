@@ -4167,7 +4167,7 @@ function bannerGiftBtn(settled, certified, loggedIn) {
     (tip ? ' title="' + tip + '"' : '') + '>' +
     '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
     '<path d="M3 4h18"/><path d="M7 4v12h10V4"/><path d="M10 16v3M14 16v3"/>' +
-    '<circle cx="3" cy="4" r="1.1"/><circle cx="21" cy="4" r="1.1"/></svg>送给团长</button>';
+    '<circle cx="3" cy="4" r="1.1"/><circle cx="21" cy="4" r="1.1"/></svg>给团长送锦旗</button>';
 }
 
 function bindWallLinks(root) {  $$('[data-banner-wall]', root || document).forEach(function (btn) {
