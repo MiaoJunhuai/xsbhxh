@@ -522,28 +522,47 @@ function openBanner(opts) {
   // 不能给自己送锦旗（这个是硬规则，没有测试开关）
   const isSelf = Auth.isOn() && String(Auth.uid()) === String(opts.ownerUid);
   const selfBlocked = isSelf;
+  // 赠送人：只能从这张账单的名单里选（团长已经排除在外），送过的人不再出现在列表里
   const giver = $('bannerGiver');
-  if (giver) {
-    const list = Array.isArray(opts.members) ? opts.members : [];
-    const giverItems = list.length
-      ? list.map(function (m) {
-          return {
-            value: m.name || '',
-            label: m.name || '（未填名字）',
-            meta: (m.team_no || m.team) ? '第 ' + (m.team_no || m.team) + ' 队' : ''
-          };
-        })
-      : [{ value: Auth.isOn() ? '我' : '成员', label: Auth.isOn() ? '我' : '成员', meta: '' }];
+  const giftMembers = Array.isArray(opts.members) ? opts.members.slice() : [];
+  let takenGivers = [];
+  function paintGiverList() {
+    if (!giver) return;
+    const seen = {};
+    const items = giftMembers.filter(function (m) {
+      const nm = String(m.name || '').trim();
+      if (!nm || seen[nm.toLowerCase()]) return false;
+      if (takenGivers.some(function (t) { return String(t).trim().toLowerCase() === nm.toLowerCase(); })) return false;
+      seen[nm.toLowerCase()] = true;
+      return true;
+    }).map(function (m) {
+      const nm = String(m.name || '').trim();
+      return {
+        value: nm,
+        label: nm,
+        meta: (m.team ? '第 ' + m.team + ' 队' : '') + (m.job ? ' · ' + m.job : '')
+      };
+    });
+    delete giver.dataset.id;
+    giver.value = '';
+    bannerState.noGiver = false;
+    if (!items.length) {
+      giver.disabled = true;
+      giver.placeholder = giftMembers.length ? '名单里的人都已经送过锦旗了' : '这张账单没有可选的赠送人';
+      bannerState.noGiver = true;
+      return;
+    }
+    giver.disabled = !!isSelf;
     mountSearchSelect({
       input: giver,
       panel: $('bannerGiverPanel'),
       list: $('bannerGiverList'),
-      items: giverItems,
-      value: giverItems[0] && giverItems[0].value,
+      items: items,
+      value: items[0].value,
       empty: '名单里没有这个名字'
     });
-    giver.disabled = isSelf;
   }
+  paintGiverList();
   // 不能送的时候按钮照样能点，点了给一句明确的提示 —— 灰着点不动最容易被当成 Bug
   const blocked = !bannerState.ownerUid ? 'noBill'
     : (!Auth.isOn() ? 'login'
@@ -576,12 +595,14 @@ function openBanner(opts) {
   modal.classList.add('is-on');
   modal.setAttribute('aria-hidden', 'false');
 
-  // 这张账单我送过没有：看「送出记录」而不是看锦旗还在不在（团长删了也算送过）
+  // 这张账单我送过没有 / 哪些赠送人已经用掉：看「送出记录」而不是看锦旗还在不在（团长删了也算送过）
   bannerState.alreadySent = false;
   if (bannerState.ownerUid && bannerState.billId && Auth.isOn()) {
     const bid = bannerState.billId;
     SB.rpc('banner_sent_info', { p_bill_id: bid }).then(function (res) {
       if (bannerState.billId !== bid) return;          // 已经换了一张账单，别串台
+      takenGivers = (res && res.givers) || [];
+      paintGiverList();                                 // 送过的人从下拉里去掉
       if (!res || !res.sent) return;
       bannerState.alreadySent = true;
       bannerState.blocked = 'sent';
@@ -626,10 +647,12 @@ async function saveBanner(btn) {
     };
   });
   if (!els.length) { toast('先加一点文字或表情', 'err'); return; }
+  if (bannerState.noGiver) { toast('这张账单的名单都送过锦旗了', 'err'); return; }
   const giverEl = $('bannerGiver');
   const giverName = giverEl ? String(giverEl.value || '').trim().slice(0, 20) : '';
-  if (giverEl && !giverEl.disabled && !giverEl.dataset.id && giverName) {
-    toast('赠送人从名单里选一个', 'err');
+  if (!giverName) { toast('先选赠送人（只能从账单名单里选）', 'err'); return; }
+  if (giverEl && !giverEl.disabled && !giverEl.dataset.id) {
+    toast('赠送人要从名单里选一个，不能自己写', 'err');
     return;
   }
   busy(btn, true, '送出中…');
@@ -3245,7 +3268,7 @@ function bindDetailEvents(d) {
         ownerUid: d.owner_uid,
         ownerName: d.owner_name,
         billId: d.id,
-        members: d.members || []
+        members: d.reviewable || []      // 只给「名单里非团长的人」，团长不参与赠送
       });
     });
   }
