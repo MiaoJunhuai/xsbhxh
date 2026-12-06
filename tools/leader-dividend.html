@@ -1713,6 +1713,10 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 /* 账单还没结清：送锦旗是灰的，点了弹气泡说明 */
 .q-banner-link.bm-banner-off { background: #f1f5f9; border-color: #e2e8f0; color: #94a3b8; cursor: not-allowed; }
 .q-banner-link.bm-banner-off:hover { background: #f1f5f9; border-color: #e2e8f0; }
+/* 按钮「不能点」时也留个灰态，但仍然可以点 —— 点了给提示，别让人以为坏掉了 */
+.btn.is-off { opacity: .55; cursor: not-allowed; }
+.btn.is-off:hover { opacity: .55; }
+
 /* 评价区里的「送锦旗」：和金/黑好评按钮同尺寸，金色描边更显眼 */
 .auth-mini.bm-gift-btn {
     background: linear-gradient(180deg,#fffdf3,#f8ebcc); border-color: #e6c98f; color: #8a5a10; font-weight: 700;

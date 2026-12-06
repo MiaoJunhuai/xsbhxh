@@ -547,15 +547,25 @@ function openBanner(opts) {
     });
     giver.disabled = isSelf;
   }
+  // 不能送的时候按钮照样能点，点了给一句明确的提示 —— 灰着点不动最容易被当成 Bug
+  const blocked = !bannerState.ownerUid ? 'noBill'
+    : (!Auth.isOn() ? 'login'
+      : (selfBlocked ? 'self' : ''));
+  bannerState.blocked = blocked;
   if ($('bannerSave')) {
-    $('bannerSave').disabled = selfBlocked || !bannerState.ownerUid || !Auth.isOn();
-    $('bannerSave').title = selfBlocked ? '不能给自己做锦旗' : (bannerState.ownerUid ? '' : '从账单详情打开才能保存到锦旗墙');
+    const sb = $('bannerSave');
+    sb.disabled = false;
+    sb.classList.toggle('is-off', !!blocked);
+    sb.title = blocked === 'self' ? '不能给自己送锦旗'
+      : (blocked === 'login' ? '先登录再送锦旗'
+        : (blocked === 'noBill' ? '从账单详情打开才能送' : ''));
   }
   if ($('bannerHint')) {
     $('bannerHint').textContent = bannerState.ownerUid
-      ? (Auth.isOn()
-        ? '送出去先进团长的收纳柜，他确认后才会上墙；每个账号每天只能送一面锦旗。'
-        : '登录后才能送锦旗，现在可以先导出图片。')
+      ? (!Auth.isOn() ? '登录后才能送锦旗，现在可以先导出图片。'
+        : (selfBlocked
+          ? '这是你自己的账单，不能给自己送锦旗。'
+          : '送出去先进团长的收纳柜，他确认后才会上墙；每个账号每天只能送一面锦旗。'))
       : '从账单详情打开才能送进团长的收纳柜；这里可以先导出图片。';
   }
   if ($('bannerSub')) {
@@ -569,7 +579,7 @@ function openBanner(opts) {
   modal.classList.add('is-on');
   modal.setAttribute('aria-hidden', 'false');
 
-  // 这面锦旗是不是已经送过了：送去就不能再改，先把保存按钮锁上
+  // 这面锦旗是不是已经送过了：送去就不能再改，先把按钮标成灰的（但仍可点，点了给提示）
   bannerState.alreadySent = false;
   if (bannerState.ownerUid && bannerState.billId && Auth.isOn()) {
     const bid = bannerState.billId, owner = bannerState.ownerUid, uid = String(Auth.uid());
@@ -580,8 +590,9 @@ function openBanner(opts) {
       });
       if (!mine) return;
       bannerState.alreadySent = true;
+      bannerState.blocked = 'sent';
       const save = $('bannerSave');
-      if (save) { save.disabled = true; save.title = '这面锦旗已经送出去了，不能再改'; }
+      if (save) { save.disabled = false; save.classList.add('is-off'); save.title = '这面锦旗已经送出去了，不能再改'; }
       if ($('bannerHint')) {
         $('bannerHint').textContent = '你已经给这张账单送过锦旗了；送到团长那边之后就不能再改啦。';
       }
@@ -597,9 +608,17 @@ function closeBanner() {
 }
 
 async function saveBanner(btn) {
-  if (!bannerState.ownerUid) { toast('从账单详情打开才能保存到锦旗墙', 'err'); return; }
-  if (!Auth.isOn()) { toast('先登录再保存锦旗', 'err'); openAuth('login'); return; }
-  if (bannerState.alreadySent) { toast('这面锦旗已经送到团长那里了，不能再改', 'err'); return; }
+  // 先把「为什么不能送」说清楚，别让按钮点了没反应
+  if (bannerState.blocked === 'noBill') { toast('从账单详情打开才能送锦旗', 'err'); return; }
+  if (bannerState.blocked === 'login' || !Auth.isOn()) { toast('先登录再送锦旗', 'err'); openAuth('login'); return; }
+  if (bannerState.blocked === 'self') {
+    toast('不能给自己送锦旗；要测自送可以在地址后面加 ?selfgift=1', 'err');
+    return;
+  }
+  if (bannerState.blocked === 'sent' || bannerState.alreadySent) {
+    toast('这面锦旗已经送到团长那里了，不能再改', 'err');
+    return;
+  }
   const els = bannerState.elements.map(function (e) {
     return {
       type: e.type,
