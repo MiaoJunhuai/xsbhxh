@@ -529,9 +529,9 @@ function openBanner(opts) {
   if ($('bannerHint')) {
     $('bannerHint').textContent = bannerState.ownerUid
       ? (Auth.isOn()
-        ? '保存后先进团长的收纳柜；每个账号每天只能送一面锦旗，同一账单再送会改这一面。'
-        : '登录后才能保存到锦旗墙，现在可以先导出图片。')
-      : '从账单详情打开才能保存到锦旗墙；这里可以先导出图片。';
+        ? '送出去先进团长的收纳柜，他确认后才会上墙；每个账号每天只能送一面锦旗。'
+        : '登录后才能送锦旗，现在可以先导出图片。')
+      : '从账单详情打开才能送进团长的收纳柜；这里可以先导出图片。';
   }
   if ($('bannerSub')) {
     $('bannerSub').textContent = bannerState.ownerUid
@@ -594,7 +594,7 @@ async function saveBanner(btn) {
     toast('赠送人从名单里选一个', 'err');
     return;
   }
-  busy(btn, true, '保存中…');
+  busy(btn, true, '送出中…');
   try {
     await SB.rpc('banner_save', {
       p_leader_uid: bannerState.ownerUid,
@@ -606,10 +606,18 @@ async function saveBanner(btn) {
       p_wall_scale: 1,
       p_giver_name: giverName
     });
-    toast('已放进团长的锦旗收纳柜，团长确认后才会上墙');
+    bannerState.alreadySent = true;
+    closeBanner();
+    toast('已送进团长的收纳柜，他确认后才会挂到墙上');
     if ($('bannerWall')) loadBannerWall();
+    // 详情里那颗按钮也跟着变灰（已经送过了）
+    const gift = $('bmBannerBtn');
+    if (gift) {
+      gift.classList.add('bm-banner-off');
+      gift.title = '这面锦旗已经送出去了，不能再改';
+    }
   } catch (e) {
-    toast(e.message || '保存失败', 'err');
+    toast(e.message || '送出失败', 'err');
   } finally {
     busy(btn, false);
   }
