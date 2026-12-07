@@ -116,7 +116,7 @@
         }
         .action-btn:hover { background: #e9ecef; color: var(--primary); border-color: var(--primary); }
         .items-section {
-            background: var(--gray-light); border-radius: 14px; padding: 18px; margin: 18px 0; border: 1px solid var(--border);
+            margin: 18px 0;
         }
         .items-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
         .items-header h4 { margin: 0; font-weight: 600; color: var(--text); }
@@ -282,13 +282,22 @@
             font-weight: 500; cursor: pointer; transition: 0.15s;
         }
         .add-person-btn:hover { border-color: var(--primary); color: var(--primary); background: #f7f6ff; }
-        .unified-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-        .unified-table th {
-            background: #f1f5f9; color: var(--text-secondary); font-weight: 600; font-size: 0.8rem; padding: 10px 12px; text-align: left; border-bottom: 2px solid var(--border);
+        .unified-table {
+            width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed;
+            background: #fff; border: 1px solid var(--border); border-radius: 12px; box-sizing: border-box;
         }
-        .unified-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; font-size: 0.9rem; text-align: left; }
-        .unified-table tbody tr:nth-child(even) { background-color: #ffffff; }
-        .unified-table tbody tr:nth-child(odd) { background-color: #f9fbfd; }
+        .unified-table th {
+            background: #f8fafc; color: var(--text-secondary); font-weight: 600; font-size: 0.8rem; padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border);
+        }
+        .unified-table td { padding: 10px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; font-size: 0.9rem; text-align: left; }
+        .unified-table th:first-child { border-top-left-radius: 11px; }
+        .unified-table th:last-child { border-top-right-radius: 11px; }
+        .unified-table tbody tr:last-child td { border-bottom: 0; }
+        .unified-table tbody tr:last-child td:first-child { border-bottom-left-radius: 11px; }
+        .unified-table tbody tr:last-child td:last-child { border-bottom-right-radius: 11px; }
+        .unified-table tbody tr:not(.leader-row):not(.chief-row):hover td { background: #f4f6ff; }
+        .unified-table tbody tr:nth-child(even) { background-color: #fbfcfe; }
+        .unified-table tbody tr:nth-child(odd) { background-color: #ffffff; }
         .unified-table input.weight-input { width: 100%; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border); text-align: right; font-weight: 500; }
         .unified-table input.person-name-input {
             width: 100%;
@@ -398,7 +407,7 @@
             display: inline-flex; align-items: center; gap: 1px; background: #eef2f7; border-radius: 7px;
             padding: 2px; border: none; cursor: pointer;
         }
-        /* 注意：物品名（第一列）宽度不可被侵占；滑块只在各自列宽内调整，不要加大列宽 */
+        /* 注意：物品 / 数量 / 金币（万）/ 人民币（元）四列宽度不可被侵占；滑块只在各自列宽内调整，不要加大列宽 */
         .status-opt, .taxmode-opt, .milk-switch .milk-opt {
             display: flex; flex-direction: column; align-items: center; justify-content: center;
             box-sizing: border-box; font-size: 0.74rem; line-height: 1.1; padding: 5px 9px;
@@ -550,6 +559,31 @@
         .leader-badge.on { border-color: #fcd34d; background: #fffbeb; color: #b45309; }
         .fixed-hint { font-size: 0.78rem; color: var(--text-secondary); margin: 0 0 10px; line-height: 1.6; }
         .list-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; gap: 10px; flex-wrap: wrap; }
+        /* 通用模式：工资人员 / 固定工资各自一张卡片，标题、表格、按钮都包在框内 */
+        .people-card { background: #fff; border: 1px solid var(--border); border-radius: 14px; margin-bottom: 20px; overflow: visible; }
+        .people-card-head { padding: 12px 16px 10px; border-bottom: 1px solid #eef2f7; border-radius: 13px 13px 0 0; }
+        .people-card-head .items-header { margin-bottom: 0; }
+        .people-card-head .fixed-hint { margin: 4px 0 0; }
+        .people-card .unified-table { border: 0; border-radius: 0; }
+        .people-card .unified-table th:first-child, .people-card .unified-table td:first-child { padding-left: 16px; }
+        .people-card .unified-table th:last-child, .people-card .unified-table td:last-child { padding-right: 16px; }
+        .people-card .unified-table th:first-child, .people-card .unified-table th:last-child { border-radius: 0; }
+        .people-card .unified-table tbody tr:last-child td:first-child,
+        .people-card .unified-table tbody tr:last-child td:last-child { border-radius: 0; }
+        .people-card .list-actions { margin: 0; padding: 12px 16px; background: #f8fafc; border-top: 1px solid #eef2f7; border-radius: 0 0 13px 13px; }
+        /* 物品区也用同一张卡片：去掉原来的灰底外框 + 内层表格框，只留一层边框 */
+        .people-card.items-section { margin: 18px 0; }
+        .people-card .items-table-wrap { border: 0; border-radius: 0; background: transparent; }
+        .people-card .items-table thead th:first-child,
+        .people-card .items-table thead th:last-child { border-radius: 0; }
+        .people-card .items-table thead th:first-child,
+        .people-card .items-table tbody td:first-child { padding-left: 16px; }
+        .people-card .items-table thead th:last-child,
+        .people-card .items-table tbody td:last-child { padding-right: 16px; }
+        .people-card .items-table tbody tr:last-child td:first-child,
+        .people-card .items-table tbody tr:last-child td:last-child { border-radius: 0; }
+        .people-card .items-actions { margin: 0; padding: 12px 16px; background: #f8fafc; border-top: 1px solid #eef2f7; border-radius: 0 0 13px 13px; }
+        .people-card .scroll-hint { padding: 6px 16px 0; margin: 0; }
         .list-actions-right { display: flex; gap: 8px; }
         .btn.small { padding: 6px 12px; font-size: 0.8rem; }
         .g-team-cell { font-size: 0.78rem; color: var(--text-secondary); white-space: nowrap; }
@@ -869,7 +903,16 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     margin: 0 0 9px; font-size: .84rem; color: #64748b; font-weight: 700;
     letter-spacing: .03em; display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
 }
-.bm-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.bm-table {
+    width: 100%; border-collapse: separate; border-spacing: 0; font-size: .82rem;
+    background: #fff; border: 1px solid #eef2f7; border-radius: 10px; box-sizing: border-box;
+}
+.bm-table th:first-child { border-top-left-radius: 9px; }
+.bm-table th:last-child { border-top-right-radius: 9px; }
+.bm-table tbody tr:last-child td:first-child { border-bottom-left-radius: 9px; }
+.bm-table tbody tr:last-child td:last-child { border-bottom-right-radius: 9px; }
+.bm-table tbody tr:nth-child(even) { background: #fbfcfe; }
+.bm-table tbody tr:not(.bm-chief-row):not(.bm-leader-row):hover td { background: #f5f7ff; }
 .bm-table th {
     text-align: left; padding: 7px 9px; background: #f8fafc; color: #8792a2;
     font-weight: 600; font-size: .74rem; border-bottom: 1px solid #eef2f7; white-space: nowrap;
@@ -1938,14 +1981,16 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
             </div>
         </div>
 
-        <div class="items-section">
-            <div class="items-header">
-                <h4><span data-icon="package" data-color="#2d3436"></span>物品</h4>
-                <span class="items-count" id="itemsCount">0 项</span>
+        <div class="items-section people-card">
+            <div class="people-card-head">
+                <div class="items-header">
+                    <h4><span data-icon="package" data-color="#2d3436"></span>物品</h4>
+                    <span class="items-count" id="itemsCount">0 项</span>
+                </div>
             </div>
             <div class="items-table-wrap">
                 <table class="items-table" id="itemsTable">
-                    <!-- 注意：物品名（第一列）宽度不可被侵占；滑块/控件只能在各自列宽内调整，不要加大列宽 -->
+                    <!-- 注意：物品 / 数量 / 金币（万）/ 人民币（元）四列宽度不可被侵占；滑块/控件只能在各自列宽内调整，不要加大列宽 -->
                     <colgroup>
                         <col style="width:130px">
                         <col style="width:46px">
@@ -2077,7 +2122,9 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                 </div>
             </div>
 
-            <div class="items-header" style="margin: 0 0 10px;">
+            <div class="people-card">
+            <div class="people-card-head">
+            <div class="items-header" style="margin:0;">
                 <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
                     <h4><span data-icon="users" data-color="#2d3436"></span>工资人员（按权重）</h4>
                     <div class="pay-mode-switch" id="payModeSwitch">
@@ -2103,6 +2150,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                     </div>
                 </div>
             </div>
+            </div>
             <table class="unified-table general-table hide-delete" id="generalTable">
                 <thead><tr><th style="width:110px;">成员</th><th style="width:100px;">职业</th><th>游戏角色名</th><th style="width:56px;" class="num-th">权重</th><th style="width:15%;" class="num-th">金币（万）</th><th class="paid-th">已领</th><th style="width:13%;" class="num-th">人民币（元）</th><th class="paid-th">已领</th><th style="width:56px; text-align:center; vertical-align:middle;"><label class="del-switch" title="显示 / 隐藏删除按钮"><input type="checkbox" id="deleteToggleG"><span class="del-switch-track"><span class="del-switch-knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M9.8 9.5 10.3 15.5"/><path d="M14.2 9.5 13.7 15.5"/></svg></span></span></label></th></tr></thead>
                 <tbody id="generalPeopleBody"></tbody>
@@ -2118,11 +2166,15 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                     <button type="button" class="btn btn-danger small" id="clearGeneralPeopleBtn">清空人员</button>
                 </div>
             </div>
+            </div>
 
-            <div class="items-header" style="margin: 22px 0 8px;">
+            <div class="people-card">
+            <div class="people-card-head">
+            <div class="items-header" style="margin:0;">
                 <h4><span data-icon="coins" data-color="#2d3436"></span>固定工资人员（不参与权重）</h4>
             </div>
             <p class="fixed-hint">这里的固定金额会先从「均分」物品的总价里扣除，剩下的部分再按权重分给全员；「奶补」物品的收益只分给主教。</p>
+            </div>
             <table class="unified-table fixed-table hide-delete" id="fixedTable">
                 <thead><tr><th style="width:180px;">职业</th><th>游戏角色名</th><th style="width:14%;" class="num-th">固定金币（万）</th><th class="paid-th">已领</th><th style="width:13%;" class="num-th">固定人民币（元）</th><th class="paid-th">已领</th><th>备注</th><th style="width:56px; text-align:center; vertical-align:middle;"><label class="del-switch" title="显示 / 隐藏删除按钮"><input type="checkbox" id="deleteToggleF"><span class="del-switch-track"><span class="del-switch-knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M9.8 9.5 10.3 15.5"/><path d="M14.2 9.5 13.7 15.5"/></svg></span></span></label></th></tr></thead>
                 <tbody id="fixedPeopleBody"></tbody>
@@ -2130,6 +2182,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
             <div class="list-actions">
                 <button type="button" class="add-person-btn" id="addFixedPersonBtn"><span data-icon="plus" data-color="#636e72"></span>添加固定人员</button>
                 <button type="button" class="btn btn-danger small" id="clearFixedPeopleBtn">清空</button>
+            </div>
             </div>
         </div>
 
