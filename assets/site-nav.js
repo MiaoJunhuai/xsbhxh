@@ -88,7 +88,7 @@
           '<div class="xsb-auth-pop" id="xsbAuthPop" hidden>' +
             '<div class="xsb-pop-brand">' +
               '<span class="xsb-pop-logo"><img src="' + assetBase + 'assets/family-icon.png" alt="" width="34" height="34"></span>' +
-              '<div class="xsb-pop-titles"><b>新手保护联盟</b><span>登录后上传账单、关注结账</span></div>' +
+              '<div class="xsb-pop-titles"><b>新手保护联盟</b><span>登录后可使用更多功能</span></div>' +
               '<button type="button" class="xsb-pop-x" data-x="auth" aria-label="关闭">✕</button>' +
             '</div>' +
             '<div class="xsb-auth-form" id="xsbNavForm">' +
@@ -100,9 +100,13 @@
                 '<span class="xsb-field-ico">' + svg(ICONS.mail) + '</span>' +
                 '<input id="xsbNavEmail" class="xsb-input" type="text" name="xsb-nav-account" placeholder="邮箱（当账号名用）" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">' +
               '</label>' +
+              '<label class="xsb-field" id="xsbEmail2Field" hidden>' +
+                '<span class="xsb-field-ico">' + svg(ICONS.mail) + '</span>' +
+                '<input id="xsbNavEmail2" class="xsb-input" type="email" placeholder="再输一次邮箱" autocomplete="off" spellcheck="false">' +
+              '</label>' +
               '<label class="xsb-field" id="xsbNickField" hidden>' +
                 '<span class="xsb-field-ico">' + svg(ICONS.account) + '</span>' +
-                '<input id="xsbNavNick" class="xsb-input" type="text" placeholder="昵称（账单上显示）" maxlength="12" autocomplete="off" spellcheck="false">' +
+                '<input id="xsbNavNick" class="xsb-input" type="text" placeholder="昵称（全站通用，1~12 个字）" maxlength="12" autocomplete="off" spellcheck="false">' +
               '</label>' +
               '<label class="xsb-field">' +
                 '<span class="xsb-field-ico">' + svg(ICONS.lock) + '</span>' +
@@ -112,7 +116,7 @@
               '<p class="xsb-auth-hint">密码至少 10 位，含大写字母、数字和符号</p>' +
               '<div class="xsb-auth-msg" id="xsbNavMsg"></div>' +
               '<button type="button" class="xsb-auth-submit" id="xsbNavSubmit">登录</button>' +
-              '<p class="xsb-auth-foot">忘记密码找群主重置 · 注册后可直接上传账单</p>' +
+              '<p class="xsb-auth-foot">邮箱只当账户名用，注册不发邮件 · 忘记密码找刀哥人工找回</p>' +
             '</div>' +
             '<div class="xsb-user-view" id="xsbNavUser" hidden>' +
               '<div class="xsb-user-card">' +
@@ -166,6 +170,7 @@
     var msgEl = navEl.querySelector('#xsbNavMsg');
     var nickEl = navEl.querySelector('#xsbNavNick');
     var emailEl = navEl.querySelector('#xsbNavEmail');
+    var email2El = navEl.querySelector('#xsbNavEmail2');
     var passEl = navEl.querySelector('#xsbNavPass');
     var submitEl = navEl.querySelector('#xsbNavSubmit');
     var noticeList = navEl.querySelector('#xsbNoticeList');
@@ -276,6 +281,8 @@
         var nickField = navEl.querySelector('#xsbNickField');
         if (nickField) nickField.hidden = mode !== 'signup';
       }
+      var email2Field = navEl.querySelector('#xsbEmail2Field');
+      if (email2Field) email2Field.hidden = mode !== 'signup';
       if (submitEl) submitEl.textContent = mode === 'signup' ? '注册' : '登录';
       if (msgEl) { msgEl.textContent = ''; msgEl.className = 'xsb-auth-msg'; }
     }
@@ -335,12 +342,14 @@
     async function submit() {
       if (!submitEl) return;
       var email = (emailEl.value || '').trim();
+      var email2 = (email2El.value || '').trim();
       var pass = passEl.value || '';
       var nick = (nickEl.value || '').trim();
 
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showMsg('邮箱格式不对');
       if (mode === 'signup') {
-        if (!nick) return showMsg('请填一个昵称，账单上会显示这个名字');
+        if (email2 !== email) return showMsg('两次输入的邮箱不一致');
+        if (!nick) return showMsg('请填一个昵称，全站都会显示这个名字');
         if (Array.from(nick).length > 12) return showMsg('昵称最多 12 个字');
         if (!pwOk(pass)) return showMsg('密码要至少 10 位，并且同时有大写字母、数字和符号');
       } else if (!pass) {
@@ -354,7 +363,7 @@
           ? '/auth/v1/signup'
           : '/auth/v1/token?grant_type=password', { email: email, password: pass });
         if (!data || !data.access_token) {
-          throw new Error('注册成功但还需要邮箱确认，请切到「登录」再试');
+          throw new Error('注册没拿到登录状态，请稍后重试或找刀哥');
         }
         A.save(data);
         if (mode === 'signup') {
@@ -444,7 +453,7 @@
       eyeBtn.classList.toggle('is-on', show);
       eyeBtn.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
     });
-    [emailEl, passEl, nickEl].forEach(function (el) {
+    [emailEl, email2El, passEl, nickEl].forEach(function (el) {
       if (!el) return;
       el.addEventListener('keydown', function (ev) {
         if (ev.key === 'Enter') { ev.preventDefault(); submit(); }

@@ -4398,7 +4398,7 @@ async function submitAuth() {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('邮箱格式不对');
   if (authMode === 'signup') {
     if (email2 !== email) return fail('两次输入的邮箱不一致');
-    if (!nick) return fail('请填一个昵称，账单上会显示这个名字');
+    if (!nick) return fail('请填一个昵称，全站都会显示这个名字');
     if (Array.from(nick).length > 12) return fail('昵称最多 12 个字');
     const pc = pwCheck(pass);
     if (!pc.ok) {

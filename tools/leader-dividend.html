@@ -5330,12 +5330,12 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     <div class="auth-modal" id="authModal">
         <div class="auth-box">
             <h3 id="authTitle">登录</h3>
-            <p class="sub">不发验证邮件，邮箱只当用户名用。上传账单、生成队长分享码需要登录。</p>
+            <p class="sub">邮箱只当账户名用，注册不发邮件；忘记密码找刀哥人工找回。上传账单、生成队长分享码需要登录。</p>
             <div class="auth-modes">
                 <button type="button" class="auth-mode is-active" data-amode="login">登录</button>
                 <button type="button" class="auth-mode" data-amode="signup">注册</button>
             </div>
-            <input type="text" class="auth-input" id="auNick" placeholder="昵称（1~12 个字，账单上会显示这个名字）" maxlength="12" spellcheck="false" hidden>
+            <input type="text" class="auth-input" id="auNick" placeholder="昵称（1~12 个字，全站通用）" maxlength="12" spellcheck="false" hidden>
             <input type="email" class="auth-input" id="auEmail" name="xsb-account" placeholder="邮箱（当账户名用）" autocomplete="username" spellcheck="false">
             <input type="email" class="auth-input" id="auEmail2" placeholder="再输一次邮箱" autocomplete="email" spellcheck="false" hidden>
             <input type="password" class="auth-input" id="auPass" placeholder="密码" autocomplete="current-password">
@@ -5346,7 +5346,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
             <div class="auth-msg" id="auMsg"></div>
             <button type="button" class="auth-submit" id="auSubmit">登录</button>
             <button type="button" class="auth-cancel" id="auCancel">取消</button>
-            <p class="auth-foot">忘记密码找群主重置。已登录的账号会自动记为账单创建人。</p>
+            <p class="auth-foot">已登录的账号会自动记为账单创建人。</p>
         </div>
     </div>
 
