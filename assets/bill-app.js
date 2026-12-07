@@ -3836,7 +3836,7 @@ function starsHtml(stats) {
 
 function leaderBadgeHtml(uid, name, certified, stats) {
   const label = name || '—';
-  if (!certified || !uid) return ESC(label);
+  if (!certified || !uid) return '<span class="leader-name-plain">' + ESC(label) + '</span>';
   const n = Math.max(0, parseInt(stats && stats.settled_bills, 10) || 0);
   const lv = leaderLevel(n);
   return '<span class="leader-name lb-' + lv.key + '" tabindex="0" data-tip="认证团长 · ' + lv.label + '铭牌 · 已结清 ' + n + ' 张账单">' +

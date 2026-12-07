@@ -1832,6 +1832,8 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     transform: translateX(-130%); transition: transform .7s ease;
 }
 .leader-name:hover .lb-shine, .leader-name:focus .lb-shine { transform: translateX(130%); }
+/* 没有铭牌的团长名：字号 / 字重和铭牌里的字一致，只是少了金属底和认证盾 */
+.leader-name-plain { font-weight: 800; font-size: 13px; letter-spacing: .02em; line-height: 1.3; }
 .lb-bronze   { --tint:#9f4b1d; --np: url("../assets/np-bronze.png");   --ink:#2e1a08; }
 .lb-silver   { --tint:#d1d1d1; --np: url("../assets/np-silver.png");   --ink:#283543; }
 .lb-gold     { --tint:#ec8b04; --np: url("../assets/np-gold.png");     --ink:#3a2602; }
