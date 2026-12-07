@@ -273,8 +273,8 @@
         .import-example img { width: 200px; margin: 0 auto; border-radius: 8px; display: block; }
         .import-actions { display: flex; justify-content: flex-end; gap: 8px; }
         .import-modal textarea { height: 170px; margin-bottom: 14px; margin-top: 4px; }
-        .result-card { background: #f9fbfd; border-radius: 14px; padding: 20px; margin-top: 20px; border: 1px solid var(--border); }
         .add-person-wrap { margin-top: 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .people-card .add-person-wrap { margin: 0; padding: 12px 16px; background: #f8fafc; border-top: 1px solid #eef2f7; border-radius: 0 0 13px 13px; }
         .add-person-btn {
             display: inline-flex; align-items: center; gap: 6px;
             padding: 8px 14px; border: 1px dashed var(--border); border-radius: 9px;
@@ -2046,8 +2046,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
             <span class="paste-hint" id="pasteHint"><span data-icon="zap" data-color="#636e72"></span>粘贴人员：点击空白处按 <kbd>Ctrl+V</kbd>，或点「批量导入名单」</span>
         </div>
 
-        <div class="result-card" id="resultCard" style="display: none;">
-            <div class="tax-summary" id="taxSummary">
+        <div class="tax-summary" id="taxSummary" style="display: none;">
                 <div class="tax-summary-head">
                     <div class="tax-chips" id="taxChips"></div>
                     <div class="tax-info-wrap">
@@ -2077,6 +2076,8 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                     </div>
                 </div>
             </div>
+
+        <div class="people-card" id="resultCard" style="display: none;">
             <table class="unified-table hide-delete" id="resultTable">
                 <thead><tr><th>人员</th><th style="width:110px;" class="num-th">权重</th><th style="width:26%;"><span data-icon="coins" data-color="#636e72" data-size="15"></span> 金币（万）</th><th style="width:24%;">¥ 人民币（元）</th><th style="width:56px; text-align:center; vertical-align:middle;"><label class="del-switch" title="显示 / 隐藏删除按钮"><input type="checkbox" id="deleteToggleH"><span class="del-switch-track"><span class="del-switch-knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M9.8 9.5 10.3 15.5"/><path d="M14.2 9.5 13.7 15.5"/></svg></span></span></label></th></tr></thead>
                 <tbody id="resultTableBody"></tbody>
@@ -2620,6 +2621,12 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
         const goldRateInput = document.getElementById('goldRate');
         const countInput = document.getElementById('peopleCount');
         const resultCard = document.getElementById('resultCard');
+        const taxSummary = document.getElementById('taxSummary');
+        // 家务模式：税费黄条在人员卡片外，跟着卡片的显隐一起切换
+        function setResultVisible(on) {
+            resultCard.style.display = on ? 'block' : 'none';
+            taxSummary.style.display = on ? 'block' : 'none';
+        }
         const resultTableBody = document.getElementById('resultTableBody');
         const addPersonBtn = document.getElementById('addPersonBtn');
         const taxChips = document.getElementById('taxChips');
@@ -2936,8 +2943,8 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 
                 resultTableBody.appendChild(tr);
             }
-            if (count > 0) { resultCard.style.display = 'block'; actionButtons.style.display = 'flex'; initPaidChecks('h', resultTableBody); }
-            else { resultCard.style.display = 'none'; actionButtons.style.display = 'none'; }
+            if (count > 0) { setResultVisible(true); actionButtons.style.display = 'flex'; initPaidChecks('h', resultTableBody); }
+            else { setResultVisible(false); actionButtons.style.display = 'none'; }
         }
 
         countInput.addEventListener('input', () => { syncResultTableRows(); triggerAutoCalc(); });
@@ -3079,7 +3086,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                 }
             });
             triggerAutoCalc();
-            resultCard.style.display = 'block';
+            setResultVisible(true);
             actionButtons.style.display = 'flex';
             return true;
         }
@@ -3579,7 +3586,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 
             if (hasTaxableRmbItems && !goldRateValid) {
                 taxChips.innerHTML = `<div class="tax-chip warning">${iconSvg('alert', '#b91c1c', 15)}<span>请填写金价比例</span><span class="chip-value">——</span></div>`;
-                resultCard.style.display = 'block'; actionButtons.style.display = 'flex';
+                setResultVisible(true); actionButtons.style.display = 'flex';
                 document.querySelectorAll('.gold-cell').forEach(cell => cell.textContent = '——');
                 document.querySelectorAll('.rmb-cell').forEach(cell => cell.textContent = '——');
                 document.querySelectorAll('.union-tax').forEach(span => span.textContent = '家族税 0万');
@@ -3595,11 +3602,11 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
             const netRmb = itemsRmbTotal - totalRmbTax;
 
             const weightInputs = resultTableBody.querySelectorAll('.weight-input');
-            if (weightInputs.length === 0) { resultCard.style.display = 'none'; actionButtons.style.display = 'none'; return; }
+            if (weightInputs.length === 0) { setResultVisible(false); actionButtons.style.display = 'none'; return; }
             const weights = [];
             for (let input of weightInputs) { const w = parseFloat(input.value) || 0; if (w < 0) return; weights.push(w); }
             const totalWeight = weights.reduce((s, w) => s + w, 0);
-            if (totalWeight === 0) { resultCard.style.display = 'none'; actionButtons.style.display = 'none'; return; }
+            if (totalWeight === 0) { setResultVisible(false); actionButtons.style.display = 'none'; return; }
 
             // 收集人员名称
             const nameInputs = resultTableBody.querySelectorAll('.person-name-input');
@@ -3634,7 +3641,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                 if (rmbCells[i]) rmbCells[i].querySelector('.amt-main').textContent = `${currentRmbEarnings[i].toFixed(2)} 元`;
             }
 
-            resultCard.style.display = 'block';
+            setResultVisible(true);
             actionButtons.style.display = 'flex';
         }
 
