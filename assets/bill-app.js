@@ -278,7 +278,7 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
-    version: 'v0.6.8',
+    version: 'v0.6.8-1d',
     date: '2026-12-12',
     groups: [
       {
@@ -290,7 +290,7 @@ const CHANGELOG = [
     ]
   },
   {
-    version: 'v0.6.7',
+    version: 'v0.6.7-1d',
     date: '2026-12-12',
     groups: [
       {
@@ -302,7 +302,7 @@ const CHANGELOG = [
     ]
   },
   {
-    version: 'v0.6.6',
+    version: 'v0.6.6-1d',
     date: '2026-12-11',
     groups: [
       {
