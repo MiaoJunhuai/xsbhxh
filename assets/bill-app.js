@@ -5148,7 +5148,7 @@ function openMyTeams() {
             '" data-expired="' + (exp ? '1' : '0') + '">' + (exp ? '普通打开' : '队长打开') + '</button>' +
         '</div>';
       }).join('') + '</div>'
-    : '<div class="q-empty">还没有粘贴过分享码。收到队长发来的那一整段话，点上面的「粘贴队长分享码」粘进来，就会自动记在这里。</div>';
+    : '<div class="q-empty">还没有粘贴过分享码。收到团长发来的那一整段话，点上面的「粘贴队长分享码」粘进来，就会自动记在这里。</div>';
 
   openUiModal({
     title: '我的队伍',
