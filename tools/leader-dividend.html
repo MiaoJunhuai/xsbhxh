@@ -262,6 +262,8 @@
             cursor: pointer; padding: 0; margin-left: 4px; transition: 0.15s;
         }
         .import-help:hover { background: #fffbeb; border-color: #f59e0b; }
+        .import-mode { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+        .import-mode-label { font-size: 0.8rem; font-weight: 600; color: #475569; flex: none; }
         .import-desc { font-size: 0.78rem; color: #64748b; line-height: 1.7; margin-bottom: 12px; }
         .import-desc p { margin: 2px 0; }
         .import-example {
@@ -730,24 +732,49 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .q-head h3 { margin: 0 0 6px; font-size: 1.06rem; color: #2d3436; display: flex; align-items: center; gap: 8px; }
 .q-sub { margin: 0; font-size: .82rem; color: #7a8697; line-height: 1.6; }
 
+/* 过滤面板：分组卡片（时间 / 账单内容 / 发布者 / 状态） */
 .q-filters {
-    background: #f8fafc; border: 1px solid #e8edf4; border-radius: 14px;
-    padding: 14px; display: grid; gap: 12px;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    margin-bottom: 14px;
+    background: #fff; border: 1px solid #e8edf4; border-radius: 14px;
+    padding: 16px 18px 14px; margin-bottom: 14px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .03);
 }
-.q-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.q-field > label { font-size: .74rem; font-weight: 600; color: #8792a2; letter-spacing: .02em; }
-.q-field input[type="text"], .q-field input[type="date"] {
-    font: inherit; font-size: .85rem; padding: 8px 10px; border-radius: 9px;
+.qf-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 22px; }
+.qf-group { min-width: 0; }
+.qf-group-wide { grid-column: 1 / -1; }
+.qf-title { font-size: .7rem; font-weight: 700; color: #94a3b8; letter-spacing: .1em; margin-bottom: 8px; }
+.qf-fields { display: flex; gap: 10px; flex-wrap: wrap; }
+.qf-field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; flex: 1 1 120px; min-width: 0; margin-bottom: 0; }
+.qf-field > span { font-size: .72rem; color: #8792a2; }
+.qf-field input[type="text"], .qf-field input[type="date"] {
+    font: inherit; font-size: .84rem; padding: 8px 10px; border-radius: 9px;
     border: 1px solid #dde4ee; background: #fff; color: #2d3436; width: 100%; box-sizing: border-box;
 }
-.q-field input:focus { outline: none; border-color: #a99cf5; box-shadow: 0 0 0 3px rgba(108, 92, 231, .12); }
-.q-checks { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; grid-column: 1 / -1; }
-.q-check { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; color: #475569; cursor: pointer; user-select: none; }
-.q-check input { width: 15px; height: 15px; accent-color: #6c5ce7; cursor: pointer; }
-.q-actions { display: flex; gap: 8px; align-items: flex-end; grid-column: 1 / -1; }
-.q-actions .btn { padding: 9px 20px; font-size: .85rem; }
+.qf-field input:focus { outline: none; border-color: #a99cf5; box-shadow: 0 0 0 3px rgba(108, 92, 231, .12); }
+.qf-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.qf-chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 13px; border-radius: 999px; border: 1px solid #e2e8f0;
+    background: #f8fafc; font-size: .8rem; color: #475569; cursor: pointer;
+    user-select: none; white-space: nowrap; margin-bottom: 0;
+    transition: background .15s, border-color .15s, color .15s;
+}
+.qf-group > .qf-chip { margin-top: 10px; }
+.qf-chip:hover { border-color: #c7d2fe; background: #f5f3ff; }
+.qf-chip input { width: 14px; height: 14px; margin: 0; accent-color: #6c5ce7; cursor: pointer; }
+.qf-chip.is-on { background: #eef2ff; border-color: #c7d2fe; color: #4f46e5; font-weight: 600; }
+.qf-chip.is-disabled { opacity: .5; cursor: not-allowed; }
+.qf-chip.is-disabled:hover { border-color: #e2e8f0; background: #f8fafc; }
+.qf-foot { display: flex; align-items: center; gap: 8px; margin-top: 16px; padding-top: 13px; border-top: 1px solid #f1f5f9; }
+.qf-hint { font-size: .74rem; color: #94a3b8; }
+.qf-spacer { flex: 1 1 auto; }
+.qf-foot .btn { padding: 9px 20px; font-size: .85rem; }
+@media (max-width: 860px) {
+    .qf-groups { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 620px) {
+    .qf-groups { grid-template-columns: 1fr; }
+    .qf-foot { flex-wrap: wrap; }
+}
 
 .q-viewswitch { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; flex-wrap: wrap; }
 .q-view {
@@ -1028,7 +1055,6 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     .q-line-amt { text-align: left; }
     .bill-modal { padding: 10px 8px; }
     .bill-modal-box { max-height: calc(100vh - 20px); }
-    .q-filters { grid-template-columns: 1fr 1fr; }
 }
 
     
@@ -1093,18 +1119,6 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 }
 .folder-group .folder-switch:hover { background: #ede9fe; border-color: #c4b5fd; color: #5a4bd1; }
 .folder-group .folder-save { border-radius: 0 8px 8px 0; }
-
-/* ---------- 过滤面板分行 ---------- */
-.q-filters { display: flex; flex-direction: column; gap: 12px; }
-.q-row { display: grid; gap: 12px; }
-.q-row-date { grid-template-columns: repeat(2, minmax(140px, 210px)); }
-.q-row-main { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.q-row-checks { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
-.q-actions { display: flex; gap: 8px; }
-.q-actions .btn { padding: 9px 20px; font-size: .85rem; }
-@media (max-width: 760px) {
-    .q-row-date, .q-row-main { grid-template-columns: 1fr 1fr; }
-}
 
 /* ---------- 分享码提示条（仿口令） ---------- */
 .code-banner {
@@ -1315,13 +1329,6 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .cert-danger-btn:hover { background: #fef2f2; }
 .cert-danger-btn.armed { background: #dc2626; border-color: #dc2626; color: #fff; }
 
-/* 过滤面板内容右对齐 */
-.q-filters .q-field { align-items: flex-end; }
-.q-filters .q-field > label { text-align: right; width: 100%; }
-.q-filters .q-field input[type="text"], .q-filters .q-field input[type="date"] { text-align: right; }
-.q-filters .q-row-checks { justify-content: flex-end; }
-.q-filters .q-actions { justify-content: flex-end; }
-
 /* 认证按钮红点 */
 .cert-btn { position: relative; }
 .cert-btn.has-dot::after {
@@ -1385,17 +1392,6 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .bm-box { display: inline-block; width: 15px; height: 15px; border: 1.6px solid #cbd5e1; border-radius: 4px; }
 .bm-taxline { color: #b45309; font-weight: 600; font-size: .73rem; white-space: nowrap; }
 .bm-caret { color: #94a3b8; font-size: .7rem; margin-left: 6px; }
-
-/* 过滤窗：彻底右对齐 */
-.q-filters .q-row { justify-content: end; }
-.q-filters .q-row-date { grid-template-columns: repeat(2, 160px); justify-content: end; margin-left: auto; }
-.q-filters .q-row-main { grid-template-columns: repeat(3, 170px); justify-content: end; margin-left: auto; }
-.q-filters .q-field { align-items: flex-end; }
-.q-filters .q-field > label { text-align: right !important; width: 100%; }
-.q-filters .q-field input[type="text"],
-.q-filters .q-field input[type="date"] { text-align: right !important; }
-.q-filters .q-row-checks { justify-content: flex-end; }
-.q-filters .q-actions { justify-content: flex-end; }
 
 /* 详情页分享按钮 */
 .bm-bar-push { flex: 1 1 auto; }
@@ -1782,6 +1778,37 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
   .banner-wall-full { opacity: 1; }
 }
 
+/* 更新日志按钮：与认证按钮同一形制，用中性的浅灰蓝 */
+.cert-btn.changelog-btn {
+    border: 1px solid #cbd5e1;
+    background: linear-gradient(180deg,#ffffff,#f1f5f9);
+    color: #475569;
+    box-shadow: 0 1px 2px rgba(15,23,42,.10), inset 0 1px 0 rgba(255,255,255,.8);
+}
+.cert-btn.changelog-btn:hover { border-color: #94a3b8; background: #eef2f7; color: #1f2937; }
+.cert-btn.changelog-btn svg { flex: none; width: 13px; height: 13px; }
+/* 更新日志弹窗：按日期分组，组内按 Bug / 新功能 / 体验分区 */
+.changelog-item + .changelog-item { margin-top: 22px; }
+.changelog-date { font-size: .8rem; font-weight: 700; color: #94a3b8; letter-spacing: .06em; margin-bottom: 12px; }
+.changelog-group { margin-bottom: 16px; }
+.changelog-group:last-child { margin-bottom: 0; }
+.changelog-badge {
+    display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px;
+    font-size: .7rem; font-weight: 700; letter-spacing: .02em; margin-bottom: 8px;
+}
+.changelog-bug .changelog-badge { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+.changelog-feature .changelog-badge { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+.changelog-ux .changelog-badge { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+.changelog-group ul { margin: 0; padding: 0; list-style: none; }
+.changelog-group li {
+    position: relative; padding-left: 14px; font-size: .84rem; line-height: 1.75; color: #475569;
+}
+.changelog-group li::before {
+    content: ''; position: absolute; left: 2px; top: .62em;
+    width: 5px; height: 5px; border-radius: 50%; background: #cbd5e1;
+}
+.changelog-group li + li { margin-top: 4px; }
+
 /* Bug 反馈按钮：和右边的认证按钮同一形制，只把颜色换成红色 */
 .cert-btn.bug-report-btn {
     border: 1px solid #f0a3a3;
@@ -1935,6 +1962,10 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
             <h2><span data-icon="handCoins" data-color="#2d3436" data-size="26"></span>团长结账工具 <span class="beta-badge">Beta · 测试中</span>
             </h2>
             <span class="cert-btns">
+                <button type="button" class="cert-btn changelog-btn" id="changelogBtn" title="这版都改了什么">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2h8"/><path d="M9 2v3"/><path d="M15 2v3"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M7 10h10"/><path d="M7 14h10"/><path d="M7 18h6"/></svg>
+                    更新日志
+                </button>
                 <button type="button" class="cert-btn bug-report-btn" id="bugReportBtn" title="遇到问题？去 KOOK 频道反馈">
                     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3 3 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>
                     Bug 反馈
@@ -2250,39 +2281,43 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
             </div>
 
             <div class="q-filters" id="qFilters" style="display:none">
-                <div class="q-row q-row-date">
-                    <div class="q-field">
-                        <label>日期从</label>
-                        <input type="date" id="qFrom">
+                <div class="qf-groups">
+                    <div class="qf-group">
+                        <div class="qf-title">时间</div>
+                        <div class="qf-fields">
+                            <label class="qf-field"><span>从</span><input type="date" id="qFrom"></label>
+                            <label class="qf-field"><span>到</span><input type="date" id="qTo"></label>
+                        </div>
                     </div>
-                    <div class="q-field">
-                        <label>日期到</label>
-                        <input type="date" id="qTo">
+                    <div class="qf-group">
+                        <div class="qf-title">账单内容</div>
+                        <div class="qf-fields">
+                            <label class="qf-field"><span>远征类型</span><input type="text" id="qRaid" placeholder="不限" autocomplete="off"></label>
+                            <label class="qf-field"><span>物品名</span><input type="text" id="qItem" placeholder="不限" autocomplete="off"></label>
+                        </div>
+                    </div>
+                    <div class="qf-group">
+                        <div class="qf-title">发布者</div>
+                        <div class="qf-fields">
+                            <label class="qf-field"><span>创建人</span><input type="text" id="qOwner" placeholder="不限" autocomplete="off"></label>
+                        </div>
+                        <label class="qf-chip" id="qMineWrap"><input type="checkbox" id="qMine"><span>只看我发布的</span></label>
+                    </div>
+                    <div class="qf-group qf-group-wide">
+                        <div class="qf-title">状态</div>
+                        <div class="qf-chips">
+                            <label class="qf-chip"><input type="checkbox" id="qOnlyClaim"><span>只显示可领</span></label>
+                            <label class="qf-chip"><input type="checkbox" id="qHideSettled"><span>隐藏已结清</span></label>
+                            <label class="qf-chip"><input type="checkbox" id="qUnpaidOnly"><span>只看没结的</span></label>
+                            <label class="qf-chip"><input type="checkbox" id="qCertified"><span>只看认证团长</span></label>
+                        </div>
                     </div>
                 </div>
-                <div class="q-row q-row-main">
-                    <div class="q-field">
-                        <label>远征类型</label>
-                        <input type="text" id="qRaid" placeholder="全部" autocomplete="off">
-                    </div>
-                    <div class="q-field">
-                        <label>物品名</label>
-                        <input type="text" id="qItem" placeholder="例如 暗杀30" autocomplete="off">
-                    </div>
-                    <div class="q-field">
-                        <label>账单创建人</label>
-                        <input type="text" id="qOwner" placeholder="全部" autocomplete="off">
-                    </div>
-                </div>
-                <div class="q-row q-row-checks">
-                    <label class="q-check"><input type="checkbox" id="qOnlyClaim">只显示可领</label>
-                    <label class="q-check"><input type="checkbox" id="qHideSettled">隐藏已结</label>
-                    <label class="q-check"><input type="checkbox" id="qUnpaidOnly">只看没结的</label>
-                    <label class="q-check"><input type="checkbox" id="qCertified">只看认证团长</label>
-                </div>
-                <div class="q-actions">
-                    <button type="button" class="btn" id="qSearchBtn">查询</button>
+                <div class="qf-foot">
+                    <span class="qf-hint" id="qFilterHint">按时间、内容、发布者、状态筛账单</span>
+                    <span class="qf-spacer"></span>
                     <button type="button" class="btn btn-secondary" id="qResetBtn">重置</button>
+                    <button type="button" class="btn" id="qSearchBtn">查询</button>
                 </div>
             </div>
 
@@ -2356,9 +2391,21 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
             <div class="import-head">
                 <div class="import-title"><span data-icon="userPlus" data-color="#2d3436"></span> 批量导入名单<button type="button" class="import-help" id="importExampleBtn" title="查看范例数据"><span data-icon="info" data-color="#b45309" data-size="14"></span></button></div>
             </div>
-            <div class="import-desc">
+            <div class="import-mode">
+                <span class="import-mode-label">导入方式</span>
+                <div class="pay-mode-switch" id="importModeSwitch">
+                    <button type="button" class="pay-opt active" data-import-mode="both">职业 + 角色名</button>
+                    <button type="button" class="pay-opt" data-import-mode="name">只导入角色名</button>
+                </div>
+            </div>
+            <div class="import-desc" id="importDescBoth">
                 <p>· 从表格直接复制「职业」「游戏角色名」两列，整段粘贴即可（也可以直接在页面 Ctrl+V）。</p>
                 <p>· 「黑骑士（队长）」或「侠盗,团长」会自动识别，职业标记忽略，只保留职业本身。</p>
+                <p>· 每行生成一位人员，权重默认 1，导入后可随时调整。</p>
+            </div>
+            <div class="import-desc" id="importDescName" style="display:none">
+                <p>· 每行只认游戏角色名，职业统一显示「—」，导入后可以在表格里逐个选。</p>
+                <p>· 从表格复制时连「职业」列一起粘也行，只取每行最后一段当角色名。</p>
                 <p>· 每行生成一位人员，权重默认 1，导入后可随时调整。</p>
             </div>
             <div class="import-example" id="importExample">
@@ -3809,15 +3856,15 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
         function createGeneralPersonRow(data = {}) {
             const tr = document.createElement('tr');
             tr.className = 'g-person-row';
-            const isPlaceholder = !!data.placeholder;
-            const jobValue = isPlaceholder ? '' : (GENERAL_JOBS.includes(data.job) ? data.job : '主教');
+            // 职业默认「—」：新增人员不再预填主教，导入时没给职业也留空（功能③）
+            const jobValue = GENERAL_JOBS.includes(data.job) ? data.job : '';
             tr.dataset.team = parseInt(data.team) || 1;
             tr.dataset.chief = data.chief ? '1' : '0';
             tr.dataset.leader = data.leader ? '1' : '0';
             tr.innerHTML = `
                 <td class="g-team-cell">└</td>
                 <td class="td-job">
-                    <select class="g-job-select">${isPlaceholder ? '<option value="" selected>—</option>' : ''}${GENERAL_JOBS.map(j => `<option value="${j}"${j === jobValue ? ' selected' : ''}>${j}</option>`).join('')}</select>
+                    <select class="g-job-select"><option value=""${jobValue ? '' : ' selected'}>—</option>${GENERAL_JOBS.map(j => `<option value="${j}"${j === jobValue ? ' selected' : ''}>${j}</option>`).join('')}</select>
                 </td>
                 <td><input type="text" class="g-name-input" placeholder="游戏角色名" value="${escapeHtml(data.name || '')}"></td>
                 <td><input type="number" class="g-weight-input" min="0" step="any" value="${data.weight || '1'}"></td>
@@ -3873,10 +3920,11 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 
         function createFixedPersonRow(data = {}) {
             const tr = document.createElement('tr');
-            const jobValue = GENERAL_JOBS.includes(data.job) ? data.job : '黑骑士';
+            // 职业默认「—」（功能③）
+            const jobValue = GENERAL_JOBS.includes(data.job) ? data.job : '';
             tr.innerHTML = `
                 <td class="td-job">
-                    <select class="f-job-select">${GENERAL_JOBS.map(j => `<option value="${j}"${j === jobValue ? ' selected' : ''}>${j}</option>`).join('')}</select>
+                    <select class="f-job-select"><option value=""${jobValue ? '' : ' selected'}>—</option>${GENERAL_JOBS.map(j => `<option value="${j}"${j === jobValue ? ' selected' : ''}>${j}</option>`).join('')}</select>
                 </td>
                 <td><input type="text" class="f-name-input" placeholder="游戏角色名" value="${escapeHtml(data.name || '')}"></td>
                 <td class="fixed-amt"><input type="number" class="f-gold-input" step="any" min="0" placeholder="—" value="${data.gold || ''}"></td>
@@ -4322,7 +4370,9 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
         }
 
         // ===== 通用模式：人员粘贴 =====
-        function parseGeneralPeopleText(text) {
+        // 导入方式：「职业 + 角色名」按两列解析；「只导入角色名」整行当名字、职业留空（显示 —）
+        function parseGeneralPeopleText(text, mode) {
+            const nameOnly = mode === 'name';
             const rawLines = String(text || '').replace(/\r/g, '').split('\n');
             const out = [];
             rawLines.forEach(rawLine => {
@@ -4334,6 +4384,16 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                 const line = rawLine.trim();
                 if (/^(职业|姓名|人员|名字)/.test(line)) return;
                 const parts = line.split(/\t+|\s{2,}/).filter(Boolean);
+
+                if (nameOnly) {
+                    // 只导入角色名：整行就是名字；连职业列一起粘了，就取最后一段（职业在前）
+                    let name = (parts.length > 1 ? parts[parts.length - 1] : (parts[0] || '')).trim();
+                    name = name.replace(/[,，\s]*团长[,，\s]*/g, '').trim();
+                    if (!name) return;
+                    out.push({ job: '', name, weight: 1, isChief: /团长/.test(line) });
+                    return;
+                }
+
                 let jobText = (parts[0] || '').trim();
                 let name = (parts.length > 1 ? parts.slice(1).join(' ') : '').trim();
 
@@ -4352,11 +4412,28 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 
                 let job = GENERAL_JOBS.find(j => j === jobText);
                 if (!job) job = GENERAL_JOBS.find(j => jobText.includes(j) || j.includes(jobText));
-                if (!job) job = '黑骑士';
+                if (!job) job = '';   // 认不出职业就留空（显示 —），不瞎填黑骑士（功能②③）
 
                 out.push({ job, name, weight: 1, isChief });
             });
             return out;
+        }
+
+        /* 批量导入名单的「导入方式」滑块：默认职业 + 角色名 */
+        function currentImportMode() {
+            const btn = document.querySelector('#importModeSwitch .pay-opt.active');
+            return btn ? btn.dataset.importMode : 'both';
+        }
+
+        function setImportMode(mode) {
+            const m = mode === 'name' ? 'name' : 'both';
+            document.querySelectorAll('#importModeSwitch .pay-opt').forEach(b => {
+                b.classList.toggle('active', b.dataset.importMode === m);
+            });
+            const both = document.getElementById('importDescBoth');
+            const nameOnly = document.getElementById('importDescName');
+            if (both) both.style.display = m === 'name' ? 'none' : '';
+            if (nameOnly) nameOnly.style.display = m === 'name' ? '' : 'none';
         }
 
         function hasGeneralPoolItems() {
@@ -5154,20 +5231,32 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
         });
         pasteGeneralPeopleBtn.addEventListener('click', () => {
             pasteGeneralPeopleData.value = '';
+            setImportMode('both');          // 每次打开都默认「职业 + 角色名」
             pasteGeneralPeopleWindow.classList.add('show');
             setTimeout(() => pasteGeneralPeopleData.focus(), 60);
         });
+        document.querySelectorAll('#importModeSwitch .pay-opt').forEach(btn => {
+            btn.addEventListener('click', () => setImportMode(btn.dataset.importMode));
+        });
         cancelPasteGeneralPeopleBtn.addEventListener('click', () => pasteGeneralPeopleWindow.classList.remove('show'));
         applyPasteGeneralPeopleBtn.addEventListener('click', () => {
-            const entries = parseGeneralPeopleText(pasteGeneralPeopleData.value);
-            if (!entries.length) { alert('没有识别到人员数据，请检查格式：职业 + 游戏角色名'); return; }
+            const mode = currentImportMode();
+            const entries = parseGeneralPeopleText(pasteGeneralPeopleData.value, mode)
+                .filter(e => e.placeholder || (e.name && e.name.trim()));
+            if (!entries.length) {
+                alert('没有识别到人员数据，请检查格式：' + (mode === 'name'
+                    ? '每行一个游戏角色名'
+                    : '职业 + 游戏角色名；如果只有角色名，把上面切到「只导入角色名」'));
+                return;
+            }
             applyGeneralPeople(entries);
             pasteGeneralPeopleWindow.classList.remove('show');
         });
         pasteGeneralPeopleData.addEventListener('paste', (ev) => {
             const clipboard = ev.clipboardData || window.clipboardData;
             const text = clipboard ? clipboard.getData('text') : '';
-            const entries = parseGeneralPeopleText(text);
+            const entries = parseGeneralPeopleText(text, currentImportMode())
+                .filter(e => e.placeholder || (e.name && e.name.trim()));
             if (!entries.length) return;
             ev.preventDefault();
             applyGeneralPeople(entries);
@@ -5181,10 +5270,18 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
             const clipboard = ev.clipboardData || window.clipboardData;
             const text = clipboard ? clipboard.getData('text') : '';
             if (!text || !text.trim()) return;
-            const entries = parseGeneralPeopleText(text);
+            const usable = (list) => list.filter(e => e.placeholder || (e.name && e.name.trim()));
+            let mode = currentImportMode();
+            let entries = usable(parseGeneralPeopleText(text, mode));
+            // 只有角色名的名单在「职业 + 角色名」下认不出来，自动切到「只导入角色名」
+            if (!entries.length && mode !== 'name') {
+                const alt = usable(parseGeneralPeopleText(text, 'name'));
+                if (alt.length) { entries = alt; mode = 'name'; }
+            }
             if (!entries.length) return;
             ev.preventDefault();
             pasteGeneralPeopleData.value = text;
+            setImportMode(mode);
             pasteGeneralPeopleWindow.classList.add('show');
             showToast('已识别人员数据，点「应用并计算」导入');
         });

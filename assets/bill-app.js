@@ -209,6 +209,59 @@ function openBugReport() {
 }
 
 /* ============================================================
+ * 更新日志：从 2026-12-11 这一版开始记录
+ * 每条按「Bug 修复 / 新功能 / 优化体验」分区，渲染时自动分组
+ * ============================================================ */
+const CHANGELOG = [
+  {
+    date: '2026-12-11',
+    groups: [
+      {
+        type: 'bug', title: 'Bug 修复',
+        items: [
+          '一人付所有模式下，账单查询页（列表、按角色名的明细、账单详情）不再显示「队长」，各队小计和分享码也不再出现。',
+          '账单没加物品、金额全是「—」时，不再显示成「已结清」，也不再显示「已给」勾选框。',
+          '「只看没结的」筛选在按账单查时恢复生效。'
+        ]
+      },
+      {
+        type: 'feature', title: '新功能',
+        items: [
+          '过滤里新增「只看我发布的账单」（需登录）。',
+          '批量导入名单新增「只导入角色名」模式，导入后职业统一显示「—」。',
+          '页面标题栏新增「更新日志」按钮。'
+        ]
+      },
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '过滤窗重排：时间 / 账单内容 / 发布者 / 状态分组，条件做成可点选的胶囊。',
+          '「添加人员」「添加固定人员」新建的人，职业默认「—」，不再预填主教 / 黑骑士。',
+          '金额为空时不再显示「— 万」这种半截单位。'
+        ]
+      }
+    ]
+  }
+];
+
+function openChangelog() {
+  const body = CHANGELOG.map(g =>
+    '<div class="changelog-item">' +
+      '<div class="changelog-date">' + ESC(g.date) + '</div>' +
+      g.groups.map(grp =>
+        '<div class="changelog-group changelog-' + ESC(grp.type) + '">' +
+          '<div class="changelog-badge">' + ESC(grp.title) + '</div>' +
+          '<ul>' + grp.items.map(it => '<li>' + ESC(it) + '</li>').join('') + '</ul>' +
+        '</div>').join('') +
+    '</div>').join('');
+  openUiModal({
+    title: '更新日志',
+    body: body,
+    buttons: [{ label: '知道了', cls: 'btn' }]
+  });
+}
+
+/* ============================================================
  * ⑥ 站内信息：详情弹窗（账单列表复用查询页的行卡片）
  * ============================================================ */
 function noticeBillCard(b) {
@@ -2506,8 +2559,10 @@ async function saveAndUpload() {
 
     renderBillState(); renderSaveBtn();
     const left = (res.unsettled_gold || 0) + (res.unsettled_rmb || 0);
+    // 没有金额可结的空账单别说「全部已结清」
+    const noAmount = billHasNoAmount(bill);
     toast('已上传' + (backedUp ? '，本地也存了一份' : '') +
-          '。现在队友可以在「查询账单」里查到了' + (left ? '' : '（全部已结清）'));
+          '。现在队友可以在「查询账单」里查到了' + ((left || noAmount) ? '' : '（全部已结清）'));
   } catch (e) {
     console.error('[bill_save]', e);
     toast(e.message || '上传失败，本地已保存', 'err');
@@ -2697,12 +2752,31 @@ async function copyBillImage(btn) {
   }
 }
 
+/* 账单里有没有可结的金额：没物品 / 金额全是「—」时，没有东西可结 */
+function billHasNoAmount(b) {
+  if (!b) return true;
+  if (Array.isArray(b.members)) {
+    const fixed = (b.payload && Array.isArray(b.payload.fixed)) ? b.payload.fixed : [];
+    const has = b.members.some(m => (Number(m.gold_final) || 0) > 0 || (Number(m.rmb_final) || 0) > 0) ||
+                fixed.some(f => f && ((Number(f.gold) || 0) > 0 || (Number(f.rmb) || 0) > 0));
+    return !has;
+  }
+  // 列表行没有明细，只看总额
+  return !((Number(b.total_gold) || 0) > 0 || (Number(b.total_rmb) || 0) > 0);
+}
+
+/* 未结人数为 0、而且确实有金额可结，才算结清；
+ * 空账单（没物品、金额全是「—」）勾不勾都没意义，不能显示成已结清（Bug①） */
+function billSettled(b) {
+  if (!b) return false;
+  if ((Number(b.unsettled_gold) || 0) > 0 || (Number(b.unsettled_rmb) || 0) > 0) return false;
+  return !billHasNoAmount(b);
+}
+
 /* 结账状态以「未结人数」为准（含固定工资人员），不要再自己按 members 重算 */
 function detailStatusText(bill) {
   if (bill.status === 'pending') return '待售';
-  const ug = Number(bill.unsettled_gold) || 0;
-  const ur = Number(bill.unsettled_rmb) || 0;
-  if (ug === 0 && ur === 0) return '已结清';
+  if (billSettled(bill)) return '已结清';
   const fixed = (bill.payload && Array.isArray(bill.payload.fixed)) ? bill.payload.fixed : [];
   const anyPaid = (bill.members || []).some(m => m.gold_paid || m.rmb_paid) ||
                   fixed.some(f => f && (f.gold_paid || f.rmb_paid));
@@ -2749,7 +2823,8 @@ function renderBillDetail(d) {
     : '';
 
   $('bmUploaded').textContent = d.updated_at ? ('上传于 ' + shortTime(d.updated_at)) : '';
-  const billSettled = (Number(d.unsettled_gold) || 0) === 0 && (Number(d.unsettled_rmb) || 0) === 0;
+  const isSettled = billSettled(d);
+  const noAmount = billHasNoAmount(d);
 
   $('bmSub').innerHTML =
     '<span class="bm-owner-line">' +
@@ -2778,10 +2853,16 @@ function renderBillDetail(d) {
   const rateHtml = billRateHtml(d, '好评率');
   if (rateHtml) facts.push('<span id="bmFactsRate">' + rateHtml + '</span>');
   facts.push('<span class="chip">' + d.member_count + ' 人 / ' + d.item_count + ' 项物品</span>');
-  facts.push('<span class="chip">总额 <b>' + fmtG(d.total_gold) + '</b> 万 / <b>' + (num(d.total_rmb) ? '¥' + num(d.total_rmb).toFixed(2) : '—') + '</b></span>');
-  facts.push('<span class="chip ' + ((d.unsettled_gold || 0) ? 'warn' : 'ok') + '" data-k="ug">金币未结 ' + (d.unsettled_gold || 0) + ' 人</span>');
-  if (num(d.total_rmb) > 0) {
-    facts.push('<span class="chip ' + ((d.unsettled_rmb || 0) ? 'warn' : 'ok') + '" data-k="ur">人民币未结 ' + (d.unsettled_rmb || 0) + ' 人</span>');
+  // 金额为 0 时不要拼出「— 万」这种半截单位
+  const gTxt = num(d.total_gold) > 0 ? fmtG(d.total_gold) + ' 万' : '—';
+  const rTxt = num(d.total_rmb) > 0 ? '¥' + num(d.total_rmb).toFixed(2) : '—';
+  facts.push('<span class="chip">总额 <b>' + gTxt + '</b> / <b>' + rTxt + '</b></span>');
+  // 没有金额可结时不显示「未结人数」：0 人未结却标未结清会自相矛盾（Bug①）
+  if (!noAmount) {
+    facts.push('<span class="chip ' + ((d.unsettled_gold || 0) ? 'warn' : 'ok') + '" data-k="ug">金币未结 ' + (d.unsettled_gold || 0) + ' 人</span>');
+    if (num(d.total_rmb) > 0) {
+      facts.push('<span class="chip ' + ((d.unsettled_rmb || 0) ? 'warn' : 'ok') + '" data-k="ur">人民币未结 ' + (d.unsettled_rmb || 0) + ' 人</span>');
+    }
   }
 
   // 操作条：只放账单管理，右对齐；顺序按用户要求「历史版本 / 编辑 / 删除」
@@ -2877,7 +2958,7 @@ function renderBillDetail(d) {
   html.push(renderTaxChips(d));
   html.push(renderMembersTable(d));
   html.push(renderPayModeHint(d));
-  html.push(reviewSectionHtml(d, billSettled));
+  html.push(reviewSectionHtml(d, isSettled));
 
   $('bmBody').innerHTML = html.join('');
   if (window.hydrateIcons) hydrateIcons($('bmBody'));
@@ -3083,11 +3164,22 @@ function renderMembersTable(d) {
       const isHead = !seen.has(m.team);
       if (isHead) seen.add(m.team);
       const can = canEditTeam(d, m.team);
+      // 一人付所有（direct）模式下没有队长这一层，不显示「队长」标签（Bug①）
       const tags = (m.chief ? '<span class="bm-tag chief">团长</span>' : '') +
-                   (m.leader ? '<span class="bm-tag leader">队长</span>' : '');
+                   ((d.pay_mode === 'team' && m.leader) ? '<span class="bm-tag leader">队长</span>' : '');
       const dis = can ? '' : ' disabled';
       const ttl = can ? '点一下就记下「已给」' : '没有这一队的权限';
-      const rowCls = [isHead ? 'team-start' : '', m.chief ? 'bm-chief-row' : (m.leader ? 'bm-leader-row' : '')]
+      // 金额是「—」的那一栏没有「已给」可勾，和编辑页、固定工资表一个逻辑（Bug①）
+      const goldOn = (Number(m.gold_final) || 0) > 0;
+      const rmbOn = hasRmb && (Number(m.rmb_final) || 0) > 0;
+      const checkBox = (field, on) => on
+        ? '<td style="text-align:center;"><input type="checkbox" class="bm-check" data-mid="' + m.id +
+          '" data-field="' + field + '" title="' + ttl + '"' +
+          ((field === 'gold' ? m.gold_paid : m.rmb_paid) ? ' checked' : '') + dis + '></td>'
+        : '<td class="th-check"></td>';
+      // 一人付所有没有队长这一层，也不高亮「队长行」（Bug①）
+      const rowCls = [isHead ? 'team-start' : '',
+        m.chief ? 'bm-chief-row' : ((d.pay_mode === 'team' && m.leader) ? 'bm-leader-row' : '')]
         .filter(Boolean).join(' ');
       return '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
         '<td class="num bm-team">' + (isHead ? (m.team || 1) + ' 队' : '<span class="bm-dash">└</span>') + '</td>' +
@@ -3095,23 +3187,20 @@ function renderMembersTable(d) {
         '<td>' + ESC(m.job || '—') + '</td>' +
         '<td class="num">' + (num(m.weight) || 0) + '</td>' +
         bmAmountCell(d, m, 'gold') +
-        '<td style="text-align:center;"><input type="checkbox" class="bm-check" data-mid="' + m.id + '" data-field="gold" title="' + ttl + '"' +
-          (m.gold_paid ? ' checked' : '') + dis + '></td>' +
+        checkBox('gold', goldOn) +
         (hasRmb ? bmAmountCell(d, m, 'rmb') : '<td class="num">—</td>') +
-        '<td style="text-align:center;"><input type="checkbox" class="bm-check" data-mid="' + m.id + '" data-field="rmb" title="' + ttl + '"' +
-          (m.rmb_paid ? ' checked' : '') + (hasRmb ? '' : ' disabled') + (can ? '' : ' disabled') + '></td>' +
+        checkBox('rmb', rmbOn) +
         '</tr>';
     }).join('');
   })();
 
-  // 队伍小计（分享码直接放在队伍右边，队长左边）
-  // 队号来自账单里的成员，队总额按成员金额汇总 —— 不依赖 payload.result，payload 丢了也能显示
+  // 队伍小计 + 分享码只对「团长付队长」有意义；一人付所有不显示队长相关（Bug①）
   let teamRows = '';
   const teamList = (d.teams && d.teams.length)
     ? d.teams.map(Number).filter(t => t > 0)
     : Array.from(new Set((d.members || []).map(m => Number(m.team) || 1))).sort((a, b) => a - b);
 
-  if (teamList.length) {
+  if (teamList.length && d.pay_mode === 'team') {
     const calc = teamList.map(t => {
       const ms = (d.members || []).filter(m => (Number(m.team) || 1) === t);
       const sumG = ms.reduce((s, m) => s + num(m.gold_final), 0);
@@ -3148,7 +3237,8 @@ function renderMembersTable(d) {
     (d.pay_mode === 'team' ? '团长付队长' : '一人付所有') + '</span>';
 
   return '<div class="bm-sec"><h4>分配表（' + d.members.length + ' 人）' + modeChip +
-    (editAll ? '' : '<span class="bm-hint" style="font-weight:400;margin-left:6px;">灰色勾表示你没有这一队的权限</span>') +
+    (editAll ? '' : '<span class="bm-hint" style="font-weight:400;margin-left:6px;">' +
+      (d.pay_mode === 'team' ? '灰色勾表示你没有这一队的权限' : '灰色勾表示只有团长能改') + '</span>') +
     '</h4><table class="bm-table"><thead><tr>' +
     '<th class="num">队</th><th>游戏角色名</th><th>职业</th><th class="num">权重</th>' +
     '<th class="num">金币（万）</th><th style="text-align:center;">已领</th>' +
@@ -3259,8 +3349,7 @@ function bindDetailEvents(d) {
         showAnchorTip(bannerBtn, '这位团长还没认证，锦旗墙还没开', 'err');
         return;
       }
-      const settled = (Number(d.unsettled_gold) || 0) === 0 && (Number(d.unsettled_rmb) || 0) === 0;
-      if (!settled) {
+      if (!billSettled(d)) {
         showAnchorTip(bannerBtn, '这张账单还没结清，结清后才能送锦旗', 'err');
         return;
       }
@@ -3377,14 +3466,15 @@ function currentFilters() {
     only_claim: $('qOnlyClaim').checked,
     hide_settled: $('qHideSettled').checked,
     unpaid_only: $('qUnpaidOnly').checked,
-    certified_only: $('qCertified') ? $('qCertified').checked : false
+    certified_only: $('qCertified') ? $('qCertified').checked : false,
+    mine: $('qMine') ? $('qMine').checked : false
   };
 }
 
 function anyFilterOn() {
   const f = currentFilters();
   return !!(f.name || f.item || f.date_from || f.date_to || f.raid_type || f.owner ||
-            f.only_claim || f.hide_settled || f.unpaid_only || f.certified_only);
+            f.only_claim || f.hide_settled || f.unpaid_only || f.certified_only || f.mine);
 }
 
 function toggleFilters(force) {
@@ -3394,6 +3484,29 @@ function toggleFilters(force) {
   const open = (force !== undefined) ? !!force : (box.style.display === 'none');
   box.style.display = open ? '' : 'none';
   if (btn) btn.classList.toggle('is-active', open);
+}
+
+/* 过滤窗：chip 选中态跟着勾选框走；「只看我发布的」未登录时禁用 */
+function syncFilterChips() {
+  $$('.qf-chip').forEach(chip => {
+    const input = chip.querySelector('input');
+    if (input) chip.classList.toggle('is-on', !!input.checked);
+  });
+  const mineWrap = $('qMineWrap');
+  const mine = $('qMine');
+  if (mineWrap && mine) {
+    const on = Auth.isOn();
+    mine.disabled = !on;
+    mineWrap.classList.toggle('is-disabled', !on);
+    mineWrap.title = on ? '只看当前账号发布的账单' : '登录后才能按发布者筛选';
+  }
+  const hint = $('qFilterHint');
+  if (hint) {
+    const f = currentFilters();
+    const n = [f.date_from, f.date_to, f.raid_type, f.item, f.owner,
+      f.only_claim, f.hide_settled, f.unpaid_only, f.certified_only, f.mine].filter(Boolean).length;
+    hint.textContent = n ? ('已启用 ' + n + ' 个筛选条件') : '按时间、内容、发布者、状态筛账单';
+  }
 }
 
 /* ---------- 云端列表 ---------- */
@@ -3640,6 +3753,11 @@ function renderLocalRows() {
     if (f.hide_settled || f.unpaid_only) {
       const anyUnpaid = (b.members || []).some(m => (num(m.gold_final) > 0 && !m.gold_paid) || (num(m.rmb_final) > 0 && !m.rmb_paid));
       if (!anyUnpaid) return false;
+    }
+    // 本地账单一般就是自己存的；带了 owner_uid 就按当前账号比
+    if (f.mine) {
+      const myUid = Auth.uid();
+      if (myUid && b.owner_uid && String(b.owner_uid) !== String(myUid)) return false;
     }
     if (qName && !(b.members || []).some(m => String(m.name || '').toLowerCase().indexOf(qName) >= 0)) return false;
     if (qItem && !(b.items || []).some(i => String(i.name || '').toLowerCase().indexOf(qItem) >= 0)) return false;
@@ -4241,9 +4359,11 @@ function bindWallLinks(root) {  $$('[data-banner-wall]', root || document).forEa
 function billCardHtml(r) {
   const st = r.status === 'pending'
     ? { cls: 'bst-sell', text: '待售', card: 'is-sell' }
-    : (r.settled
+    : (billSettled(r)
       ? { cls: 'bst-done', text: '已结清', card: 'is-done' }
       : { cls: 'bst-part', text: '未结清', card: 'is-part' });
+  // 没有金额可结的账单不算结清，也别显示「已结 N / N 人」（Bug①）
+  const paidShown = billHasNoAmount(r) ? 0 : (num(r.paid_members) || 0);
   // 卡片四段：日期（居中）｜ 中间两排（上排 类型·名称、下排 团长）｜ 右侧（左列两排字 + 跨两排高的「查看账单」）｜ 状态（竖排）
   // 底色跟着状态走（is-done / is-part / is-sell）
   // 类型和账单名称合在同一个胶囊里
@@ -4266,9 +4386,9 @@ function billCardHtml(r) {
       '<div class="q-bill-figures">' +
         '<span class="q-bill-rate">' + billRateHtml(r) + '</span>' +
         '<div class="q-bill-actions">' +
-          '<span>金币 <b>' + fmtG(r.total_gold) + '</b> 万</span>' +
+          '<span>金币 <b>' + (num(r.total_gold) > 0 ? fmtG(r.total_gold) + ' 万' : '—') + '</b></span>' +
           (num(r.total_rmb) ? '<span>人民币 <b>¥' + num(r.total_rmb).toFixed(2) + '</b></span>' : '') +
-          '<span>已结 ' + (num(r.paid_members) || 0) + ' / ' + (num(r.member_count) || 0) + ' 人</span>' +
+          '<span>已结 ' + paidShown + ' / ' + (num(r.member_count) || 0) + ' 人</span>' +
         '</div>' +
       '</div>' +
       '<button type="button" class="q-bill-open" data-open-bill="' + ESC(r.id) + '">查看账单</button>' +
@@ -4286,8 +4406,9 @@ function lineCardHtml(r) {
   const paid = (r.gold_paid || r.rmb_paid)
     ? '<span class="bst-pill bst-done">' + (r.gold_paid && r.rmb_paid ? '已结' : '部分已结') + '</span>'
     : '';
+  // 一人付所有（direct）模式下没有队长，不显示「队长」标签（Bug①）
   const tags = (r.is_chief ? '<span class="bm-tag chief">团长</span>' : '') +
-               (r.is_leader ? '<span class="bm-tag leader">队长</span>' : '');
+               ((r.pay_mode === 'team' && r.is_leader) ? '<span class="bm-tag leader">队长</span>' : '');
   return '<div class="q-line">' +
     '<div class="q-line-main">' +
       '<div class="q-line-top">' +
@@ -5214,6 +5335,9 @@ function bindEvents() {
   // Bug 反馈
   const bugBtn = $('bugReportBtn');
   if (bugBtn) bugBtn.addEventListener('click', openBugReport);
+  // 更新日志
+  const logBtn = $('changelogBtn');
+  if (logBtn) logBtn.addEventListener('click', openChangelog);
   const outBtn = $('authOutBtn');
   if (outBtn) outBtn.addEventListener('click', () => {
     if (!confirm('退出登录？已经上传的账单不受影响。')) return;
@@ -5321,16 +5445,19 @@ function bindEvents() {
     $('qOnlyClaim').checked = false;
     $('qHideSettled').checked = false;
     $('qUnpaidOnly').checked = false;
+    if ($('qMine')) $('qMine').checked = false;
+    syncFilterChips();
     applyFilterNow();
   });
   ['qName', 'qRaid', 'qItem', 'qOwner'].forEach(id => {
     const el = $(id);
     if (el) el.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); applyFilterNow(); } });
   });
-  ['qFrom', 'qTo', 'qOnlyClaim', 'qHideSettled', 'qUnpaidOnly', 'qCertified'].forEach(id => {
+  ['qFrom', 'qTo', 'qOnlyClaim', 'qHideSettled', 'qUnpaidOnly', 'qCertified', 'qMine'].forEach(id => {
     const el = $(id);
-    if (el) el.addEventListener('change', applyFilterNow);
+    if (el) el.addEventListener('change', () => { syncFilterChips(); applyFilterNow(); });
   });
+  syncFilterChips();
   // 填了「角色名」自动切到按人看明细，清空就回到按账单
   const qn = $('qName');
   if (qn) qn.addEventListener('input', () => {
@@ -5360,6 +5487,8 @@ function bindEvents() {
   // 登录状态变化
   if (window.XSB_AUTH) XSB_AUTH.onChange(() => {
     renderAuthBar();
+    if (!Auth.isOn() && $('qMine')) $('qMine').checked = false;
+    syncFilterChips();
     if (Auth.isOn()) loadCertState(true).then(() => { renderCertBtn(); renderAuthBar(); });
     else { certState = null; renderCertBtn(); }
   });
