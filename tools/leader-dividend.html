@@ -1808,7 +1808,12 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .cert-btn.changelog-btn:hover { border-color: #94a3b8; background: #eef2f7; color: #1f2937; }
 .cert-btn.changelog-btn svg { flex: none; width: 13px; height: 13px; }
 /* 更新日志弹窗：按日期分组，组内按 Bug / 新功能 / 体验分区 */
-.changelog-item + .changelog-item { margin-top: 22px; }
+/* 每个版本一个浅底卡片，版本之间留空白，避免几条日志糊成一片 */
+.changelog-item {
+    border: 1px solid #e8edf4; border-radius: 12px; background: #f8fafc;
+    padding: 13px 15px;
+}
+.changelog-item + .changelog-item { margin-top: 12px; }
 .changelog-date {
     display: flex; align-items: center; gap: 8px;
     font-size: .8rem; font-weight: 700; color: #94a3b8; letter-spacing: .06em; margin-bottom: 12px;

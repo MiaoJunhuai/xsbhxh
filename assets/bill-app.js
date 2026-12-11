@@ -278,6 +278,18 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.8',
+    date: '2026-12-12',
+    groups: [
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '更新日志里每个版本改成独立的浅色块，几版日志之间一眼分得开。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.7',
     date: '2026-12-12',
     groups: [
