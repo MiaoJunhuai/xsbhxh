@@ -1789,7 +1789,15 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .cert-btn.changelog-btn svg { flex: none; width: 13px; height: 13px; }
 /* 更新日志弹窗：按日期分组，组内按 Bug / 新功能 / 体验分区 */
 .changelog-item + .changelog-item { margin-top: 22px; }
-.changelog-date { font-size: .8rem; font-weight: 700; color: #94a3b8; letter-spacing: .06em; margin-bottom: 12px; }
+.changelog-date {
+    display: flex; align-items: center; gap: 8px;
+    font-size: .8rem; font-weight: 700; color: #94a3b8; letter-spacing: .06em; margin-bottom: 12px;
+}
+.changelog-ver {
+    display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px;
+    background: #eef2ff; border: 1px solid #c7d2fe; color: #4f46e5;
+    font-size: .72rem; font-weight: 700; letter-spacing: .01em;
+}
 .changelog-group { margin-bottom: 16px; }
 .changelog-group:last-child { margin-bottom: 0; }
 .changelog-badge {

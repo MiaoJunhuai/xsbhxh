@@ -211,9 +211,11 @@ function openBugReport() {
 /* ============================================================
  * 更新日志：从 2026-12-11 这一版开始记录
  * 每条按「Bug 修复 / 新功能 / 优化体验」分区，渲染时自动分组
+ * 新的一版往数组末尾加一项：{ version, date, groups }
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.6',
     date: '2026-12-11',
     groups: [
       {
@@ -247,7 +249,10 @@ const CHANGELOG = [
 function openChangelog() {
   const body = CHANGELOG.map(g =>
     '<div class="changelog-item">' +
-      '<div class="changelog-date">' + ESC(g.date) + '</div>' +
+      '<div class="changelog-date">' +
+        (g.version ? '<span class="changelog-ver">' + ESC(g.version) + '</span>' : '') +
+        '<span>' + ESC(g.date) + '</span>' +
+      '</div>' +
       g.groups.map(grp =>
         '<div class="changelog-group changelog-' + ESC(grp.type) + '">' +
           '<div class="changelog-badge">' + ESC(grp.title) + '</div>' +
