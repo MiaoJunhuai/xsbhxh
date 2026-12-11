@@ -797,7 +797,20 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .q-bill.is-part { background: #fff7e6; border-color: #efd9a4; }
 .q-bill.is-sell { background: #fff0e4; border-color: #f4cbb0; }
 .q-bill:hover { border-color: #c7d2fe; box-shadow: 0 3px 12px rgba(79, 70, 229, .07); }
-.q-bill-date-cell { flex: none; width: 96px; display: flex; align-items: center; justify-content: center; }
+.q-bill-date-cell {
+    flex: none; width: 104px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 4px; padding: 0 2px;
+}
+/* 日期块：年月日一行（等宽数字、字距收紧）＋ 周几·几天前 的弱化副行，和右侧正文拉开层级 */
+.q-bill-date-main {
+    display: block; font-size: 1.02rem; font-weight: 800; color: #1e293b; letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums; line-height: 1.15; white-space: nowrap;
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+.q-bill-date-sub { display: inline-flex; align-items: baseline; gap: 5px; font-size: .74rem; line-height: 1; white-space: nowrap; }
+.q-bill-date-week { color: #64748b; font-weight: 600; }
+.q-bill-date-sep { color: #cbd5e1; }
+.q-bill-date-ago { color: #8792a2; font-weight: 500; }
 .q-bill-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .q-bill-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .q-bill-date { font-size: .92rem; font-weight: 700; color: #2d3436; }
@@ -899,7 +912,10 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .bm-head { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 14px; }
 /* 复制截图 / 复制链接：放在关闭按钮左边 */
 .bm-head-actions { flex: none; display: flex; align-items: center; gap: 8px; }
-.bm-head-date { flex: none; width: 96px; text-align: center; font-size: .92rem; font-weight: 700; color: #2d3436; }
+.bm-head-date {
+    flex: none; width: 104px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 4px; padding: 0 2px;
+}
 .bm-head-main { min-width: 0; }
 /* 标题一行：标题在左，上传时间靠右弱化 */
 .bm-head-top { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 5px; }
@@ -1048,13 +1064,17 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 
 @media (max-width: 620px) {
     .q-bill { flex-direction: column; align-items: stretch; gap: 8px; }
-    .q-bill-date-cell { width: auto; justify-content: flex-start; }
+    .q-bill-date-cell { width: auto; align-items: flex-start; justify-content: flex-start; }
     .q-bill-right { align-items: flex-start; }
     .q-bill-actions { justify-content: flex-start; }
     .q-line { flex-wrap: wrap; }
     .q-line-amt { text-align: left; }
     .bill-modal { padding: 10px 8px; }
     .bill-modal-box { max-height: calc(100vh - 20px); }
+    /* 详情抬头：小屏让日期+标题独占一行，按钮和关闭移到下一行，别把标题挤成竖排 */
+    .bill-modal-head { flex-wrap: wrap; }
+    .bm-head { flex: 1 1 100%; }
+    .bm-head-actions { margin-left: auto; }
 }
 
     

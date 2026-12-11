@@ -43,6 +43,69 @@ const shortTime = (iso) => {
          ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
 };
 
+/* 账单日期只精确到「天」：周几 + 相对时间（今天 / 昨天 / 前天 / 几天前 / 几周前 / 几个月前 / 几年前）
+ * 按本地日历日算，不经过 UTC，避免时区把「今天」算成「昨天」。 */
+const WEEK_CN = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+function parseDateOnly(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ''));
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return isNaN(d.getTime()) ? null : d;
+}
+function weekTextOf(v) {
+  const d = parseDateOnly(v);
+  return d ? WEEK_CN[d.getDay()] : '';
+}
+function agoTextOf(v, ts) {
+  const d = parseDateOnly(v);
+  if (!d) return '';
+  const now = new Date();
+  const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diff = Math.round((day0 - d) / 86400000);   // > 0 过去，< 0 未来
+  if (diff === 0) {
+    // 账单日期就是今天时，用上传时刻把相对时间说到分钟；跨天仍按天算，避免两个时间口径打架
+    const t = ts ? new Date(ts) : null;
+    if (t && !isNaN(t) && t >= day0) {
+      const mins = Math.floor((now - t) / 60000);
+      if (mins < 1) return '刚刚';
+      if (mins < 60) return mins + ' 分钟前';
+      if (mins < 24 * 60) return Math.floor(mins / 60) + ' 小时前';
+    }
+    return '今天';
+  }
+  if (diff === 1) return '昨天';
+  if (diff === 2) return '前天';
+  if (diff === -1) return '明天';
+  if (diff === -2) return '后天';
+  const future = diff < 0;
+  const n = Math.abs(diff);
+  const tail = future ? '后' : '前';
+  if (n < 7) return n + ' 天' + tail;
+  if (n < 30) return Math.floor(n / 7) + ' 周' + tail;
+  const later = future ? d : day0;
+  const earlier = future ? day0 : d;
+  let months = (later.getFullYear() - earlier.getFullYear()) * 12 +
+               (later.getMonth() - earlier.getMonth());
+  if (later.getDate() < earlier.getDate()) months -= 1;
+  months = Math.max(1, months);
+  if (months >= 12) return Math.floor(months / 12) + ' 年' + tail;
+  return months + ' 个月' + tail;
+}
+
+/* 日期块内容：主行年月日 + 副行周几·相对时间。列表卡片和详情抬头共用，样式见 .q-bill-date-* */
+function billDateMetaHtml(dateStr, updatedAt) {
+  const weekText = weekTextOf(dateStr);
+  const agoText = agoTextOf(dateStr, updatedAt);
+  const sub = (weekText || agoText)
+    ? '<span class="q-bill-date-sub">' +
+        (weekText ? '<span class="q-bill-date-week">' + weekText + '</span>' : '') +
+        (weekText && agoText ? '<span class="q-bill-date-sep" aria-hidden="true">·</span>' : '') +
+        (agoText ? '<span class="q-bill-date-ago">' + ESC(agoText) + '</span>' : '') +
+      '</span>'
+    : '';
+  return '<span class="q-bill-date-main">' + ESC(dateStr || '—') + '</span>' + sub;
+}
+
 let toastTimer = null;
 function toast(msg, kind) {
   const el = $('billToast');
@@ -211,9 +274,22 @@ function openBugReport() {
 /* ============================================================
  * 更新日志：从 2026-12-11 这一版开始记录
  * 每条按「Bug 修复 / 新功能 / 优化体验」分区，渲染时自动分组
- * 新的一版往数组末尾加一项：{ version, date, groups }
+ * 新的一版加在数组最前面（弹窗从最上面往下排），版本号和发布 commit 说明一致
  * ============================================================ */
 const CHANGELOG = [
+  {
+    version: 'v0.6.7',
+    date: '2026-12-12',
+    groups: [
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '账单查询列表和账单详情左上角的日期改成上下两行：年月日加大加粗，下面补「周几 · 几分钟前 / 几小时前 / 昨天 / 几天前 / 几周前 / 几个月前 / 几年前」，两行居中。',
+          '手机上看账单详情时，日期、标题和右上角按钮不再挤成一行。'
+        ]
+      }
+    ]
+  },
   {
     version: 'v0.6.6',
     date: '2026-12-11',
@@ -2817,8 +2893,8 @@ function updateDetailFacts(d) {
 }
 
 function renderBillDetail(d) {
-  // 抬头和查询列表一个读法：日期列（居中）｜ 上排 类型·名称、下排 团长信息
-  $('bmDate').textContent = d.bill_date || '—';
+  // 抬头和查询列表一个读法：日期块（居中两行）｜ 上排 类型·名称、下排 团长信息
+  $('bmDate').innerHTML = billDateMetaHtml(d.bill_date, d.updated_at);
   $('bmTitle').textContent = (d.raid_type || '未填远征类型') +
     (d.bill_name ? ' · ' + d.bill_name : '');
   const contactStr = d.owner_contact
@@ -4379,7 +4455,7 @@ function billCardHtml(r) {
       : '') +
     '</span>';
   return '<div class="q-bill ' + st.card + (r.owner_certified ? ' is-leader' : '') + '">' +
-    '<div class="q-bill-date-cell"><span class="q-bill-date">' + ESC(r.bill_date) + '</span></div>' +
+    '<div class="q-bill-date-cell">' + billDateMetaHtml(r.bill_date, r.updated_at) + '</div>' +
     '<div class="q-bill-main">' +
       '<div class="q-bill-top">' + typeName + '</div>' +
       '<span class="q-bill-leader">' +
@@ -5625,7 +5701,10 @@ window.BillApp = {
     ST.local.versions = versions || {};
     switchQSource('local');
     renderLocalRows();
-  }
+  },
+  // 测试钩子：验证列表日期块的「周几 + 几天前」
+  _dateMetaForTest(v, ts) { return { week: weekTextOf(v), ago: agoTextOf(v, ts) }; },
+  _billCardForTest(r) { return billCardHtml(r); }
 };
 
 })();
