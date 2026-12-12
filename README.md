@@ -1,6 +1,6 @@
 # xsbhxh · 新手保护联盟官网
 
-WingsMS 服务器新手保护联盟的家族官网。
+新手保护联盟的家族官网。
 
 **在线地址：** https://miaojunhuai.github.io/xsbhxh/
 
