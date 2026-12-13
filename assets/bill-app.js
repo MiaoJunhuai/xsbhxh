@@ -278,6 +278,26 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.16-1d',
+    date: '2026-12-13',
+    groups: [
+      {
+        type: 'feature', title: '新功能',
+        items: [
+          '认证码链接打开后直接弹出「兑换认证码」窗口，不用再自己找按钮；没登录会先提示登录，登录后自动回到兑换窗口。',
+          '队长分享码链接打开后直接弹出「粘贴分享码」窗口，光标已经停在输入框，粘完整段话点「打开」就能打开账单给本队队友打勾。'
+        ]
+      },
+      {
+        type: 'bug', title: 'Bug 修复',
+        items: [
+          '认证码那段话不再写「点页面右上角的『兑换认证码』按钮」——那个位置平时显示的是「申请认证团长」，描述和界面对不上。',
+          '队长分享码那段话不再写「页面左下角」——「粘贴队长分享码」按钮早已挪到查询页中部的队长功能区。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.15-1d',
     date: '2026-12-13',
     groups: [
@@ -3503,19 +3523,21 @@ function shareCodeText(team, code) {
   const d = ST.bill;
   const leader = ((d && d.members) || []).find(m => Number(m.team) === Number(team) && m.leader);
   const name = (leader && leader.name) || '队长';
-  const url = location.origin + location.pathname + '?pane=query';
+  const who = (name === '队长') ? '队长' : ('「' + name + '」队长');
+  const url = location.origin + location.pathname + '?paste=1';
   const tag = (d && d.bill_date ? d.bill_date + ' ' : '') + (d && d.raid_type ? d.raid_type : '') +
     (d && d.bill_name ? ' · ' + d.bill_name : '');
-  return '【账单码】' + url + ' ' + name + '队长，这是你的队伍分享码 ' + code +
+  return '【账单码】' + url + ' ' + who + '，这是你的队伍分享码 ' + code +
          (tag ? '（' + tag + ' · 第 ' + team + ' 队）' : '') +
-         '。打开链接后，点页面左下角的「粘贴队长分享码」按钮，把整段话粘进去，就能给本队队友结账。';
+         '。打开链接会自动弹出粘贴窗口，把整段话粘进去，就能打开账单给本队队友的账单打勾。';
 }
 
 /* 认证码那一段话 */
 function certCodeText(name, code) {
-  const url = location.origin + location.pathname;
-  return '【认证码】' + url + ' 尊敬的' + name + '团长您好，恭喜通过认证。打开链接后，' +
-         '点页面右上角的「兑换认证码」按钮，把整段话粘进去，就成为认证团长。' +
+  const url = location.origin + location.pathname + '?cert=1';
+  const who = name ? ('「' + name + '」') : '';
+  return '【认证码】' + url + ' 尊敬的' + who + '团长您好，恭喜通过认证。打开链接会自动弹出兑换窗口，' +
+         '把整段话粘进去，就成为认证团长（没弹出就点右上角的认证按钮）。' +
          '您的认证码：' + code + '（仅限本人使用，用一次即失效）';
 }
 
@@ -4973,6 +4995,8 @@ function initFolderExport() {
 let certState = null;
 let certListRows = [];
 let certModalMode = '';   // admin 看列表 / self 走自己的流程
+let certModalIntent = ''; // redeem：从认证码链接进来，直接奔着兑换窗口
+let pendingCertRedeem = false; // 从兑换链接进来但还没登录，登录成功后自动再弹一次
 
 async function loadCertState(force) {
   if (!Auth.isOn()) { certState = null; return null; }
@@ -5025,10 +5049,11 @@ function renderCertIntro(title) {
     '</ul></div>';
 }
 
-function openCertModal(mode) {
+function openCertModal(mode, intent) {
   const modal = $('certModal');
   if (!modal) return;
   certModalMode = (mode === 'admin') ? 'admin' : 'self';
+  certModalIntent = (intent === 'redeem') ? 'redeem' : '';
   modal.classList.add('is-open');
   $('certTitle').textContent = '认证团长';
   $('certBody').innerHTML = '<div class="cert-empty">加载中…</div>';
@@ -5045,9 +5070,12 @@ async function renderCertBody() {
   if (!body) return;
 
   if (!Auth.isOn()) {
-    $('certTitle').textContent = '申请认证团长';
-    body.innerHTML = renderCertIntro('先登录，再申请') +
-      '<p class="cert-tip">你还没登录。游客只能把账单存在本地，不能上传，也就谈不上认证。</p>' +
+    const redeem = certModalIntent === 'redeem';
+    $('certTitle').textContent = redeem ? '兑换认证码' : '申请认证团长';
+    body.innerHTML = renderCertIntro(redeem ? '先登录，再兑换认证码' : '先登录，再申请') +
+      '<p class="cert-tip">' + (redeem
+        ? '你还没登录。登录后会自动回到兑换窗口，把收到的那一整段话粘进去就行。'
+        : '你还没登录。游客只能把账单存在本地，不能上传，也就谈不上认证。') + '</p>' +
       '<div class="cert-actions"><button type="button" class="btn" id="certGoLogin">登录 / 注册</button></div>';
     const b = $('certGoLogin');
     if (b) b.addEventListener('click', () => { closeCertModal(); openAuth('login'); });
@@ -5703,7 +5731,11 @@ function bindEvents() {
     renderAuthBar();
     if (!Auth.isOn() && $('qMine')) $('qMine').checked = false;
     syncFilterChips();
-    if (Auth.isOn()) loadCertState(true).then(() => { renderCertBtn(); renderAuthBar(); });
+    if (Auth.isOn()) loadCertState(true).then(() => {
+      renderCertBtn(); renderAuthBar();
+      // 从认证码链接进来、刚才被要求先登录：登录成功后自动把兑换窗口弹回来
+      if (pendingCertRedeem) { pendingCertRedeem = false; openCertModal('self', 'redeem'); }
+    });
     else { certState = null; renderCertBtn(); }
   });
 }
@@ -5730,11 +5762,20 @@ async function boot() {
   const urlCode = sp.get('code');
   const urlBill = sp.get('bill');
   const urlNotice = sp.get('notice');
+  const urlCert = sp.get('cert');
+  const urlPaste = sp.get('paste');
   if (urlCode) {
     setTimeout(() => useCode(urlCode), 300);
   } else if (urlBill) {
     switchPane('query');
     setTimeout(() => openBill(urlBill), 300);
+  } else if (urlCert) {
+    // 认证码链接：直接开兑换窗口。没登录就先引导登录，登录成功后自动再弹一次。
+    pendingCertRedeem = !Auth.isOn();
+    setTimeout(() => openCertModal('self', 'redeem'), 300);
+  } else if (urlPaste) {
+    // 队长分享码链接：直接开粘贴窗口，整段话粘进来就能给本队结账
+    setTimeout(() => openPasteModal(), 300);
   } else if (sp.get('pane') === 'query') {
     switchPane('query');
   }
