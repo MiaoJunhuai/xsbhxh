@@ -278,6 +278,18 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.17-1d',
+    date: '2026-12-13',
+    groups: [
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '账单详情点「复制链接」，复制出来的文字会带上账单名称（如「【2026-12-13 扎昆 · 周五晚场】」），在群里一眼能看出是哪张账单。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.16-1d',
     date: '2026-12-13',
     groups: [
@@ -3129,7 +3141,9 @@ function renderBillDetail(d) {
   if (shotBtn) shotBtn.addEventListener('click', () => copyBillImage(shotBtn));
   const linkBtn = $('bmLinkBtn');
   if (linkBtn) linkBtn.addEventListener('click', () => {
-    const text = '【' + (d.bill_date || '') + ' ' + (d.raid_type || '') + '】' + billLink(d.id);
+    const name = (d.bill_name || '').trim();
+    const text = '【' + (d.bill_date || '') + ' ' + (d.raid_type || '') +
+      (name ? ' · ' + name : '') + '】' + billLink(d.id);
     copyText(text).then(() => toast('账单链接已复制'))
       .catch(() => prompt('复制这个链接：', text));
   });
