@@ -2,7 +2,7 @@
 
 新手保护联盟的家族官网。
 
-**在线地址：** https://miaojunhuai.github.io/xsbhxh/
+**在线地址：** https://xinshoubaohu.cn/ （旧地址 https://miaojunhuai.github.io/xsbhxh/ 仍可用）
 
 ## 重构记录
 
