@@ -278,6 +278,18 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.15-1d',
+    date: '2026-12-13',
+    groups: [
+      {
+        type: 'bug', title: 'Bug 修复',
+        items: [
+          '刷新页面时账单列表偶尔显示「JWT expired」：登录令牌过期后首屏请求还带着旧令牌。现在会先静默续期，续不上就按游客正常加载，不再整页报错。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.14-1d',
     date: '2026-12-13',
     groups: [
@@ -1955,7 +1967,10 @@ const SB = (function () {
 
   function headers() {
     const h = { 'apikey': key, 'Content-Type': 'application/json' };
-    const t = A.token ? A.token() : '';
+    // 令牌过期时不要再带上：带了 Supabase 会直接 401 JWT expired，整页数据都拉不回来。
+    // 过期令牌只用于续期，这里当游客请求，页面至少能正常显示。
+    const alive = !A.tokenAlive || A.tokenAlive();
+    const t = alive && A.token ? A.token() : '';
     if (t) h['Authorization'] = 'Bearer ' + t;
     return h;
   }
@@ -5694,6 +5709,11 @@ function bindEvents() {
 }
 
 async function boot() {
+  // 令牌过期时先静默续期一次，再开始拉数据 —— 否则首屏 RPC 会带着过期 token 报 JWT expired。
+  // site-nav 也会调 refresh，XSB_AUTH.refresh 内部是单例，不会重复请求。
+  if (window.XSB_AUTH && XSB_AUTH.state() === 'expired') {
+    try { await Auth.refresh(); } catch (e) { /* 续不上就按游客走 */ }
+  }
   renderAuthBar();
   switchPane('query');
   bindEvents();
