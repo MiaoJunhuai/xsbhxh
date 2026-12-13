@@ -287,6 +287,7 @@ const CHANGELOG = [
         items: [
           '账单查询页「查找角色名」右边加了清空按钮，点一下清掉并恢复全部账单（电脑和手机都有）。',
           '手机打开账单详情：顶部信息重新排过，日期和图标按钮同一行、标题独占一行；关闭按钮改成红色 SVG 图标，往下翻时收起、往上翻才出现，不挡内容。',
+          '手机横屏（宽度超过 620）还是桌面的信息排版，但面板同样整体滚动，顶部抬头会跟着划走，不再固定挡住画面。',
           '手机物品表改成卡片，每件物品的金币、人民币、税额、状态、类型、交易税、单价计税都自带小标题，不用左右滑也能看全。',
           '手机分配表去掉职业和权重两列：点角色名看职业、点金额看权重；金币和人民币合成一格，缺哪项就只显示另一项；「找团长 / 找队长」「可领 / 待售」照旧显示。',
           '手机分配表的勾合并到最右：只有一项时直接点，两项都有时先弹确认单再勾，避免一次误点两项。',
@@ -5980,7 +5981,10 @@ function bindEvents() {
   if (bmScrollBox) {
     bmScrollBox.addEventListener('scroll', () => {
       if (!closeBtn) return;
-      if (!window.matchMedia || !window.matchMedia('(max-width: 620px)').matches) return;
+      // 竖屏和手机横屏都算「面板整体滚」；桌面窗口不参与
+      const touchViewport = window.matchMedia &&
+        window.matchMedia('(max-width: 620px), (max-width: 960px) and (max-height: 520px)').matches;
+      if (!touchViewport) return;
       const t = bmScrollBox.scrollTop;
       if (Math.abs(t - bmLastScrollTop) < 6) return;
       if (t <= 2) closeBtn.classList.remove('is-hidden');          // 回到顶部：一定显示
