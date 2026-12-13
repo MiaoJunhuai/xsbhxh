@@ -4102,7 +4102,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                 <td class="td-job">
                     <select class="g-job-select"><option value=""${jobValue ? '' : ' selected'}>—</option>${GENERAL_JOBS.map(j => `<option value="${j}"${j === jobValue ? ' selected' : ''}>${j}</option>`).join('')}</select>
                 </td>
-                <td><input type="text" class="g-name-input" placeholder="游戏角色名" value="${escapeHtml(data.name || '')}"></td>
+                <td><input type="text" class="g-name-input" placeholder="—" value="${escapeHtml(data.name || '')}"></td>
                 <td><input type="number" class="g-weight-input" min="0" step="any" value="${data.weight || '1'}"></td>
                 <td class="g-gold-cell"><span class="amt-main">0.00</span></td>
                 <td class="paid-cell"><input type="checkbox" class="paid-check" title="团长记录：已结账"></td>
@@ -4607,34 +4607,53 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 
         // ===== 通用模式：人员粘贴 =====
         // 导入方式：「职业 + 角色名」按两列解析；「只导入角色名」整行当名字、职业留空（显示 —）
+        // 任何一行只要还在名单里就保留占位：职业空 / 名字空 / 都空都不能整行消失
         function parseGeneralPeopleText(text, mode) {
             const nameOnly = mode === 'name';
             const rawLines = String(text || '').replace(/\r/g, '').split('\n');
+            // 去掉末尾的纯空行（粘贴时最后常带换行）；中间空行保留占位，避免队伍人数错位
+            while (rawLines.length) {
+                const last = rawLines[rawLines.length - 1];
+                if (last.trim() === '' && !last.includes('\t')) rawLines.pop();
+                else break;
+            }
             const out = [];
             rawLines.forEach(rawLine => {
-                // 表格里的空占位行（带制表符、没有文字）也要保留，避免后面队伍人数错位
+                // 职业和名字都空的行也占位（表格空单元格复制出来通常带制表符）
                 if (rawLine.trim() === '') {
-                    if (rawLine.includes('\t')) out.push({ job: '', name: '', weight: 1, placeholder: true });
+                    out.push({ job: '', name: '', weight: 1, placeholder: true });
                     return;
                 }
                 const line = rawLine.trim();
                 if (/^(职业|姓名|人员|名字)/.test(line)) return;
-                const parts = line.split(/\t+|\s{2,}/).filter(Boolean);
+
+                // 按制表符 / 连续空格切列，保留空列的位置：
+                // 「空职业 + 有名字」「有职业 + 空名字」都要能区分，不能 filter(Boolean) 把空列吃掉
+                let parts;
+                if (rawLine.includes('\t')) parts = rawLine.split(/\t+/);
+                else if (/\s{2,}/.test(rawLine)) parts = rawLine.split(/\s{2,}/);
+                else parts = [rawLine];
+                const hadColumns = parts.length > 1;
+                parts = parts.map(s => s.trim());
+                // 去掉行尾空列（表格复制常在行尾多一个制表符），中间空列保留
+                while (parts.length > 1 && parts[parts.length - 1] === '') parts.pop();
 
                 if (nameOnly) {
-                    // 只导入角色名：整行就是名字；连职业列一起粘了，就取最后一段（职业在前）
-                    let name = (parts.length > 1 ? parts[parts.length - 1] : (parts[0] || '')).trim();
+                    // 只导入角色名：分列时取最后一列（职业在前），没分列时整行就是名字
+                    const cols = parts.slice(1).filter(Boolean);
+                    let name = hadColumns ? (cols.length ? cols[cols.length - 1] : '') : (parts[0] || '');
                     name = name.replace(/[,，\s]*团长[,，\s]*/g, '').trim();
-                    if (!name) return;
-                    out.push({ job: '', name, weight: 1, isChief: /团长/.test(line) });
+                    // 名字空也保留占位（职业列有字、名字列空的行不能消失）
+                    out.push({ job: '', name, weight: 1, isChief: /团长/.test(line), placeholder: !name });
                     return;
                 }
 
                 let jobText = (parts[0] || '').trim();
-                let name = (parts.length > 1 ? parts.slice(1).join(' ') : '').trim();
+                let name = hadColumns ? parts.slice(1).filter(Boolean).join(' ').trim() : '';
 
-                if (!name) {
-                    const m = jobText.match(/^(\S+?)\s+(.+)$/);
+                // 只有一列、又用单个空格写成「职业 名字」时拆开（手工输入的写法）
+                if (!hadColumns && !name) {
+                    const m = line.match(/^(\S+?)\s+(.+)$/);
                     if (m && GENERAL_JOBS.some(j => m[1].includes(j) || j.includes(m[1]))) {
                         jobText = m[1];
                         name = m[2];
@@ -4646,9 +4665,14 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                 jobText = jobText.replace(/[,，\s]*团长[,，\s]*/g, '').replace(/[（(]队长[)）]/g, '').trim();
                 name = name.replace(/[,，\s]*团长[,，\s]*/g, '').trim();
 
-                let job = GENERAL_JOBS.find(j => j === jobText);
-                if (!job) job = GENERAL_JOBS.find(j => jobText.includes(j) || j.includes(jobText));
-                if (!job) job = '';   // 认不出职业就留空（显示 —），不瞎填黑骑士（功能②③）
+                let job = '';
+                if (jobText) {
+                    job = GENERAL_JOBS.find(j => j === jobText) || '';
+                    // 只有明确分列时才模糊匹配，避免单列角色名碰巧含职业名（如「英雄本色」）被当成职业
+                    if (!job && hadColumns) job = GENERAL_JOBS.find(j => jobText.includes(j) || j.includes(jobText)) || '';
+                }
+                // 单列内容不是职业，就当角色名；职业留空显示 —（不瞎填黑骑士）
+                if (!hadColumns && !job && !name && jobText) name = jobText;
 
                 out.push({ job, name, weight: 1, isChief });
             });
@@ -4780,7 +4804,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                         <tbody>${teamDraft.map((d, i) => `
                             <tr class="team-person-row" data-idx="${i}">
                                 <td>${i + 1}</td>
-                                <td>${escapeHtml(d.job)}</td>
+                                <td>${escapeHtml(d.job || '—')}</td>
                                 <td>${escapeHtml(d.name || '—')}</td>
                                 <td class="team-op-cell"><button type="button" class="team-chief-btn${d.chief ? ' on' : ''}" data-idx="${i}">${d.chief ? '团长' : '设为团长'}</button></td>
                             </tr>`).join('')}</tbody>
@@ -4803,7 +4827,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                         }
                         html += `<tr class="team-person-row" data-idx="${i}" title="双击在这一行前插入新队伍">
                             <td>${i + 1}</td>
-                            <td>${escapeHtml(d.job)}</td>
+                            <td>${escapeHtml(d.job || '—')}</td>
                             <td>${escapeHtml(d.name || '—')}</td>
                             <td class="team-op-cell"><button type="button" class="team-chief-btn${d.chief ? ' on' : ''}" data-idx="${i}">${d.chief ? '团长' : '设为团长'}</button></td>
                             <td class="team-op-cell"><button type="button" class="team-captain-btn${d.leader ? ' on' : ''}" data-idx="${i}">${d.leader ? '队长' : '设为队长'}</button></td>
@@ -5477,8 +5501,8 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
         cancelPasteGeneralPeopleBtn.addEventListener('click', () => pasteGeneralPeopleWindow.classList.remove('show'));
         applyPasteGeneralPeopleBtn.addEventListener('click', () => {
             const mode = currentImportMode();
-            const entries = parseGeneralPeopleText(pasteGeneralPeopleData.value, mode)
-                .filter(e => e.placeholder || (e.name && e.name.trim()));
+            // parseGeneralPeopleText 已按行保留占位（职业空 / 名字空 / 都空都不丢），这里不再过滤
+            const entries = parseGeneralPeopleText(pasteGeneralPeopleData.value, mode);
             if (!entries.length) {
                 alert('没有识别到人员数据，请检查格式：' + (mode === 'name'
                     ? '每行一个游戏角色名'
@@ -5491,8 +5515,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
         pasteGeneralPeopleData.addEventListener('paste', (ev) => {
             const clipboard = ev.clipboardData || window.clipboardData;
             const text = clipboard ? clipboard.getData('text') : '';
-            const entries = parseGeneralPeopleText(text, currentImportMode())
-                .filter(e => e.placeholder || (e.name && e.name.trim()));
+            const entries = parseGeneralPeopleText(text, currentImportMode());
             if (!entries.length) return;
             ev.preventDefault();
             applyGeneralPeople(entries);
@@ -5506,12 +5529,14 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
             const clipboard = ev.clipboardData || window.clipboardData;
             const text = clipboard ? clipboard.getData('text') : '';
             if (!text || !text.trim()) return;
-            const usable = (list) => list.filter(e => e.placeholder || (e.name && e.name.trim()));
             let mode = currentImportMode();
-            let entries = usable(parseGeneralPeopleText(text, mode));
-            // 只有角色名的名单在「职业 + 角色名」下认不出来，自动切到「只导入角色名」
-            if (!entries.length && mode !== 'name') {
-                const alt = usable(parseGeneralPeopleText(text, 'name'));
+            let entries = parseGeneralPeopleText(text, mode);
+            // 整段名单没有列分隔（每行只有一个名字）且认不出职业时，自动切到「只导入角色名」
+            const singleColumn = String(text || '').replace(/\r/g, '').split('\n')
+                .filter(l => l.trim())
+                .every(l => !l.includes('\t') && !/\s{2,}/.test(l));
+            if (mode !== 'name' && singleColumn && entries.length && entries.every(e => !e.job)) {
+                const alt = parseGeneralPeopleText(text, 'name');
                 if (alt.length) { entries = alt; mode = 'name'; }
             }
             if (!entries.length) return;
