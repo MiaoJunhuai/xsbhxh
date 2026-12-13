@@ -4607,6 +4607,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 
         // ===== 通用模式：人员粘贴 =====
         // 导入方式：「职业 + 角色名」按两列解析；「只导入角色名」整行当名字、职业留空（显示 —）
+        // 输入固定是「左边职业 + 右边名字」：左边整列都算职业，不做表头判断；职业可能错填多项，识别出第一个有效职业
         // 任何一行只要还在名单里就保留占位：职业空 / 名字空 / 都空都不能整行消失
         function parseGeneralPeopleText(text, mode) {
             const nameOnly = mode === 'name';
@@ -4618,8 +4619,6 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                 else break;
             }
             const out = [];
-            // 表头词：整格等于这些词才可能是表头，不能按行首前缀判断
-            const HEADER_WORD = /^(职业|职位|职业名|姓名|名字|人员|角色名|游戏角色名|角色)$/;
             rawLines.forEach(rawLine => {
                 // 职业和名字都空的行也占位（表格空单元格复制出来通常带制表符）
                 if (rawLine.trim() === '') {
@@ -4627,13 +4626,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                     return;
                 }
                 const line = rawLine.trim();
-                // 表头只认两列都像表头的行（职业 / 姓名 / 名字 / 人员 / 角色名）。
-                // 不能只看行首：数据行「职业,侠盗」「职业」也以「职业」开头，按开头跳过会把整行丢掉
-                const headerCells = line.split(/[\t\s]+/).map(s => s.trim()).filter(Boolean);
-                const isHeader = headerCells.length >= 2 &&
-                    HEADER_WORD.test(headerCells[0] || '') &&
-                    /^(姓名|名字|人员|角色名|游戏角色名|角色)$/.test(headerCells[1] || '');
-                if (isHeader) return;
+                // 不做表头判断：输入只有「职业 + 角色名」，左边一列整列都算职业
 
                 // 按制表符 / 连续空格切列，保留空列的位置：
                 // 「空职业 + 有名字」「有职业 + 空名字」都要能区分，不能 filter(Boolean) 把空列吃掉
@@ -4668,20 +4661,28 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                     }
                 }
 
-                const isChief = /团长/.test(jobText) || /团长/.test(name);
-                // 团长 / 队长 标记一律忽略，只保留职业
-                jobText = jobText.replace(/[,，\s]*团长[,，\s]*/g, '').replace(/[（(]队长[)）]/g, '').trim();
+                // 职业列可能错填多项（例如「黑骑士,龙神,职业,船长」）：先按逗号 / 顿号 / 分号 / 斜杠拆开，
+                // 团长 / 队长 标记整段丢掉，再取第一个能识别的职业；都认不出就留空显示 —（不瞎填黑骑士）
+                const rawJobParts = jobText.split(/[,，、;；/／]+/).map(s => s.trim()).filter(Boolean);
+                const isChief = rawJobParts.some(s => /团长/.test(s)) || /团长/.test(name);
+                const jobParts = rawJobParts
+                    .map(s => s.replace(/[（(]队长[)）]/g, '').replace(/团长/g, '').trim())
+                    .filter(Boolean);
                 name = name.replace(/[,，\s]*团长[,，\s]*/g, '').trim();
 
                 let job = '';
-                if (jobText) {
-                    job = GENERAL_JOBS.find(j => j === jobText) || '';
-                    // 只有明确分列时才模糊匹配，避免单列角色名碰巧含职业名（如「英雄本色」）被当成职业
-                    if (!job && hadColumns) job = GENERAL_JOBS.find(j => jobText.includes(j) || j.includes(jobText)) || '';
+                for (const seg of jobParts) {
+                    job = GENERAL_JOBS.find(j => j === seg) || '';
+                    if (job) break;
                 }
-                // 单列内容不是职业，就当角色名；职业留空显示 —（不瞎填黑骑士）。
-                // 单列「职业 / 姓名 / 名字」等表头词不当作名字，保留空占位（表格最后一行常只有职业列）
-                if (!hadColumns && !job && !name && jobText && !HEADER_WORD.test(jobText)) name = jobText;
+                // 只有职业列确实有多段时才做模糊匹配；单段只认精确职业名，
+                // 避免「英雄本色」这类文本被误认成「英雄」
+                if (!job && jobParts.length > 1) {
+                    for (const seg of jobParts) {
+                        job = GENERAL_JOBS.find(j => seg.includes(j) || j.includes(seg)) || '';
+                        if (job) break;
+                    }
+                }
 
                 out.push({ job, name, weight: 1, isChief });
             });
