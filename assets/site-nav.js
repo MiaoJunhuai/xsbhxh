@@ -34,7 +34,8 @@
   var local = location.protocol === 'file:' ||
     /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
   var assetBase = root || './';
-  var linkBase = local ? 'https://miaojunhuai.github.io/xsbhxh/' : (root || './');
+  // 线上主域名（2026-12-13 绑定）。本地打开时导航指向它，别再用旧的 github.io。
+  var linkBase = local ? 'https://xinshoubaohu.cn/' : (root || './');
 
   var ICONS = {
     apply: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/>',
