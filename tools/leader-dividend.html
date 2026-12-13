@@ -703,7 +703,11 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     font: inherit; font-size: .8rem; padding: 6px 12px; border-radius: 9px;
     border: 1px solid #d8dee9; background: #fff; color: #475569; cursor: pointer; font-weight: 600;
     white-space: nowrap;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
 }
+.auth-hint { color: #94a3b8; font-weight: 400; }
+.auth-out-icon { display: none; width: 15px; height: 15px; }
+.auth-out { padding: 6px 10px; }
 .auth-mini:hover { border-color: #c7d0de; background: #f1f5f9; }
 .auth-mini.primary { background: #6c5ce7; border-color: #6c5ce7; color: #fff; }
 .auth-mini.primary:hover { background: #5a4bd1; }
@@ -1084,8 +1088,16 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 }
 
     
-/* ---------- 查询页工具条 ---------- */
-.q-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+/* ---------- 查询页工具条 ----------
+   三块：来源切换 / 队长功能区 / 搜索行。桌面拼成一行，手机竖排（见 ≤620px 块） */
+.q-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+@media (min-width: 621px) {
+    .q-bar > .q-toolbar, .q-bar > .q-searchbar { display: contents; }
+    .q-bar > .q-team-zone { order: 9; flex: 1 1 100%; margin: 0; }
+    .q-bar .q-search-wrap { margin-left: auto; }
+}
+.q-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.q-searchbar { display: flex; align-items: center; gap: 8px; }
 .q-src { display: inline-flex; background: #eef1f7; border-radius: 11px; padding: 4px; gap: 3px; }
 .q-src-btn {
     font: inherit; font-size: .83rem; font-weight: 600; padding: 7px 15px; border-radius: 8px;
@@ -1094,7 +1106,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 }
 .q-src-btn:hover { color: #475569; }
 .q-src-btn.is-active { background: #fff; color: #4f46e5; box-shadow: 0 1px 5px rgba(79, 70, 229, .15); }
-.q-tool-spacer { flex: 1 1 auto; }
+.q-tool-spacer { display: none; }
 .q-tool {
     font: inherit; font-size: .8rem; font-weight: 600; padding: 7px 13px; border-radius: 9px;
     border: 1px solid #dde4ee; background: #fff; color: #475569; cursor: pointer;
@@ -1881,6 +1893,8 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 /* 底图和扫光单独包一层裁剪容器；铭牌本身保持 visible，气泡窗才不会被裁掉 */
 .leader-name .lb-clip { position: absolute; inset: 0; border-radius: 8px; overflow: hidden; pointer-events: none; }
 .leader-name .lb-tex {
+    /* 底图 PNG 已在素材层做过 edge bleed（透明/半透明像素用牌面边缘色填实），
+       四角不再透明，容器圆角怎么裁都不会透出 CSS 的 tint 底色，边缘立体感也完整保留。 */
     position: absolute; inset: 0; border-radius: 8px;
     background-color: var(--tint, #b8862b);
     background-image: var(--np, url("../assets/np-bronze.png"));
@@ -2016,6 +2030,17 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     .form-group { min-width: 0; }
     label { font-size: .82rem; margin-bottom: 5px; }
     input, select, textarea { font-size: 16px; padding: 9px 11px; }
+    /* iOS 只在 computed font-size < 16px 时缩放，这里兜底所有输入框（含组件内更具体的选择器） */
+    input, select, textarea,
+    .q-search-wrap input, .q-bar .q-search-wrap input,
+    .combo input, .qf-field input, .cert-input, .bm-review-field textarea {
+        font-size: 16px !important;
+    }
+    /* iOS 的日期框自带更大的内边距，和普通输入框高度不一样；统一成 44 */
+    input[type="date"], input[type="datetime-local"], input[type="time"], input[type="month"] {
+        height: 44px; min-height: 44px; line-height: 1.2;
+        -webkit-appearance: none; appearance: none; min-width: 0;
+    }
     .mode-switch { margin: 0 0 12px; width: 100%; box-sizing: border-box; }
     .mode-btn { flex: 1; padding: 8px 6px; font-size: .8rem; }
 
@@ -2143,15 +2168,81 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     .action-buttons .folder-group { flex: 1 1 100%; gap: 6px; }
     .action-buttons .folder-group .action-btn { flex: 1 1 0; justify-content: center; }
 
-    /* --- 查询页账单卡：状态改横排，别再竖着挤一条 --- */
-    .q-bill { padding: 11px 12px; }
-    .q-bill-status-wrap { min-height: 0; }
-    .q-bill-status {
-        writing-mode: horizontal-tb; text-orientation: mixed;
-        padding: 3px 9px; border-radius: 999px; letter-spacing: 0;
-        align-self: flex-start;
+    /* --- 登录条：一行放下；退出登录只留图标（G5） --- */
+    .auth-bar { flex-wrap: nowrap; padding: 7px 9px; gap: 6px; }
+    .auth-bar #authText {
+        min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        font-size: .76rem;
     }
-    .q-bill-actions { font-size: .74rem; gap: 8px; }
+    .auth-hint { display: none; }
+    .auth-bar .auth-mini { flex: none; min-height: 32px; padding: 6px 9px; font-size: .74rem; }
+    .auth-out-text { display: none; }
+    .auth-out-icon { display: block; }
+
+    /* --- 查询页顶部：来源切换 / 队长功能区 / 搜索行，三行各司其职 --- */
+    .q-bar { flex-direction: column; align-items: stretch; gap: 8px; }
+    .q-bar > .q-toolbar { display: flex; align-items: center; gap: 8px; }
+    .q-bar > .q-searchbar { display: flex; align-items: center; gap: 6px; }
+    .q-bar .q-search-wrap { flex: 1 1 auto; min-width: 0; height: 40px; }
+    .q-bar .q-btn-text { display: none; }
+    .q-bar .q-team-zone {
+        display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;
+        margin: 0; padding: 6px 8px; overflow: hidden;
+    }
+    .q-bar .q-team-zone-title { font-size: .68rem; margin-right: 0; flex: none; }
+    .q-bar .q-team-zone .q-tool {
+        font-size: .72rem; padding: 5px 8px; gap: 4px;
+        min-height: 30px; flex: 0 0 auto; white-space: nowrap;
+    }
+    .q-bar .q-team-zone .q-tool svg { width: 13px; height: 13px; flex: none; }
+
+    /* --- 铭牌气泡：手机上贴铭牌左边展开、限宽换行，别跑到屏幕外 --- */
+    .leader-name[data-tip]:hover::after,
+    .leader-name[data-tip]:focus::after {
+        left: 0; transform: none; max-width: calc(100vw - 32px);
+        white-space: normal; text-align: left;
+    }
+
+    /* --- 查询页账单卡：日期 / 好评 / 状态一行，类型和团长各占一行，金额 + 按钮一行 --- */
+    .q-bill {
+        position: relative;
+        display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-areas:
+            "date rate status"
+            "main main main"
+            "acts acts acts";
+        gap: 7px 4px; align-items: start; padding: 11px 12px;
+    }
+    .q-bill-date-cell { grid-area: date; width: auto; flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 4px 5px; }
+    .q-bill-date-main { font-size: .84rem; }
+    .q-bill-date-sub { font-size: .64rem; gap: 3px; }
+    /* 第一行三段（日期 / 好评 / 状态）顶部对齐：日期换行成两行时，好评和状态仍贴右上角 */
+    .q-bill-date-cell, .q-bill-rate, .q-bill-status-wrap { align-self: start; }
+    /* 状态外框用 display: contents，让状态胶囊自己当网格项，
+       否则外框会按 76px 占位、胶囊靠右只占 51px，左边多出的 25px 就是「好评离状态很远」的原因 */
+    .q-bill-status-wrap { grid-area: status; min-height: 0; display: contents; }
+    .q-bill-main { grid-area: main; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+    .q-bill-top { flex: 0 0 auto; max-width: 100%; min-width: 0; }
+    .q-bill-leader { flex: 0 0 auto; max-width: 100%; min-width: 0; }
+    .q-bill-tag { flex: 0 1 auto; }
+    /* 右列拆开：好评放右上，金额和按钮放最后一行 */
+    .q-bill-right, .q-bill-figures { display: contents; }
+    .q-bill-rate { grid-area: rate; justify-self: end; min-width: 0; }
+    .q-bill-rate .leader-rate-pill,
+    .q-bill-rate .leader-rate-pill.is-bill {
+        font-size: .66rem; line-height: 1.4; padding: 2px 8px; height: 22px;
+        box-sizing: border-box; white-space: nowrap;
+    }
+    .q-bill-status {
+        grid-area: status; justify-self: end; align-self: center;
+        writing-mode: horizontal-tb; text-orientation: mixed;
+        padding: 2px 9px; border-radius: 999px; letter-spacing: 0;
+        height: 22px; align-items: center; font-size: .68rem; line-height: 1.4;
+    }
+    /* 金额行留出 88px 给右下角按钮，金额贴按钮左边同一行 */
+    .q-bill-actions { grid-area: acts; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .7rem; justify-content: flex-end; justify-self: end; align-self: center; min-height: 36px; padding-right: 88px; }
+    /* 按钮绝对定位在金额行右侧；金额行 min-height 和按钮同高，两者同一水平线 */
+    .q-bill .q-bill-open { position: absolute; right: 12px; bottom: 11px; min-height: 36px; padding: 0 12px; }
     .q-head h3 { font-size: 1rem; }
     .q-toolbar { gap: 6px; }
     .q-src-btn { padding: 7px 11px; font-size: .8rem; }
@@ -2211,10 +2302,13 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
         </div>
         <div class="auth-bar" id="authBar">
             <span class="auth-dot is-off" id="authDot"></span>
-            <span id="authText">游客模式 · 编辑的内容只存在这台设备上</span>
+            <span id="authText">游客模式<span class="auth-hint"> · 编辑的内容只存在这台设备上</span></span>
             <span class="spacer"></span>
             <button type="button" class="auth-mini primary" id="authOpenBtn">登录 / 注册</button>
-            <button type="button" class="auth-mini" id="authOutBtn" style="display:none">退出登录</button>
+            <button type="button" class="auth-mini auth-out" id="authOutBtn" style="display:none" title="退出登录" aria-label="退出登录">
+                <span class="auth-out-text">退出登录</span>
+                <svg class="auth-out-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            </button>
         </div>
         <div id="paneEdit" style="display:none">
         <div class="bill-state" id="billState" style="display:none;"></div>
@@ -2485,6 +2579,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                 <h3><span data-icon="search" data-color="#4f46e5" data-size="19"></span>账单查询</h3>
             </div>
 
+            <div class="q-bar">
             <div class="q-toolbar">
                 <div class="q-src">
                     <button type="button" class="q-src-btn is-active" data-src="cloud">云端账单</button>
@@ -2492,16 +2587,6 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                 </div>
                 <span class="q-count" id="qCount"></span>
                 <span class="q-tool-spacer"></span>
-                <span class="q-search-wrap">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                    <input type="text" id="qName" name="q-role-lookup" placeholder="查找角色名" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">
-                </span>
-                <button type="button" class="q-tool" id="qFilterBtn" title="展开 / 收起筛选条件">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16l-6.5 8v6l-3 2v-8L4 4z"/></svg>过滤
-                </button>
-                <button type="button" class="q-tool" id="qRefreshBtn" title="重新拉一次">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>刷新
-                </button>
             </div>
 
             <div class="q-team-zone">
@@ -2514,6 +2599,20 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                     查看我的队伍
                 </button>
+            </div>
+
+            <div class="q-searchbar">
+                <span class="q-search-wrap">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <input type="text" id="qName" name="q-role-lookup" placeholder="查找角色名" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">
+                </span>
+                <button type="button" class="q-tool" id="qFilterBtn" title="展开 / 收起筛选条件">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16l-6.5 8v6l-3 2v-8L4 4z"/></svg><span class="q-btn-text">过滤</span>
+                </button>
+                <button type="button" class="q-tool" id="qRefreshBtn" title="重新拉一次">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg><span class="q-btn-text">刷新</span>
+                </button>
+            </div>
             </div>
 
             <div class="q-filters" id="qFilters" style="display:none">

@@ -278,6 +278,29 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.13-1d',
+    date: '2026-12-13',
+    groups: [
+      {
+        type: 'bug', title: 'Bug 修复',
+        items: [
+          '手机上点输入框不再把整页放大（iPhone 自动缩放）。',
+          '日期选择框和普通输入框高度一致，不再把排版撑乱。',
+          '团长铭牌四角不再漏出底色，金属边缘的立体感保留。',
+          '点团长铭牌弹出的说明气泡不会再跑出屏幕外。'
+        ]
+      },
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '账单查询页顶部重新排版：云端/本地切换、队长功能区、搜索行分三行；手机上「过滤」「刷新」只留图标。',
+          '账单卡片重新排版：日期、本单好评、状态一行，远征类型一行，团长一行，金币/人民币/已结和「查看账单」一行；锦旗墙可以铺满卡片宽度。',
+          '手机端登录条压缩成一行，说明文字收起，退出登录换成图标。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.12-1d',
     date: '2026-12-13',
     groups: [
@@ -2151,18 +2174,18 @@ function renderAuthBar() {
     const who = myNick || '—';
     const certified = !!(certState && certState.is_certified);
     text.innerHTML = '已登录 <b>' + ESC(who) + '</b>' + certTag(certified) +
-      ' · 可以上传账单、生成队长分享码';
+      '<span class="auth-hint"> · 可以上传账单、生成队长分享码</span>';
     if (!myNick && !myNickLoading) loadMyNick().then(() => { if (Auth.isOn()) renderAuthBar(); });
     if (inBtn) inBtn.style.display = 'none';
     if (outBtn) outBtn.style.display = '';
   } else if (st === 'expired') {
     dot.className = 'auth-dot is-off';
-    text.textContent = '登录已过期，重新登录后才能上传';
+    text.innerHTML = '登录已过期<span class="auth-hint">，重新登录后才能上传</span>';
     if (inBtn) { inBtn.style.display = ''; inBtn.textContent = '重新登录'; }
     if (outBtn) outBtn.style.display = '';
   } else {
     dot.className = 'auth-dot is-off';
-    text.textContent = '游客模式 · 编辑的内容只存在这台设备上';
+    text.innerHTML = '游客模式<span class="auth-hint"> · 编辑的内容只存在这台设备上</span>';
     if (inBtn) { inBtn.style.display = ''; inBtn.textContent = '登录 / 注册'; }
     if (outBtn) outBtn.style.display = 'none';
   }
