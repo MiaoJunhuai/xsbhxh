@@ -278,6 +278,30 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.18-1d',
+    date: '2026-12-14',
+    groups: [
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '账单查询页「查找角色名」右边加了清空按钮，点一下清掉并恢复全部账单（电脑和手机都有）。',
+          '手机打开账单详情：顶部信息重新排过，日期和图标按钮同一行、标题独占一行；关闭按钮改成红色并固定在右上角，往下翻也不会跑走。',
+          '手机物品表改成卡片，每件物品的金币、人民币、税额、状态、类型、交易税、单价计税都自带小标题，不用左右滑也能看全。',
+          '手机分配表去掉职业和权重两列：点角色名看职业、点金额看权重；金币和人民币合成一格，缺哪项就只显示另一项；「找团长 / 找队长」「可领 / 待售」照旧显示。',
+          '手机分配表的勾合并到最右：只有一项时直接点，两项都有时先弹确认单再勾，避免一次误点两项。',
+          '手机固定工资表同样精简：名字 + 金额 / 勾 + 备注，职业点名字看。',
+          '手机各队小计：队号只留数字，分享码变「图标 + 码」，队总额和人民币合并成一格。'
+        ]
+      },
+      {
+        type: 'bug', title: 'Bug 修复',
+        items: [
+          '手机分配表每队第一行上方多出一条横线（桌面的队伍分组线串到了移动端），已去掉。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.17-1d',
     date: '2026-12-13',
     groups: [
@@ -2828,6 +2852,7 @@ function sessCodeOf(billId) {
   return (sc && sc.billId === billId) ? sc.code : '';
 }
 
+/* 手机上详情面板整体滚动，关闭按钮固定在右上角；桌面抬头常驻，按钮随抬头 */
 async function openBill(id, opt) {
   opt = opt || {};
   const modal = $('billModal');
@@ -2839,6 +2864,8 @@ async function openBill(id, opt) {
   $('bmUploaded').textContent = '';
   $('bmSub').textContent = '';
   modal.classList.add('is-open');
+  const box = modal.querySelector('.bill-modal-box');
+  if (box) box.scrollTop = 0;
 
   try {
     const d = await SB.rpc('bill_detail', { p_bill_id: id });
@@ -3115,10 +3142,10 @@ function renderBillDetail(d) {
 
   // 复制截图 / 复制链接挪到抬头最右、关闭按钮左边
   $('bmHeadActions').innerHTML =
-    '<button type="button" class="auth-mini bm-share-btn" id="bmShotBtn" title="把整张账单截成图片复制到剪贴板">' +
-      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>复制截图</button>' +
-    '<button type="button" class="auth-mini" id="bmLinkBtn" title="复制这张账单的链接">' +
-      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>复制链接</button>';
+    '<button type="button" class="auth-mini bm-share-btn" id="bmShotBtn" title="把整张账单截成图片复制到剪贴板" aria-label="复制截图">' +
+      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>复制截图</button>' +
+    '<button type="button" class="auth-mini" id="bmLinkBtn" title="复制这张账单的链接" aria-label="复制链接">' +
+      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>复制链接</button>';
 
   const editBtn = $('bmEditBtn');
   if (editBtn) editBtn.addEventListener('click', () => {
@@ -3299,18 +3326,19 @@ function renderItemsTable(d) {
     const st = it.status === 'sell' ? pills.sell : pills.claim;
     const pool = it.pool === 'milk' ? pills.milk : pills.general;
     const tm = it.tax_mode === 'face' ? pills.face : (it.tax_mode === 'none' ? pills.none : pills.free);
+    const taxTxt = itemTaxText(it);
     return '<tr class="item-row bm-item-row">' +
       '<td><span class="bm-item-name">' + ESC(it.name || '—') + '</span></td>' +
-      '<td class="num">' + (num(it.qty) || 1) + '</td>' +
-      '<td class="num">' + (num(it.price_gold) ? num(it.price_gold).toFixed(2) : '—') + '</td>' +
-      '<td class="num">' + (num(it.price_rmb) ? num(it.price_rmb).toFixed(2) : '—') + '</td>' +
-      '<td class="th-check">' + st + '</td>' +
-      '<td class="th-check">' + pool + '</td>' +
-      '<td class="th-check">' + tm + '</td>' +
-      '<td class="th-check">' + (it.per_unit
-        ? '<span class="bm-box bm-box-on">✓</span>'
-        : '<span class="bm-box"></span>') + '</td>' +
-      '<td class="bm-taxline">' + ESC(itemTaxText(it)) + '</td>' +
+      '<td class="num" data-label="数量"><span class="bm-qty">' + (num(it.qty) || 1) + '</span></td>' +
+      '<td class="num" data-label="金币（万）">' + (num(it.price_gold) ? num(it.price_gold).toFixed(2) : '—') + '</td>' +
+      '<td class="num" data-label="人民币（元）">' + (num(it.price_rmb) ? num(it.price_rmb).toFixed(2) : '—') + '</td>' +
+      '<td class="th-check" data-label="状态">' + st + '</td>' +
+      '<td class="th-check" data-label="类型">' + pool + '</td>' +
+      '<td class="th-check" data-label="交易税">' + tm + '</td>' +
+      '<td class="th-check" data-label="单价计税">' + (it.per_unit
+        ? '<span class="bm-box bm-box-on">✓</span><span class="bm-bool">是</span>'
+        : '<span class="bm-box"></span><span class="bm-bool">否</span>') + '</td>' +
+      '<td class="bm-taxline' + (taxTxt === '—' ? ' is-empty' : '') + '" data-label="税额">' + ESC(taxTxt) + '</td>' +
       '</tr>';
   }).join('');
 
@@ -3374,19 +3402,43 @@ function renderFixedTable(d) {
     const v = field === 'gold' ? num(x.f.gold) : num(x.f.rmb);
     return v ? box(x, field) : '<td class="th-check"></td>';
   };
-  return '<div class="bm-sec"><h4>固定工资人员（不参与权重）</h4>' +
-    '<table class="bm-table"><thead><tr>' +
+  return '<div class="bm-sec bm-sec-fixed"><h4>固定工资人员（不参与权重）</h4>' +
+    '<table class="bm-table bm-fixed-table"><thead><tr>' +
     '<th>职业</th><th>游戏角色名</th><th class="num">固定金币（万）</th><th class="th-check">已领</th>' +
     '<th class="num">固定人民币（元）</th><th class="th-check">已领</th><th>备注</th>' +
-    '</tr></thead><tbody>' + rows.map(x => '<tr>' +
-      '<td>' + ESC(x.f.job || '—') + '</td>' +
-      '<td class="who">' + ESC(x.f.name || '—') + '</td>' +
-      '<td class="num">' + (num(x.f.gold) ? num(x.f.gold).toFixed(2) : '—') + '</td>' +
-      cell(x, 'gold') +
-      '<td class="num">' + (num(x.f.rmb) ? '¥' + num(x.f.rmb).toFixed(2) : '—') + '</td>' +
-      cell(x, 'rmb') +
-      '<td>' + ESC(x.f.note || '—') + '</td>' +
-      '</tr>').join('') + '</tbody></table></div>';
+    '<th class="bm-m">固定工资</th>' +
+    '</tr></thead><tbody>' + rows.map(x => {
+      const gOn = num(x.f.gold) > 0;
+      const rOn = num(x.f.rmb) > 0;
+      const amt = [gOn ? num(x.f.gold).toFixed(2) + ' 万' : '', rOn ? '¥' + num(x.f.rmb).toFixed(2) : '']
+        .filter(Boolean).join(' / ') || '—';
+      let mChk = '';
+      if (gOn && rOn) {
+        mChk = '<button type="button" class="bm-m-pair" data-fixed-pair="' + x.idx + '"' +
+          ' title="点开确认要给哪一项"' + (canPay ? '' : ' disabled') + '>' +
+          '<span class="bm-m-box' + (x.f.gold_paid ? ' is-on' : '') + '"></span><i>/</i>' +
+          '<span class="bm-m-box' + (x.f.rmb_paid ? ' is-on' : '') + '"></span></button>';
+      } else if (gOn) {
+        mChk = '<input type="checkbox" class="bm-check bm-check-fixed" data-fixed-idx="' + x.idx + '" data-field="gold"' +
+          (x.f.gold_paid ? ' checked' : '') + dis + '>';
+      } else if (rOn) {
+        mChk = '<input type="checkbox" class="bm-check bm-check-fixed" data-fixed-idx="' + x.idx + '" data-field="rmb"' +
+          (x.f.rmb_paid ? ' checked' : '') + dis + '>';
+      }
+      return '<tr>' +
+        '<td>' + ESC(x.f.job || '—') + '</td>' +
+        '<td class="who bm-m-name" data-job="' + ESC(x.f.job || '—') + '">' + ESC(x.f.name || '—') + '</td>' +
+        '<td class="num">' + (num(x.f.gold) ? num(x.f.gold).toFixed(2) : '—') + '</td>' +
+        cell(x, 'gold') +
+        '<td class="num">' + (num(x.f.rmb) ? '¥' + num(x.f.rmb).toFixed(2) : '—') + '</td>' +
+        cell(x, 'rmb') +
+        '<td class="bm-m-note">' + ESC(x.f.note || '') + '</td>' +
+        '<td class="bm-m">' +
+          '<button type="button" class="bm-m-amt bm-fx-amt">' + ESC(amt) + '</button>' +
+          (mChk ? '<span class="bm-m-chk">' + mChk + '</span>' : '') +
+        '</td>' +
+        '</tr>';
+    }).join('') + '</tbody></table></div>';
 }
 
 function renderMembersTable(d) {
@@ -3413,19 +3465,52 @@ function renderMembersTable(d) {
           '" data-field="' + field + '" title="' + ttl + '"' +
           ((field === 'gold' ? m.gold_paid : m.rmb_paid) ? ' checked' : '') + dis + '></td>'
         : '<td class="th-check"></td>';
+      // 手机端：金币/人民币合成一格，勾也合成一格；都没有就只显示「—」
+      const goldAmt = goldOn ? fmtG(m.gold_final) + ' 万' : '';
+      const rmbAmt = rmbOn ? '¥' + num(m.rmb_final).toFixed(2) : '';
+      const mobileAmt = [goldAmt, rmbAmt].filter(Boolean).join(' / ') || '—';
+      // 「找团长 / 找队长」「可领 / 待售」不能省，桌面在金额上方，手机放在金额上一行
+      const payFrom = d.pay_mode === 'team' ? (m.leader ? '找团长' : '找队长') : '找团长';
+      const payCls = (d.pay_mode === 'team' && !m.leader) ? 'pay-member' : 'pay-leader';
+      const amtLbl = d.status === 'pending' ? '待售' : '可领';
+      const tagCls = amtLbl === '待售' ? 'tag-sell' : 'tag-claim';
+      const mTags = (goldOn || rmbOn)
+        ? '<span class="bm-m-tags"><span class="pay-from ' + payCls + '">' + payFrom + '</span>' +
+          '<span class="amt-tag ' + tagCls + '">' + amtLbl + '</span></span>'
+        : '';
+      let mobileChk = '';
+      if (goldOn && rmbOn) {
+        // 两项都有：点开确认窗再勾，避免一次点错两项
+        mobileChk = '<button type="button" class="bm-m-pair" data-pair="' + m.id + '"' +
+          ' title="点开确认要给哪一项"' + (can ? '' : ' disabled') + '>' +
+          '<span class="bm-m-box' + (m.gold_paid ? ' is-on' : '') + '"></span><i>/</i>' +
+          '<span class="bm-m-box' + (m.rmb_paid ? ' is-on' : '') + '"></span></button>';
+      } else if (goldOn) {
+        mobileChk = '<input type="checkbox" class="bm-check" data-mid="' + m.id + '" data-field="gold"' +
+          (m.gold_paid ? ' checked' : '') + dis + '>';
+      } else if (rmbOn) {
+        mobileChk = '<input type="checkbox" class="bm-check" data-mid="' + m.id + '" data-field="rmb"' +
+          (m.rmb_paid ? ' checked' : '') + dis + '>';
+      }
       // 一人付所有没有队长这一层，也不高亮「队长行」（Bug①）
       const rowCls = [isHead ? 'team-start' : '',
         m.chief ? 'bm-chief-row' : ((d.pay_mode === 'team' && m.leader) ? 'bm-leader-row' : '')]
         .filter(Boolean).join(' ');
       return '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
         '<td class="num bm-team">' + (isHead ? (m.team || 1) + ' 队' : '<span class="bm-dash">└</span>') + '</td>' +
-        '<td class="who">' + ESC(m.name || '（未填名字）') + tags + '</td>' +
+        '<td class="who bm-m-name" data-job="' + ESC(m.job || '—') + '">' + ESC(m.name || '（未填名字）') + tags + '</td>' +
         '<td>' + ESC(m.job || '—') + '</td>' +
         '<td class="num">' + (num(m.weight) || 0) + '</td>' +
         bmAmountCell(d, m, 'gold') +
         checkBox('gold', goldOn) +
         (hasRmb ? bmAmountCell(d, m, 'rmb') : '<td class="num">—</td>') +
         checkBox('rmb', rmbOn) +
+        '<td class="bm-m">' + mTags +
+          '<span class="bm-m-line">' +
+            '<button type="button" class="bm-m-amt" data-weight="' + (num(m.weight) || 0) + '">' + ESC(mobileAmt) + '</button>' +
+            (mobileChk ? '<span class="bm-m-chk">' + mobileChk + '</span>' : '') +
+          '</span>' +
+        '</td>' +
         '</tr>';
     }).join('');
   })();
@@ -3453,16 +3538,22 @@ function renderMembersTable(d) {
       };
     });
 
-    teamRows = '<div class="bm-sec bm-sec-teamsum"><h4>各队小计</h4><table class="bm-table"><thead><tr>' +
-      '<th>队伍</th><th>分享码</th><th>队长</th><th class="num">人数</th><th class="num">队总额（万）</th><th class="num">人民币（元）</th>' +
-      '</tr></thead><tbody>' + calc.map(t => '<tr>' +
-        '<td class="who">第 ' + t.team + ' 队</td>' +
-        '<td>' + teamCodeCell(d, t.team) + '</td>' +
-        '<td>' + ESC(t.leader || '—') + '</td>' +
-        '<td class="num">' + t.count + '</td>' +
-        '<td class="num">' + fmtG(t.totalG) + '</td>' +
-        '<td class="num">' + (t.totalR ? '¥' + t.totalR.toFixed(2) : '—') + '</td>' +
-        '</tr>').join('') + '</tbody></table>' +
+    teamRows = '<div class="bm-sec bm-sec-teamsum"><h4>各队小计</h4><table class="bm-table bm-teamsum-table"><thead><tr>' +
+      '<th><span class="bm-tf">队伍</span><span class="bm-tn">队</span></th><th>分享码</th><th>队长</th><th class="num">人数</th><th class="num">队总额（万）</th><th class="num">人民币（元）</th>' +
+      '<th class="bm-m">总额 / 人民币</th>' +
+      '</tr></thead><tbody>' + calc.map(t => {
+        const tot = [t.totalG ? fmtG(t.totalG) + ' 万' : '', t.totalR ? '¥' + t.totalR.toFixed(2) : '']
+          .filter(Boolean).join(' / ') || '—';
+        return '<tr>' +
+          '<td class="who bm-team-cell"><span class="bm-tf">第 ' + t.team + ' 队</span><span class="bm-tn">' + t.team + '</span></td>' +
+          '<td>' + teamCodeCell(d, t.team) + '</td>' +
+          '<td>' + ESC(t.leader || '—') + '</td>' +
+          '<td class="num">' + t.count + '</td>' +
+          '<td class="num">' + fmtG(t.totalG) + '</td>' +
+          '<td class="num">' + (t.totalR ? '¥' + t.totalR.toFixed(2) : '—') + '</td>' +
+          '<td class="bm-m">' + ESC(tot) + '</td>' +
+          '</tr>';
+      }).join('') + '</tbody></table>' +
       (d.is_owner
         ? '<p class="bm-hint bm-hint-share" style="margin-top:8px;">生成后点「复制分享码」，会复制一整句话，直接发给该队队长。' +
           '他打开链接粘进查询框，就能给<b>本队</b>打勾，勾不了别的队。重新生成会让旧码立刻失效。</p>'
@@ -3472,14 +3563,125 @@ function renderMembersTable(d) {
   const modeChip = '<span class="bm-mode-chip">' +
     (d.pay_mode === 'team' ? '团长付队长' : '一人付所有') + '</span>';
 
-  return '<div class="bm-sec"><h4>分配表（' + d.members.length + ' 人）' + modeChip +
+  return '<div class="bm-sec bm-sec-members"><h4>分配表（' + d.members.length + ' 人）' + modeChip +
     (editAll ? '' : '<span class="bm-hint" style="font-weight:400;margin-left:6px;">' +
       (d.pay_mode === 'team' ? '灰色勾表示你没有这一队的权限' : '灰色勾表示只有团长能改') + '</span>') +
-    '</h4><table class="bm-table"><thead><tr>' +
+    '</h4><table class="bm-table bm-members-table"><thead><tr>' +
     '<th class="num">队</th><th>游戏角色名</th><th>职业</th><th class="num">权重</th>' +
     '<th class="num">金币（万）</th><th style="text-align:center;">已领</th>' +
     '<th class="num">人民币（元）</th><th style="text-align:center;">已领</th>' +
+    '<th class="bm-m">金币 / 人民币</th>' +
     '</tr></thead><tbody>' + rows + '</tbody></table></div>' + renderFixedTable(d) + teamRows;
+}
+
+/* 手机端确认单：两项都有金额时，点「口/口」先弹这个，勾完再提交，避免一次点错两项 */
+function openPayConfirm(opts) {
+  const old = $('bmPaySheet');
+  if (old) old.remove();
+  const items = opts.items || [];
+  if (items.length < 2) return;
+
+  document.body.insertAdjacentHTML('beforeend',
+    '<div class="bm-pay-sheet" id="bmPaySheet">' +
+      '<div class="bm-pay-box" role="dialog" aria-modal="true" aria-label="确认已给">' +
+        '<div class="bm-pay-head"><b>' + ESC(opts.title || '确认已给') + '</b><span>' + ESC(opts.sub || '') + '</span>' +
+          '<button type="button" class="bm-pay-x" data-pay-cancel aria-label="关闭">✕</button></div>' +
+        '<div class="bm-pay-list">' +
+          items.map(it => '<button type="button" class="bm-pay-item' + (it.on ? ' is-on' : '') + '" data-pay-field="' + it.key + '">' +
+            '<span class="bm-pay-k">' + ESC(it.k) + '</span>' +
+            '<span class="bm-pay-v">' + ESC(it.v) + '</span>' +
+            '<span class="bm-pay-tick" aria-hidden="true"></span>' +
+          '</button>').join('') +
+        '</div>' +
+        '<div class="bm-pay-foot">' +
+          '<button type="button" class="auth-mini" data-pay-cancel>取消</button>' +
+          '<button type="button" class="auth-mini primary" data-pay-ok>确定</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>');
+
+  const sheet = $('bmPaySheet');
+  const onKey = ev => { if (ev.key === 'Escape') close(); };
+  function close() {
+    if (sheet && sheet.isConnected) sheet.remove();
+    document.removeEventListener('keydown', onKey);
+  }
+  document.addEventListener('keydown', onKey);
+  sheet.addEventListener('click', ev => { if (ev.target === sheet) close(); });
+  $$('[data-pay-cancel]', sheet).forEach(b => b.addEventListener('click', close));
+
+  const itemEls = $$('.bm-pay-item', sheet);
+  itemEls.forEach(b => b.addEventListener('click', () => b.classList.toggle('is-on')));
+
+  const okBtn = sheet.querySelector('[data-pay-ok]');
+  okBtn.addEventListener('click', async () => {
+    const want = {};
+    itemEls.forEach(b => { want[b.dataset.payField] = b.classList.contains('is-on'); });
+    const changed = items.filter(it => !!want[it.key] !== it.on);
+    if (!changed.length) { close(); return; }
+    okBtn.disabled = true;
+    okBtn.textContent = '提交中…';
+    try {
+      await opts.onOk(want, changed);
+      updateDetailFacts(ST.bill);
+      toast('已更新收款状态');
+      close();
+      renderBillDetail(ST.bill);
+      loadCloud(ST.query.page || 1);
+    } catch (e) {
+      okBtn.disabled = false;
+      okBtn.textContent = '确定';
+      toast(e.message || '改不动，稍后再试', 'err');
+    }
+  });
+}
+
+function openMemberPaySheet(d, mid) {
+  const m = (d.members || []).find(x => x.id === mid);
+  if (!m) return;
+  const items = [];
+  if ((Number(m.gold_final) || 0) > 0) {
+    items.push({ key: 'gold', k: '金币', v: fmtG(m.gold_final) + ' 万', on: !!m.gold_paid });
+  }
+  if ((Number(m.rmb_final) || 0) > 0) {
+    items.push({ key: 'rmb', k: '人民币', v: '¥' + num(m.rmb_final).toFixed(2), on: !!m.rmb_paid });
+  }
+  openPayConfirm({
+    title: '确认已给', sub: m.name || '', items,
+    onOk: async (want, changed) => {
+      const code = sessCodeOf(d.id);
+      for (const it of changed) {
+        const res = await SB.rpc('bill_set_paid', {
+          p_bill_id: d.id, p_member_id: mid, p_field: it.key, p_value: !!want[it.key], p_code: code || ''
+        });
+        if (it.key === 'gold') m.gold_paid = res.gold_paid; else m.rmb_paid = res.rmb_paid;
+        d.unsettled_gold = res.unsettled_gold;
+        d.unsettled_rmb = res.unsettled_rmb;
+      }
+    }
+  });
+}
+
+function openFixedPaySheet(d, idx) {
+  const arr = (d.payload && Array.isArray(d.payload.fixed)) ? d.payload.fixed : [];
+  const f = arr[idx];
+  if (!f) return;
+  const items = [];
+  if (num(f.gold) > 0) items.push({ key: 'gold', k: '固定金币', v: num(f.gold).toFixed(2) + ' 万', on: !!f.gold_paid });
+  if (num(f.rmb) > 0) items.push({ key: 'rmb', k: '固定人民币', v: '¥' + num(f.rmb).toFixed(2), on: !!f.rmb_paid });
+  openPayConfirm({
+    title: '确认已给', sub: f.name || '', items,
+    onOk: async (want, changed) => {
+      for (const it of changed) {
+        const res = await SB.rpc('bill_set_fixed_paid', {
+          p_bill_id: d.id, p_index: idx, p_field: it.key, p_value: !!want[it.key]
+        });
+        if (it.key === 'gold') f.gold_paid = !!want[it.key]; else f.rmb_paid = !!want[it.key];
+        d.unsettled_gold = res.unsettled_gold;
+        d.unsettled_rmb = res.unsettled_rmb;
+      }
+    }
+  });
 }
 
 /* 某队当前手上的分享码（自己生成的，或者别人给过的） */
@@ -3496,10 +3698,16 @@ function teamCodeCell(d, team) {
     return '<span class="bm-hint">—</span>';
   }
   const c = codeOf(d, team);
-  // 一个按钮搞定：没码就先生成再复制，有码直接复制
+  // 桌面：文字按钮；手机：复制图标 + 「码」字（G5 精简）
   return '<span class="bm-team-code">' +
-    '<button type="button" class="bm-mini" data-share-team="' + team + '">复制分享码</button>' +
-    (c ? '<button type="button" class="bm-mini ghost" data-issue="' + team + '" title="重新生成，旧码立刻失效">换一个</button>' : '') +
+    '<button type="button" class="bm-mini bm-team-share" data-share-team="' + team + '" title="复制分享码">' +
+      '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>' +
+      '<span class="bm-lbl">复制分享码</span>' +
+      '<span class="bm-code-text">码</span>' +
+    '</button>' +
+    (c ? '<button type="button" class="bm-mini ghost bm-reissue" data-issue="' + team + '" title="重新生成，旧码立刻失效">' +
+      '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>' +
+      '<span class="bm-lbl">换一个</span></button>' : '') +
     '</span>';
 }
 
@@ -3655,6 +3863,22 @@ function bindDetailEvents(d) {
       }
     });
   });
+
+  // 手机：点角色名看职业、点金额看权重、两项都有时点「口/口」弹确认单
+  if (window.matchMedia && window.matchMedia('(max-width: 620px)').matches) {
+    $$('.bm-m-name', $('bmBody')).forEach(td => {
+      td.addEventListener('click', () => showAnchorTip(td, '职业：' + (td.dataset.job || '—')));
+    });
+    $$('.bm-members-table .bm-m-amt', $('bmBody')).forEach(btn => {
+      btn.addEventListener('click', () => showAnchorTip(btn, '权重：' + (btn.dataset.weight || '0')));
+    });
+    $$('.bm-m-pair[data-pair]', $('bmBody')).forEach(btn => {
+      btn.addEventListener('click', () => openMemberPaySheet(d, parseInt(btn.dataset.pair, 10)));
+    });
+    $$('.bm-m-pair[data-fixed-pair]', $('bmBody')).forEach(btn => {
+      btn.addEventListener('click', () => openFixedPaySheet(d, parseInt(btn.dataset.fixedPair, 10)));
+    });
+  }
 
   $$('[data-issue]', $('bmBody')).forEach(btn => {
     btn.addEventListener('click', async () => {
@@ -5694,6 +5918,21 @@ function bindEvents() {
   };
   const sBtn = $('qSearchBtn');
   if (sBtn) sBtn.addEventListener('click', () => { loadCloud(1); });
+  // 查找框右侧清空键：框里有内容才出现，点一下清空并立即恢复全部账单
+  function syncQnClear() {
+    const box = $('qNameClear');
+    const inp = $('qName');
+    if (box) box.hidden = !(inp && (inp.value || '').trim());
+  }
+  syncQnClear();
+  const qnClearBtn = $('qNameClear');
+  if (qnClearBtn) qnClearBtn.addEventListener('click', () => {
+    const inp = $('qName');
+    if (inp) { inp.value = ''; inp.focus(); }
+    syncQnClear();
+    clearTimeout(window.__qnT);
+    applyFilterNow();
+  });
   const rBtn = $('qResetBtn');
   if (rBtn) rBtn.addEventListener('click', () => {
     ['qName', 'qItem', 'qFrom', 'qTo', 'qRaid', 'qOwner'].forEach(id => { const el = $(id); if (el) el.value = ''; });
@@ -5702,6 +5941,7 @@ function bindEvents() {
     $('qHideSettled').checked = false;
     $('qUnpaidOnly').checked = false;
     if ($('qMine')) $('qMine').checked = false;
+    syncQnClear();
     syncFilterChips();
     applyFilterNow();
   });
@@ -5717,6 +5957,7 @@ function bindEvents() {
   // 填了「角色名」自动切到按人看明细，清空就回到按账单
   const qn = $('qName');
   if (qn) qn.addEventListener('input', () => {
+    syncQnClear();
     clearTimeout(window.__qnT);
     window.__qnT = setTimeout(() => {
       const hasName = !!(qn.value || '').trim();

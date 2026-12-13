@@ -919,29 +919,72 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     box-shadow: 0 24px 60px rgba(15, 23, 42, .28); overflow: hidden;
     display: flex; flex-direction: column; max-height: calc(100vh - 48px);
 }
+/* 抬头：日期戳 ｜ 标题与团长 ｜ 操作 ｜ 关闭 —— 四列网格，层级固定 */
 .bill-modal-head {
-    display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px 12px;
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center; gap: 16px; padding: 15px 18px 14px;
     border-bottom: 1px solid #eef2f7; flex: none;
 }
-.bill-modal-head h3 { margin: 0; font-size: 1.05rem; color: #2d3436; }
-/* 抬头：日期列（居中）｜ 上排 类型·名称、下排 团长信息 —— 和查询列表那四段一个读法 */
-.bm-head { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 14px; }
+.bill-modal-head h3 { margin: 0; font-size: 1.12rem; font-weight: 700; color: #1e293b; line-height: 1.35; }
+/* 网格直接吃 .bm-head 的两个子元素，少一层容器 */
+.bm-head { display: contents; }
 /* 复制截图 / 复制链接：放在关闭按钮左边 */
 .bm-head-actions { flex: none; display: flex; align-items: center; gap: 8px; }
+/* 日期戳：左边一条竖线，像单据的日期栏，顶部与标题对齐 */
 .bm-head-date {
-    flex: none; width: 104px; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 4px; padding: 0 2px;
+    width: 96px; padding: 2px 16px 2px 0; border-right: 1px solid #eef2f7;
+    align-self: start;
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 3px;
 }
+.bm-head-date .q-bill-date-main { font-size: 1.04rem; }
+.bm-head-date .q-bill-date-sub { font-size: .68rem; }
 .bm-head-main { min-width: 0; }
-/* 标题一行：标题在左，上传时间靠右弱化 */
-.bm-head-top { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 5px; }
-.bm-updated { font-size: .72rem; color: #b0b8c4; white-space: nowrap; }
-.bm-sub { margin: 0; font-size: .79rem; color: #8792a2; line-height: 1.6; }
+/* 标题独占一行；上传时间降到团长信息下面，不再和标题抢位置 */
+.bm-head-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.bm-meta-row { margin-top: 4px; display: flex; align-items: center; gap: 8px; }
+.bm-updated { font-size: .7rem; color: #b0b8c4; white-space: nowrap; }
+.bm-sub { margin: 5px 0 0; font-size: .79rem; color: #8792a2; line-height: 1.6; }
 .bm-close {
     margin-left: auto; flex: none; border: 1px solid #e2e8f0; background: #f8fafc; color: #64748b;
     width: 32px; height: 32px; border-radius: 10px; cursor: pointer; font-size: 1.1rem; line-height: 1;
 }
 .bm-close:hover { background: #eef2f7; color: #334155; }
+.bill-modal-head .bm-close { margin-left: 0; }
+/* 手机：金币和人民币都要给时，先在底部确认单里勾，避免一次点错两项 */
+.bm-pay-sheet {
+    position: fixed; inset: 0; z-index: 9600;
+    background: rgba(24, 30, 46, .42); backdrop-filter: blur(2px);
+    display: flex; align-items: flex-end; justify-content: center;
+}
+.bm-pay-box {
+    width: 100%; max-width: 460px; background: #fff;
+    border-radius: 18px 18px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+    box-shadow: 0 -12px 40px rgba(15, 23, 42, .22);
+}
+.bm-pay-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; }
+.bm-pay-head b { font-size: 1rem; color: #1e293b; }
+.bm-pay-head span { font-size: .8rem; color: #8792a2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bm-pay-x {
+    margin-left: auto; flex: none; width: 30px; height: 30px; padding: 0;
+    border: 0; border-radius: 8px; background: #f1f5f9; color: #64748b; cursor: pointer; font-size: .95rem;
+}
+.bm-pay-list { display: flex; flex-direction: column; gap: 8px; }
+.bm-pay-item {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 12px 14px; border-radius: 12px; border: 1px solid #e2e8f0;
+    background: #fff; font: inherit; cursor: pointer; text-align: left;
+}
+.bm-pay-item.is-on { border-color: #86efac; background: #f0fdf4; }
+.bm-pay-k { font-size: .8rem; font-weight: 600; color: #64748b; }
+.bm-pay-v { margin-left: auto; font-size: .9rem; font-weight: 700; color: #1e293b; font-variant-numeric: tabular-nums; }
+.bm-pay-tick { position: relative; flex: none; width: 20px; height: 20px; border-radius: 6px; border: 1.6px solid #cbd5e1; background: #fff; }
+.bm-pay-item.is-on .bm-pay-tick { border-color: #16a34a; background: #16a34a; }
+.bm-pay-item.is-on .bm-pay-tick::after {
+    content: ''; position: absolute; left: 6px; top: 2px;
+    width: 4px; height: 10px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.bm-pay-foot { display: flex; gap: 8px; margin-top: 14px; }
+.bm-pay-foot .auth-mini { flex: 1; min-height: 42px; justify-content: center; }
 .bm-bar { padding: 12px 18px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #f1f5f9; flex: none; }
 /* 数据条：状态 / 好评率 / 人数 / 总额 / 未结 —— 只放事实，不放按钮 */
 .bm-facts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .78rem; color: #64748b; }
@@ -1085,12 +1128,6 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     .q-bill-actions { justify-content: flex-start; }
     .q-line { flex-wrap: wrap; }
     .q-line-amt { text-align: left; }
-    .bill-modal { padding: 10px 8px; }
-    .bill-modal-box { max-height: calc(100vh - 20px); }
-    /* 详情抬头：小屏让日期+标题独占一行，按钮和关闭移到下一行，别把标题挤成竖排 */
-    .bill-modal-head { flex-wrap: wrap; }
-    .bm-head { flex: 1 1 100%; }
-    .bm-head-actions { margin-left: auto; }
 }
 
     
@@ -1302,6 +1339,15 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     border: 0; outline: none; background: transparent; font: inherit;
     font-size: .84rem; color: #2d3436; width: 100%; min-width: 0;
 }
+/* 查找框右侧清空键：有内容才出现，点一下清空并恢复全部账单 */
+.q-search-clear {
+    flex: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 24px; margin-right: -5px; padding: 0;
+    border: 0; border-radius: 7px; background: #eef1f7; color: #8792a2; cursor: pointer;
+}
+.q-search-clear:hover { background: #e2e8f0; color: #475569; }
+.q-search-clear:active { background: #dbe3ee; }
+.q-search-clear[hidden] { display: none; }
 .q-paste-btn { padding: 9px 16px; }
 
 /* 认证徽章：整颗胶囊和当前行垂直居中 */
@@ -1434,6 +1480,13 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .bm-pill-face { background: #ede9fe; color: #6d28d9; }
 .bm-pill-none { background: #f1f5f9; color: #64748b; }
 .bm-box { display: inline-block; width: 15px; height: 15px; border: 1.6px solid #cbd5e1; border-radius: 4px; }
+/* 单价计税的文字值只在手机卡片里用，桌面看勾选框 */
+.bm-bool { display: none; }
+/* 手机专用的合并单元格 / 简写，桌面一律隐藏 */
+.bm-m { display: none; }
+.bm-tn { display: none; }
+.bm-team-share svg, .bm-reissue svg { display: none; }
+.bm-code-text { display: none; }
 .bm-taxline { color: #b45309; font-weight: 600; font-size: .73rem; white-space: nowrap; }
 .bm-caret { color: #94a3b8; font-size: .7rem; margin-left: 6px; }
 
@@ -2253,14 +2306,269 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     .q-toolbar { gap: 6px; }
     .q-src-btn { padding: 7px 11px; font-size: .8rem; }
 
-    /* --- 详情弹层：留边小一点，用 dvh 避开手机地址栏 --- */
-    .bill-modal { padding: 8px 6px; }
-    .bill-modal-box { max-height: calc(100dvh - 16px); border-radius: 14px; }
-    .bill-modal-body { padding: 12px 12px 18px; }
-    .bill-modal-head { padding: 12px 12px 10px; }
+    /* --- 详情弹层：铺满屏幕，整个面板一起滚，抬头跟着滑走 --- */
+    .bill-modal { padding: 0; align-items: stretch; overflow: hidden; }
+    .bill-modal-box {
+        max-height: none; height: 100dvh; border-radius: 0;
+        display: block; overflow-y: auto; overscroll-behavior: contain;
+    }
+    .bill-modal-body { padding: 12px 12px calc(24px + env(safe-area-inset-bottom)); overflow: visible; }
+    /* 抬头：日期 + 操作按钮同一行；关闭按钮固定在右上角（红色），滚动也不走 */
+    .bill-modal-head {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "date acts"
+            "main main";
+        gap: 6px 8px; padding: 11px 62px 10px 14px; align-items: center;
+    }
+    .bm-head-date {
+        grid-area: date; width: auto; justify-self: start;
+        padding: 0; border-right: 0; flex-direction: row; flex-wrap: wrap;
+        align-items: baseline; justify-content: flex-start; gap: 5px;
+    }
+    .bm-head-date .q-bill-date-main { font-size: .82rem; }
+    .bm-head-date .q-bill-date-sub { font-size: .68rem; }
+    .bm-head-main { grid-area: main; align-self: start; }
+    .bill-modal-head h3 { font-size: 1.04rem; }
+    .bm-head-actions { grid-area: acts; justify-self: end; gap: 6px; }
+    /* 这片区域里的按钮只留图标：复制截图 / 复制链接（文字见 aria-label 与 title） */
+    .bm-head-actions .auth-mini {
+        width: 36px; height: 36px; min-height: 36px; padding: 0 !important;
+        gap: 0; font-size: 0; line-height: 0;
+    }
+    .bm-head-actions .auth-mini svg { width: 16px; height: 16px; }
+    .bill-modal-head .bm-close {
+        position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 12px; z-index: 9100;
+        width: 40px; height: 40px; margin: 0;
+        border-radius: 999px; border-color: #e5484d; background: #e5484d; color: #fff;
+        font-size: 1.02rem;
+        box-shadow: 0 6px 18px rgba(190, 30, 40, .32);
+    }
+    .bill-modal-head .bm-close:hover { background: #d13b40; border-color: #d13b40; color: #fff; }
+    /* 上传时间在手机上让位：日期副行已有「昨天」，桌面保留 */
+    .bm-meta-row { display: none; }
+    .bm-bar { padding: 10px 14px; gap: 8px; }
+    /* 数据条不换行：左右滑，少占一屏 */
+    .bm-facts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none; padding-bottom: 1px; }
+    .bm-facts::-webkit-scrollbar { display: none; }
+    .bm-facts .chip { flex: none; }
     /* 分配表 / 各队小计等只读表格：允许横向滚，别再压成竖排单字 */
     .bm-sec { overflow-x: auto; }
     .bm-table { min-width: 760px; }
+
+    /* --- 详情页物品：手机上改成卡片，每个值都带自己的标题，不依赖表头 --- */
+    .bm-items-wrap { overflow-x: visible; }
+    /* 所有物品卡装进一个总外框，不再散在背景上 */
+    .bm-items-wrap .items-table-wrap {
+        background: #fff; border: 1px solid #eef2f7; border-radius: 14px;
+        padding: 2px 14px; overflow: visible;
+    }
+    .bm-items-table {
+        display: block; min-width: 0; border: 0; table-layout: auto;
+        border-collapse: separate;
+    }
+    .bm-items-table colgroup, .bm-items-table thead { display: none; }
+    .bm-items-table tbody { display: block; }
+    .bm-items-table tr {
+        display: grid; grid-template-columns: repeat(12, minmax(0, 1fr));
+        grid-template-rows: auto auto auto;
+        gap: 12px 8px; padding: 14px 0; margin: 0;
+        border: 0; border-bottom: 1px solid #f2f5f9; border-radius: 0;
+        background: transparent; box-shadow: none;
+    }
+    .bm-items-table tbody tr:last-child { border-bottom: 0; }
+    .bm-items-table tbody tr:nth-child(even) td { background: transparent; }
+    .bm-items-table td {
+        display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+        min-width: 0; padding: 0 !important; border: 0 !important;
+        text-align: left !important; background: transparent !important;
+    }
+    .bm-items-table td::before {
+        content: attr(data-label);
+        font-size: .64rem; font-weight: 600; line-height: 1.2;
+        color: #94a3b8; letter-spacing: .02em; white-space: nowrap;
+    }
+    /* 第 1 行：物品名 + 数量 */
+    .bm-items-table td:nth-child(1) { grid-row: 1; grid-column: 1 / 10; flex-direction: row; align-items: center; }
+    .bm-items-table td:nth-child(1)::before { content: none; }
+    .bm-items-table td:nth-child(1) .bm-item-name { font-size: .95rem; font-weight: 700; color: #1e293b; line-height: 1.4; }
+    .bm-items-table td:nth-child(2) {
+        grid-row: 1; grid-column: 10 / 13; align-items: flex-end;
+        font-size: .9rem; font-weight: 700; color: #1e293b; font-variant-numeric: tabular-nums;
+    }
+    /* 第 2 行：金币 / 人民币 / 税额 */
+    .bm-items-table td:nth-child(3) { grid-row: 2; grid-column: 1 / 4; }
+    .bm-items-table td:nth-child(4) { grid-row: 2; grid-column: 4 / 7; }
+    .bm-items-table td:nth-child(9) { grid-row: 2; grid-column: 7 / 13; }
+    /* 第 3 行：状态 / 类型 / 交易税 / 单价计税 */
+    .bm-items-table td:nth-child(5) { grid-row: 3; grid-column: 1 / 4; }
+    .bm-items-table td:nth-child(6) { grid-row: 3; grid-column: 4 / 7; }
+    .bm-items-table td:nth-child(7) { grid-row: 3; grid-column: 7 / 10; }
+    .bm-items-table td:nth-child(8) { grid-row: 3; grid-column: 10 / 13; }
+    .bm-items-table td:nth-child(3),
+    .bm-items-table td:nth-child(4) {
+        font-size: .9rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;
+    }
+    .bm-items-table .bm-qty::before { content: '×'; margin-right: 2px; color: #94a3b8; font-weight: 600; }
+    .bm-items-table .bm-box { display: none; }
+    .bm-items-table .bm-bool {
+        display: inline-flex; align-items: center; min-height: 22px;
+        font-size: .84rem; font-weight: 600; color: #475569;
+    }
+    .bm-items-table .bm-taxline {
+        white-space: normal; color: #b45309; font-size: .76rem; font-weight: 600; line-height: 1.45;
+    }
+    .bm-items-table .bm-taxline.is-empty { color: #94a3b8; font-weight: 500; }
+
+    /* --- 分配表：手机上去掉职业/权重列，金币与人民币合成一格，勾在右侧 --- */
+    .bm-sec-members { overflow-x: visible; }
+    .bm-members-table { display: block; min-width: 0; border: 0; background: transparent; }
+    .bm-members-table tbody { display: block; }
+    .bm-members-table thead { display: block; }
+    .bm-members-table thead tr {
+        display: grid; grid-template-columns: 28px minmax(0, 1fr) auto;
+        gap: 8px; align-items: end; padding: 0 8px 6px;
+    }
+    .bm-members-table thead th {
+        border: 0; background: transparent; padding: 0;
+        font-size: .66rem; font-weight: 600; color: #94a3b8; text-align: left;
+    }
+    .bm-members-table thead th:nth-child(1) { grid-column: 1; grid-row: 1; }
+    .bm-members-table thead th:nth-child(2) { grid-column: 2; grid-row: 1; }
+    .bm-members-table thead th:nth-child(3),
+    .bm-members-table thead th:nth-child(4),
+    .bm-members-table thead th:nth-child(5),
+    .bm-members-table thead th:nth-child(6),
+    .bm-members-table thead th:nth-child(7),
+    .bm-members-table thead th:nth-child(8) { display: none; }
+    .bm-members-table thead th.bm-m { grid-column: 3; grid-row: 1; display: block; text-align: right; }
+    .bm-members-table tbody tr {
+        display: grid; grid-template-columns: 28px minmax(0, 1fr) auto;
+        gap: 8px; align-items: center; padding: 8px;
+        border-bottom: 1px solid #f4f7fa;
+    }
+    .bm-members-table tbody tr:last-child { border-bottom: 0; }
+    .bm-members-table tbody tr.bm-chief-row { background: #fef2f2 !important; }
+    .bm-members-table tbody tr.bm-leader-row { background: #fffbeb !important; }
+    .bm-members-table tbody td { border: 0; padding: 0; background: transparent !important; text-align: left; }
+    /* 桌面用「每队第一行加顶边框」分组；手机改成行与行的浅分隔，这条顶边框要去掉 */
+    .bm-members-table tbody tr.team-start td { border-top: 0 !important; }
+    .bm-members-table tbody td:nth-child(1) { grid-column: 1; grid-row: 1; }
+    .bm-members-table tbody td:nth-child(2) {
+        grid-column: 2; grid-row: 1; min-width: 0;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .bm-members-table tbody td:nth-child(3),
+    .bm-members-table tbody td:nth-child(4),
+    .bm-members-table tbody td:nth-child(5),
+    .bm-members-table tbody td:nth-child(6),
+    .bm-members-table tbody td:nth-child(7),
+    .bm-members-table tbody td:nth-child(8) { display: none; }
+    .bm-members-table tbody td.bm-m {
+        grid-column: 3; grid-row: 1;
+        display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px;
+    }
+    .bm-m-tags { display: inline-flex; align-items: center; gap: 4px; }
+    .bm-m-tags .pay-from { font-size: .62rem; }
+    .bm-m-tags .amt-tag { font-size: .58rem; padding: 0 5px; line-height: 15px; }
+    .bm-m-line { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
+    .bm-members-table .bm-team { font-size: .72rem; color: #94a3b8; font-weight: 600; }
+    .bm-members-table tr.bm-chief-row .bm-team { color: #b91c1c; }
+    .bm-members-table tr.bm-leader-row .bm-team { color: #b45309; }
+    .bm-members-table .bm-tag { margin-left: 4px; }
+    .bm-m-amt {
+        font: inherit; font-size: .74rem; font-weight: 700; color: #1e293b;
+        font-variant-numeric: tabular-nums; white-space: nowrap;
+        background: transparent; border: 0; padding: 2px 0; cursor: pointer;
+    }
+    .bm-m-chk { display: inline-flex; align-items: center; }
+    .bm-m-chk .bm-check { width: 20px; height: 20px; }
+    .bm-m-box {
+        display: inline-block; width: 18px; height: 18px;
+        border: 1.6px solid #cbd5e1; border-radius: 5px; background: #fff;
+    }
+    .bm-m-box.is-on { border-color: #16a34a; background: #16a34a; position: relative; }
+    .bm-m-box.is-on::after {
+        content: ''; position: absolute; left: 5px; top: 1px;
+        width: 4px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+    }
+    .bm-m-pair {
+        display: inline-flex; align-items: center; gap: 2px;
+        background: transparent; border: 0; padding: 2px; cursor: pointer;
+    }
+    .bm-m-pair i { font-style: normal; color: #cbd5e1; font-size: .8rem; }
+
+    /* --- 各队小计：队号只留数字，分享码变图标 + 码，金额合并 --- */
+    .bm-sec-teamsum { overflow-x: visible; }
+    .bm-teamsum-table { display: block; min-width: 0; border: 0; background: transparent; }
+    .bm-teamsum-table tbody { display: block; }
+    .bm-teamsum-table thead { display: block; }
+    .bm-teamsum-table thead tr,
+    .bm-teamsum-table tbody tr {
+        display: grid; grid-template-columns: 24px 80px minmax(0, 1fr) auto;
+        gap: 8px; align-items: center;
+    }
+    .bm-teamsum-table thead tr { padding: 0 8px 6px; }
+    .bm-teamsum-table tbody tr { padding: 9px 8px; border-bottom: 1px solid #f4f7fa; }
+    .bm-teamsum-table tbody tr:last-child { border-bottom: 0; }
+    .bm-teamsum-table th, .bm-teamsum-table td {
+        border: 0; background: transparent; padding: 0; text-align: left;
+    }
+    .bm-teamsum-table thead th { font-size: .66rem; font-weight: 600; color: #94a3b8; }
+    .bm-teamsum-table th:nth-child(1), .bm-teamsum-table td:nth-child(1) { grid-row: 1; }
+    .bm-teamsum-table th:nth-child(2), .bm-teamsum-table td:nth-child(2) { grid-row: 1; }
+    .bm-teamsum-table th:nth-child(3), .bm-teamsum-table td:nth-child(3) { grid-row: 1; }
+    .bm-teamsum-table th.bm-m, .bm-teamsum-table td.bm-m { grid-row: 1; display: block; text-align: right; }
+    .bm-teamsum-table th:nth-child(4),
+    .bm-teamsum-table th:nth-child(5),
+    .bm-teamsum-table th:nth-child(6) { display: none; }
+    .bm-teamsum-table td:nth-child(4),
+    .bm-teamsum-table td:nth-child(5),
+    .bm-teamsum-table td:nth-child(6) { display: none; }
+    .bm-teamsum-table .bm-tf { display: none; }
+    .bm-teamsum-table .bm-tn { display: inline; font-weight: 700; color: #475569; }
+    .bm-teamsum-table .bm-team-cell { font-weight: 700; }
+    .bm-teamsum-table td:nth-child(3) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bm-teamsum-table td.bm-m { font-size: .74rem; font-weight: 700; color: #1e293b; font-variant-numeric: tabular-nums; }
+    .bm-sec-teamsum .bm-hint-share { display: none; }
+    .bm-teamsum-table .bm-team-share { display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px; }
+    .bm-teamsum-table .bm-team-share svg, .bm-teamsum-table .bm-reissue svg { display: block; }
+    .bm-teamsum-table .bm-team-share .bm-lbl, .bm-teamsum-table .bm-reissue .bm-lbl { display: none; }
+    .bm-teamsum-table .bm-code-text { display: inline; font-weight: 700; letter-spacing: .04em; }
+    .bm-teamsum-table .bm-reissue { padding: 4px 6px; }
+    .bm-teamsum-table .bm-team-code { gap: 4px; display: inline-flex; }
+
+    /* --- 固定工资表：手机上名字 + 金额/勾 + 备注，职业和人数去掉 --- */
+    .bm-sec-fixed { overflow-x: visible; }
+    .bm-fixed-table { display: block; min-width: 0; border: 0; background: transparent; }
+    .bm-fixed-table tbody { display: block; }
+    .bm-fixed-table thead { display: none; }
+    .bm-fixed-table tbody tr {
+        display: grid; grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: "name amt" "note note";
+        gap: 4px 8px; align-items: center; padding: 10px 8px;
+        border-bottom: 1px solid #f4f7fa;
+    }
+    .bm-fixed-table tbody tr:last-child { border-bottom: 0; }
+    .bm-fixed-table tbody td { border: 0; padding: 0; background: transparent !important; text-align: left; }
+    .bm-fixed-table td:nth-child(1),
+    .bm-fixed-table td:nth-child(3),
+    .bm-fixed-table td:nth-child(4),
+    .bm-fixed-table td:nth-child(5),
+    .bm-fixed-table td:nth-child(6) { display: none; }
+    .bm-fixed-table td:nth-child(2) {
+        grid-area: name; min-width: 0;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .bm-fixed-table td.bm-m {
+        grid-area: amt; display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+    }
+    .bm-fixed-table td.bm-m-note { grid-area: note; font-size: .72rem; color: #94a3b8; }
+    .bm-fixed-table td.bm-m-note:empty { display: none; }
+    .bm-fixed-table td.bm-m-note:not(:empty)::before {
+        content: '备注 '; color: #cbd5e1; font-weight: 600;
+    }
 
     /* --- 开关类按钮：窄容器里别把字压成竖排 --- */
     .pay-opt, .view-switch, .mode-btn, .q-view, .page-tab { white-space: nowrap; }
@@ -2611,6 +2919,9 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                 <span class="q-search-wrap">
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                     <input type="text" id="qName" name="q-role-lookup" placeholder="查找角色名" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">
+                    <button type="button" class="q-search-clear" id="qNameClear" title="清空" aria-label="清空查找内容" hidden>
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                    </button>
                 </span>
                 <button type="button" class="q-tool" id="qFilterBtn" title="展开 / 收起筛选条件">
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16l-6.5 8v6l-3 2v-8L4 4z"/></svg><span class="q-btn-text">过滤</span>
@@ -5786,9 +6097,11 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                     <div class="bm-head-main">
                         <div class="bm-head-top">
                             <h3 id="bmTitle">账单</h3>
-                            <span class="bm-updated" id="bmUploaded"></span>
                         </div>
                         <p class="bm-sub" id="bmSub"></p>
+                        <div class="bm-meta-row">
+                            <span class="bm-updated" id="bmUploaded"></span>
+                        </div>
                     </div>
                 </div>
                 <div class="bm-head-actions" id="bmHeadActions"></div>
