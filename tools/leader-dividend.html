@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>团长结账工具</title>
     <link rel="icon" href="../assets/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
@@ -284,6 +284,12 @@
             font-weight: 500; cursor: pointer; transition: 0.15s;
         }
         .add-person-btn:hover { border-color: var(--primary); color: var(--primary); background: #f7f6ff; }
+        /* 窄屏表格横向滚动容器：表格保持原列宽，容器负责滚（同 D9 思路）。
+           桌面宽度下内容放得下，容器不会出现滚动条。 */
+        .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+        .table-scroll::-webkit-scrollbar { height: 8px; }
+        .table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .table-scroll::-webkit-scrollbar-track { background: transparent; }
         .unified-table {
             width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed;
             background: #fff; border: 1px solid var(--border); border-radius: 12px; box-sizing: border-box;
@@ -1981,6 +1987,197 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .banner-canvas.is-exporting .banner-el-handle,
 .banner-canvas.is-exporting .banner-el-rotate,
 .banner-canvas.is-exporting .banner-el-del { display: none !important; }
+
+/* ============================================================
+   手机端适配（≤620px）· 2026-12-13
+   只在窄屏生效；桌面样式一律不改，表格列宽仍守住 D1/D9。
+   ============================================================ */
+@media (max-width: 620px) {
+    /* --- 外壳：贴边，减少两侧留白 --- */
+    body { padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
+    .card { padding: 12px 10px; border-radius: 14px; box-sizing: border-box; }
+
+    /* --- 标题区：标题独占一行，操作按钮下移 --- */
+    h2 { font-size: 1.1rem; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    .page-title-row { gap: 6px; margin-bottom: 2px; }
+    .page-title-row > h2 { flex: 1 1 100%; }
+    .cert-btns { width: 100%; justify-content: flex-start; gap: 6px; }
+    .cert-btn { font-size: .72rem; padding: 6px 9px; }
+    .beta-badge { font-size: .58rem; }
+
+    /* --- 页面标签 / 登录条 --- */
+    .page-tabs { margin: 10px 0; padding: 4px; }
+    .page-tab { padding: 10px 6px; font-size: .84rem; gap: 4px; }
+    .auth-bar { padding: 8px 10px; font-size: .78rem; gap: 6px; margin-bottom: 12px; }
+    .auth-mini { padding: 6px 10px; }
+
+    /* --- 表单：单列；输入框 16px 防 iOS 聚焦自动放大 --- */
+    .form-row { flex-direction: column; align-items: stretch; gap: 10px; margin-bottom: 14px; }
+    .form-group { min-width: 0; }
+    label { font-size: .82rem; margin-bottom: 5px; }
+    input, select, textarea { font-size: 16px; padding: 9px 11px; }
+    .mode-switch { margin: 0 0 12px; width: 100%; box-sizing: border-box; }
+    .mode-btn { flex: 1; padding: 8px 6px; font-size: .8rem; }
+
+    /* --- 卡片与表格 --- */
+    .people-card { margin-bottom: 12px; border-radius: 12px; }
+    .people-card-head { padding: 10px 12px 8px; }
+    .people-card .unified-table th:first-child,
+    .people-card .unified-table td:first-child { padding-left: 12px; }
+    .people-card .unified-table th:last-child,
+    .people-card .unified-table td:last-child { padding-right: 12px; }
+    .people-card .items-table thead th:first-child,
+    .people-card .items-table tbody td:first-child { padding-left: 12px; }
+    .people-card .items-table thead th:last-child,
+    .people-card .items-table tbody td:last-child { padding-right: 12px; }
+    .people-card .items-actions,
+    .people-card .list-actions { padding: 10px 12px; }
+    .people-card .scroll-hint { padding: 6px 12px 0; }
+    .unified-table th, .unified-table td { padding: 8px 10px; }
+    .items-table thead th { padding: 8px 6px; }
+    .items-table tbody td { padding: 6px 6px; }
+
+    /* --- 表格内输入框：box-sizing 收住，别溢出到隔壁列 --- */
+    .items-table input, .items-table select,
+    .unified-table input, .unified-table select,
+    .unified-table .weight-input, .unified-table .person-name-input {
+        font-size: 16px; padding: 5px 6px; box-sizing: border-box; min-width: 0;
+    }
+    .items-table input { padding: 5px 4px; }
+
+    /* --- 横滚容器在手机上不显示滚动条，只留「左右滑动」提示 --- */
+    .items-table-wrap::-webkit-scrollbar, .table-scroll::-webkit-scrollbar { height: 0; display: none; }
+    .items-table-wrap, .table-scroll { scrollbar-width: none; }
+
+    /* --- 家务模式的权重表列少，给 680 就够，别用 900 多滚一屏 --- */
+    #resultTable { width: 680px; min-width: 680px; }
+    /* 「Ctrl+V」这条提示在手机上用不上，批量导入按钮就在下面（G5） */
+    #pasteHint { display: none; }
+
+    /* --- 通用 / 固定人员表：手机端改卡片式，一行一张卡，不再横向滚 8 列 --- */
+    .general-table, .fixed-table { width: 100%; min-width: 0; table-layout: auto; border: 0; }
+    .general-table thead, .fixed-table thead { display: none; }
+    .general-table tbody, .fixed-table tbody { display: block; }
+    .general-table tr.g-person-row, .fixed-table tbody tr {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+        padding: 10px 12px; border-bottom: 1px solid #f1f5f9;
+    }
+    .general-table tr.g-person-row > td, .fixed-table tbody tr > td {
+        display: block; padding: 0 !important; border: 0; width: auto;
+    }
+    .general-table tr.g-person-row:nth-child(even), .fixed-table tbody tr:nth-child(even) { background: #fbfcfe; }
+    /* 通用人员卡片：两列网格，左内容右勾选 */
+    .general-table tr.g-person-row {
+        display: grid; grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center; gap: 4px 8px; padding: 8px 12px;
+    }
+    /* 金额的「标签 + 数值」在手机上并成一行，省一半高度 */
+    .general-table .amt-main.amt-two-line, .fixed-table .amt-main.amt-two-line {
+        flex-direction: row; align-items: center; justify-content: flex-end; gap: 6px;
+    }
+    .general-table .amt-val, .fixed-table .amt-val { font-size: .85rem; }
+    .general-table tr.g-person-row td:nth-child(3) { grid-area: 1 / 1; }
+    .general-table tr.g-person-row td:nth-child(9) { grid-area: 1 / 2; }
+    .general-table tr.g-person-row td:nth-child(2) { grid-area: 2 / 1; }
+    .general-table tr.g-person-row td:nth-child(4) { grid-area: 2 / 2; width: 92px; justify-self: end; display: flex; align-items: center; gap: 4px; }
+    .general-table tr.g-person-row td:nth-child(4)::before { content: '权重'; font-size: .68rem; color: #94a3b8; white-space: nowrap; }
+    .general-table tr.g-person-row td:nth-child(4) input { width: 54px; }
+    .general-table tr.g-person-row td:nth-child(5) { grid-area: 3 / 1; }
+    .general-table tr.g-person-row td:nth-child(6) { grid-area: 3 / 2; display: flex; align-items: center; gap: 4px; justify-self: end; }
+    .general-table tr.g-person-row td:nth-child(7) { grid-area: 4 / 1; }
+    .general-table tr.g-person-row td:nth-child(8) { grid-area: 4 / 2; display: flex; align-items: center; gap: 4px; justify-self: end; }
+    .general-table tr.g-person-row td:nth-child(1) { grid-area: 5 / 1 / 6 / 3; }
+    .general-table tr.g-person-row td:nth-child(6)::before,
+    .general-table tr.g-person-row td:nth-child(8)::before {
+        content: '已领'; font-size: .68rem; color: #94a3b8;
+    }
+    .general-table tr.g-person-row td:nth-child(9) .icon-btn { width: 38px; height: 38px; }
+
+    /* 固定工资人员卡片：角色名/删除 → 职业 → 金币/已领 → 人民币/已领 → 备注 */
+    .fixed-table tbody tr {
+        display: grid; grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center; gap: 6px 10px; padding: 10px 12px;
+    }
+    .fixed-table tbody tr td:nth-child(2) { grid-area: 1 / 1; }
+    .fixed-table tbody tr td:nth-child(8) { grid-area: 1 / 2; }
+    .fixed-table tbody tr td:nth-child(1) { grid-area: 2 / 1 / 3 / 3; }
+    .fixed-table tbody tr td:nth-child(3) { grid-area: 3 / 1; }
+    .fixed-table tbody tr td:nth-child(4) { grid-area: 3 / 2; display: flex; align-items: center; gap: 4px; justify-self: end; }
+    .fixed-table tbody tr td:nth-child(5) { grid-area: 4 / 1; }
+    .fixed-table tbody tr td:nth-child(6) { grid-area: 4 / 2; display: flex; align-items: center; gap: 4px; justify-self: end; }
+    .fixed-table tbody tr td:nth-child(7) { grid-area: 5 / 1 / 6 / 3; }
+    .fixed-table tbody tr td:nth-child(4)::before,
+    .fixed-table tbody tr td:nth-child(6)::before {
+        content: '已领'; font-size: .68rem; color: #94a3b8;
+    }
+    .fixed-table tbody tr td:nth-child(8) .icon-btn { width: 38px; height: 38px; }
+
+    /* 手机上表头隐藏了，删除开关摸不到；直接常显删除按钮 */
+    .general-table .icon-btn.remove-g-person,
+    .fixed-table .icon-btn.remove-f-person,
+    #resultTable .remove-person-btn { display: inline-flex !important; }
+    /* 队伍分隔行：整行一块，不参与卡片排布 */
+    .general-table tr.team-head-row {
+        display: block; padding: 8px 12px; background: #f8fafc; border-top: 1px solid var(--border);
+    }
+    .general-table tr.team-head-row > td { display: block; width: 100%; padding: 0 !important; border: 0; }
+
+    /* --- 触摸目标：别再出现 26px 高的小按钮 --- */
+    .btn, .action-btn, .add-person-btn, .q-tool, .q-page, .q-view, .q-src-btn,
+    .page-tab, .bm-close, .cert-btn, .auth-mini { min-height: 40px; }
+    .btn.small, .btn-danger.small, .btn-secondary.small { min-height: 34px; }
+
+    /* --- 物品 / 人员操作行：换行不挤 --- */
+    .items-actions, .items-actions-left, .list-actions { gap: 6px; }
+
+    /* --- 底部操作栏：固定在视口底部（sticky 滚到最底会被说明文字顶掉），并让开 iPhone 横条 --- */
+    #actionButtons.action-buttons {
+        position: fixed; left: 0; right: 0; bottom: 0;
+        margin: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+        background: rgba(255,255,255,.96); backdrop-filter: blur(8px);
+        border-top: 1px solid var(--border); z-index: 40;
+        box-shadow: 0 -6px 18px rgba(15,23,42,.07);
+    }
+    #paneEdit { padding-bottom: 168px; }
+    .action-buttons .action-btn { flex: 1 1 0; justify-content: center; }
+    .action-buttons .folder-group { flex: 1 1 100%; gap: 6px; }
+    .action-buttons .folder-group .action-btn { flex: 1 1 0; justify-content: center; }
+
+    /* --- 查询页账单卡：状态改横排，别再竖着挤一条 --- */
+    .q-bill { padding: 11px 12px; }
+    .q-bill-status-wrap { min-height: 0; }
+    .q-bill-status {
+        writing-mode: horizontal-tb; text-orientation: mixed;
+        padding: 3px 9px; border-radius: 999px; letter-spacing: 0;
+        align-self: flex-start;
+    }
+    .q-bill-actions { font-size: .74rem; gap: 8px; }
+    .q-head h3 { font-size: 1rem; }
+    .q-toolbar { gap: 6px; }
+    .q-src-btn { padding: 7px 11px; font-size: .8rem; }
+
+    /* --- 详情弹层：留边小一点，用 dvh 避开手机地址栏 --- */
+    .bill-modal { padding: 8px 6px; }
+    .bill-modal-box { max-height: calc(100dvh - 16px); border-radius: 14px; }
+    .bill-modal-body { padding: 12px 12px 18px; }
+    .bill-modal-head { padding: 12px 12px 10px; }
+    /* 分配表 / 各队小计等只读表格：允许横向滚，别再压成竖排单字 */
+    .bm-sec { overflow-x: auto; }
+    .bm-table { min-width: 760px; }
+
+    /* --- 开关类按钮：窄容器里别把字压成竖排 --- */
+    .pay-opt, .view-switch, .mode-btn, .q-view, .page-tab { white-space: nowrap; }
+    .tax-info-btn { width: 32px; height: 32px; }
+
+    /* 人员卡头部：几组开关在窄屏竖排，别挤到卡片外面 */
+    .people-card-head .items-header { flex-wrap: wrap; gap: 8px; }
+    .people-card-head .items-header > div { flex: 1 1 100%; }
+
+    /* --- 税费条 / 说明文字收一档 --- */
+    .tax-chip { font-size: .74rem; padding: 5px 9px; }
+    .tax-info-popover { width: calc(100vw - 40px); max-width: none; }
+    .note { font-size: .74rem; }
+}
 </style>
   <link rel="stylesheet" href="../assets/site-nav.css?v=3">
 </head>
@@ -2144,10 +2341,12 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
             </div>
 
         <div class="people-card" id="resultCard" style="display: none;">
+            <div class="table-scroll">
             <table class="unified-table hide-delete" id="resultTable">
                 <thead><tr><th>人员</th><th style="width:110px;" class="num-th">权重</th><th style="width:26%;"><span data-icon="coins" data-color="#636e72" data-size="15"></span> 金币（万）</th><th style="width:24%;">¥ 人民币（元）</th><th style="width:56px; text-align:center; vertical-align:middle;"><label class="del-switch" title="显示 / 隐藏删除按钮"><input type="checkbox" id="deleteToggleH"><span class="del-switch-track"><span class="del-switch-knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M9.8 9.5 10.3 15.5"/><path d="M14.2 9.5 13.7 15.5"/></svg></span></span></label></th></tr></thead>
                 <tbody id="resultTableBody"></tbody>
             </table>
+            </div>
             <div class="add-person-wrap">
                 <button type="button" class="add-person-btn" id="addPersonBtn"><span data-icon="plus" data-color="#636e72"></span>添加人员</button>
                 <button type="button" class="btn btn-secondary" id="pastePeopleBtn" style="padding:6px 14px;"><span data-icon="userPlus" data-color="#636e72"></span>批量导入名单</button>
@@ -2218,10 +2417,12 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                 </div>
             </div>
             </div>
+            <div class="table-scroll">
             <table class="unified-table general-table hide-delete" id="generalTable">
                 <thead><tr><th style="width:110px;">成员</th><th style="width:100px;">职业</th><th>游戏角色名</th><th style="width:56px;" class="num-th">权重</th><th style="width:15%;" class="num-th">金币（万）</th><th class="paid-th">已领</th><th style="width:13%;" class="num-th">人民币（元）</th><th class="paid-th">已领</th><th style="width:56px; text-align:center; vertical-align:middle;"><label class="del-switch" title="显示 / 隐藏删除按钮"><input type="checkbox" id="deleteToggleG"><span class="del-switch-track"><span class="del-switch-knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M9.8 9.5 10.3 15.5"/><path d="M14.2 9.5 13.7 15.5"/></svg></span></span></label></th></tr></thead>
                 <tbody id="generalPeopleBody"></tbody>
             </table>
+            </div>
             <div class="list-actions">
                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                     <button type="button" class="add-person-btn" id="addGeneralPersonBtn"><span data-icon="plus" data-color="#636e72"></span>添加人员</button>
@@ -2242,10 +2443,12 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
             </div>
             <p class="fixed-hint">这里的固定金额会先从「均分」物品的总价里扣除，剩下的部分再按权重分给全员；「奶补」物品的收益只分给主教。</p>
             </div>
+            <div class="table-scroll">
             <table class="unified-table fixed-table hide-delete" id="fixedTable">
                 <thead><tr><th style="width:180px;">职业</th><th>游戏角色名</th><th style="width:14%;" class="num-th">固定金币（万）</th><th class="paid-th">已领</th><th style="width:13%;" class="num-th">固定人民币（元）</th><th class="paid-th">已领</th><th>备注</th><th style="width:56px; text-align:center; vertical-align:middle;"><label class="del-switch" title="显示 / 隐藏删除按钮"><input type="checkbox" id="deleteToggleF"><span class="del-switch-track"><span class="del-switch-knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M9.8 9.5 10.3 15.5"/><path d="M14.2 9.5 13.7 15.5"/></svg></span></span></label></th></tr></thead>
                 <tbody id="fixedPeopleBody"></tbody>
             </table>
+            </div>
             <div class="list-actions">
                 <button type="button" class="add-person-btn" id="addFixedPersonBtn"><span data-icon="plus" data-color="#636e72"></span>添加固定人员</button>
                 <button type="button" class="btn btn-danger small" id="clearFixedPeopleBtn">清空</button>

@@ -278,6 +278,28 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.9-1d',
+    date: '2026-12-13',
+    groups: [
+      {
+        type: 'bug', title: 'Bug 修复',
+        items: [
+          '线上账单查询列表不再显示测试账单（__TEST / __E2E / __PAGE 开头的），测试区照常可见，线上用户不会再被测试数据弄糊涂。'
+        ]
+      },
+      {
+        type: 'feature', title: '新功能',
+        items: [
+          '手机端适配：查询页和编辑页在窄屏下重新排版，顶部标题和按钮不再挤成一团，输入框字号加大到不会触发 iPhone 自动缩放。',
+          '编辑页物品表在手机上可以左右滑动查看全部列，物品 / 数量 / 金币 / 人民币四列始终可见。',
+          '编辑页工资人员表在手机上改成一张张卡片，名字、职业、权重、金币、人民币和「已领」勾选一屏看完；固定工资人员同样处理。',
+          '「截图并复制 / 修改目录 / 上传云端」操作栏在手机上固定在屏幕底部，滚到哪都点得到。',
+          '账单详情里的分配表在手机上可以左右滑动，不再被压成竖排单字。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.8-1d',
     date: '2026-12-12',
     groups: [
@@ -3602,6 +3624,17 @@ function syncFilterChips() {
 }
 
 /* ---------- 云端列表 ---------- */
+/* 测试账单（__TEST / __E2E / __PAGE）只在本地开发环境显示：
+   线上用户查询时默认被后端过滤掉，避免看到一堆测试数据。
+   判断依据是访问主机 —— 本地 / 私有网段算测试环境，正式域名算线上。
+   后端 bill_search / bill_lines 的 include_test 默认 false。 */
+const IS_DEV_HOST = (function () {
+  const h = (location.hostname || '').toLowerCase();
+  return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]' || h === '' ||
+    /^10\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) ||
+    /\.local$/.test(h);
+})();
+
 async function loadCloud(page) {
   if (ST.query.loading) return;
   ST.query.loading = true;
@@ -3618,7 +3651,8 @@ async function loadCloud(page) {
 
     const p = Object.assign(f, {
       limit: PAGE_SIZE,
-      offset: Math.max(0, (page - 1) * PAGE_SIZE)
+      offset: Math.max(0, (page - 1) * PAGE_SIZE),
+      include_test: IS_DEV_HOST
     });
     const fn = ST.query.view === 'bill' ? 'bill_search' : 'bill_lines';
     const res = await SB.rpc(fn, { p: p });
