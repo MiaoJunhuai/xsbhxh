@@ -9,6 +9,12 @@
     <link rel="icon" type="image/png" sizes="16x16" href="../assets/favicon-16.png">
     <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
     <link rel="manifest" href="../site.webmanifest">
+    <!-- 铭牌底图提前下载：否则 CSS background-image 要等渲染到铭牌才开始请求，先闪一下纯色 -->
+    <link rel="preload" as="image" href="../assets/np-bronze.png">
+    <link rel="preload" as="image" href="../assets/np-silver.png">
+    <link rel="preload" as="image" href="../assets/np-gold.png">
+    <link rel="preload" as="image" href="../assets/np-tungsten.png">
+    <link rel="preload" as="image" href="../assets/np-diamond.png">
     <script src="../assets/html2canvas.min.js"></script>
     <style>
         :root {
