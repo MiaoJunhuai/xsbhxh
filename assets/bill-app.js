@@ -107,6 +107,7 @@ function billDateMetaHtml(dateStr, updatedAt) {
 }
 
 let toastTimer = null;
+let bmLastScrollTop = 0;   // 手机详情面板上一次滚动位置，用来判断上滑 / 下滑
 function toast(msg, kind) {
   const el = $('billToast');
   if (!el) { if (kind === 'err') console.warn(msg); return; }
@@ -285,7 +286,7 @@ const CHANGELOG = [
         type: 'ux', title: '优化体验',
         items: [
           '账单查询页「查找角色名」右边加了清空按钮，点一下清掉并恢复全部账单（电脑和手机都有）。',
-          '手机打开账单详情：顶部信息重新排过，日期和图标按钮同一行、标题独占一行；关闭按钮改成红色并固定在右上角，往下翻也不会跑走。',
+          '手机打开账单详情：顶部信息重新排过，日期和图标按钮同一行、标题独占一行；关闭按钮改成红色 SVG 图标，往下翻时收起、往上翻才出现，不挡内容。',
           '手机物品表改成卡片，每件物品的金币、人民币、税额、状态、类型、交易税、单价计税都自带小标题，不用左右滑也能看全。',
           '手机分配表去掉职业和权重两列：点角色名看职业、点金额看权重；金币和人民币合成一格，缺哪项就只显示另一项；「找团长 / 找队长」「可领 / 待售」照旧显示。',
           '手机分配表的勾合并到最右：只有一项时直接点，两项都有时先弹确认单再勾，避免一次误点两项。',
@@ -2866,6 +2867,9 @@ async function openBill(id, opt) {
   modal.classList.add('is-open');
   const box = modal.querySelector('.bill-modal-box');
   if (box) box.scrollTop = 0;
+  bmLastScrollTop = 0;
+  const closeB = $('bmClose');
+  if (closeB) closeB.classList.remove('is-hidden');
 
   try {
     const d = await SB.rpc('bill_detail', { p_bill_id: id });
@@ -5971,6 +5975,20 @@ function bindEvents() {
   // 详情弹层关闭
   const closeBtn = $('bmClose');
   if (closeBtn) closeBtn.addEventListener('click', closeBill);
+  // 手机：往下滚时收起红色关闭按钮，往上滚才出现（桌面按钮在抬头里，不受影响）
+  const bmScrollBox = document.querySelector('#billModal .bill-modal-box');
+  if (bmScrollBox) {
+    bmScrollBox.addEventListener('scroll', () => {
+      if (!closeBtn) return;
+      if (!window.matchMedia || !window.matchMedia('(max-width: 620px)').matches) return;
+      const t = bmScrollBox.scrollTop;
+      if (Math.abs(t - bmLastScrollTop) < 6) return;
+      if (t <= 2) closeBtn.classList.remove('is-hidden');          // 回到顶部：一定显示
+      else if (t > bmLastScrollTop) closeBtn.classList.add('is-hidden');   // 往下滚：收起
+      else closeBtn.classList.remove('is-hidden');                 // 往上滚：出现
+      bmLastScrollTop = t;
+    }, { passive: true });
+  }
   const modal = $('billModal');
   if (modal) modal.addEventListener('click', ev => { if (ev.target === modal) closeBill(); });
   document.addEventListener('keydown', ev => {
