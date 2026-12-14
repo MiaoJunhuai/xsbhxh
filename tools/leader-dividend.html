@@ -927,24 +927,24 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 }
 /* 抬头：日期戳 ｜ 标题与团长 ｜ 操作 ｜ 关闭 —— 四列网格，层级固定 */
 .bill-modal-head {
-    display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto;
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "date main close";
     align-items: center; gap: 16px; padding: 15px 18px 14px;
     border-bottom: 1px solid #eef2f7; flex: none;
 }
 .bill-modal-head h3 { margin: 0; font-size: 1.12rem; font-weight: 700; color: #1e293b; line-height: 1.35; }
 /* 网格直接吃 .bm-head 的两个子元素，少一层容器 */
 .bm-head { display: contents; }
-/* 复制截图 / 复制链接：放在关闭按钮左边 */
-.bm-head-actions { flex: none; display: flex; align-items: center; gap: 8px; }
 /* 日期戳：左边一条竖线，像单据的日期栏，顶部与标题对齐 */
 .bm-head-date {
+    grid-area: date;
     width: 96px; padding: 2px 16px 2px 0; border-right: 1px solid #eef2f7;
     align-self: start;
     display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 3px;
 }
 .bm-head-date .q-bill-date-main { font-size: 1.04rem; }
 .bm-head-date .q-bill-date-sub { font-size: .68rem; }
-.bm-head-main { min-width: 0; }
+.bm-head-main { grid-area: main; min-width: 0; }
 /* 标题独占一行；上传时间降到团长信息下面，不再和标题抢位置 */
 .bm-head-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .bm-meta-row { margin-top: 4px; display: flex; align-items: center; gap: 8px; }
@@ -957,7 +957,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 }
 .bm-close svg { display: block; }
 .bm-close:hover { background: #eef2f7; color: #334155; }
-.bill-modal-head .bm-close { margin-left: 0; }
+.bill-modal-head .bm-close { grid-area: close; margin-left: 0; }
 /* 手机：金币和人民币都要给时，先在底部确认单里勾，避免一次点错两项 */
 .bm-pay-sheet {
     position: fixed; inset: 0; z-index: 9600;
@@ -1003,8 +1003,63 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .bm-facts .chip b { color: #2d3436; font-weight: 700; }
 .bm-facts .chip.ok { background: #ecfdf5; color: #15803d; border-color: #bbf7d0; }
 .bm-facts .chip.warn { background: #fffbeb; color: #b45309; border-color: #fde68a; }
-/* 操作条：按钮单独一行，靠右对齐 */
-.bm-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+/* 操作条：管理动作在左、复制/分享在右，中间用细线跟事实条分开 */
+.bm-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid #eef2f7; }
+.bm-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bm-tools-share { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.bm-acts:empty + .bm-tools-share { margin-left: 0; }
+.bm-tool-btn {
+    font: inherit; font-size: .78rem; font-weight: 600; line-height: 1;
+    height: 34px; padding: 0 12px; border-radius: 10px;
+    border: 1px solid #dbe2ec; background: #fff; color: #475569; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    white-space: nowrap;
+}
+.bm-tool-btn:hover { background: #f4f7fb; border-color: #c7d2e1; color: #334155; }
+.bm-tool-btn svg { width: 14px; height: 14px; flex: none; }
+.bm-tool-btn.is-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.bm-tool-btn.is-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #fff; }
+.bm-tool-btn.is-danger { color: var(--danger-text); border-color: #fecaca; }
+.bm-tool-btn.is-danger:hover { background: #fef2f2; border-color: #fca5a5; color: var(--danger-text); }
+.bm-tool-btn.is-on { background: #eef2ff; border-color: #c7d2fe; color: var(--primary); }
+.bm-tool-btn.is-guest { background: #f8fafc; border-color: #e2e8f0; color: #94a3b8; }
+.bm-tool-btn.is-guest:hover { background: #f8fafc; border-color: #e2e8f0; color: #94a3b8; }
+.bm-tool-btn.is-guest svg { opacity: .65; }
+.bm-act-short { display: none; }
+.bm-share .bm-share-lbl { display: inline; }
+/* 账单详情顶部：下次结账时间段（标题行：图标+标题+按钮 / 时间地点 / 状态+剩余时间） */
+.bm-checkin {
+    display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+    margin: 0 0 16px; padding: 12px 14px;
+    background: #f6f5ff; border: 1px solid #e4e1fb; border-radius: 12px;
+    color: #475569; font-size: .8rem;
+}
+.bm-checkin[hidden] { display: none; }
+.bm-checkin-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.bm-checkin-ico {
+    width: 30px; height: 30px; border-radius: 10px; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: #ebe8ff; color: #5a4bd1;
+}
+.bm-checkin-ico svg { width: 16px; height: 16px; }
+.bm-checkin-body { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding-left: 38px; }
+.bm-checkin-k { font-size: .95rem; line-height: 1.35; font-weight: 700; color: #1e293b; white-space: nowrap; }
+.bm-checkin-status {
+    display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px;
+    font-size: .68rem; font-weight: 600; line-height: 1.5; white-space: nowrap;
+}
+.bm-checkin-status.is-before { background: #e0f2fe; color: #075985; }
+.bm-checkin-status.is-now { background: #dcfce7; color: #166534; }
+.bm-checkin-status.is-after { background: #f1f5f9; color: #64748b; }
+.bm-checkin-aux { font-size: .74rem; color: #64748b; white-space: nowrap; }
+.bm-checkin-aux[hidden] { display: none; }
+.bm-checkin-state { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.bm-checkin-info { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.bm-checkin-when { font-weight: 700; color: #1e293b; font-variant-numeric: tabular-nums; }
+.bm-checkin-dot { color: #94a3b8; }
+.bm-checkin-place { color: #64748b; }
+.bm-checkin-empty { color: #94a3b8; }
+.bm-checkin-head .bm-tool-btn { flex: none; height: 30px; padding: 0 11px; font-size: .74rem; margin-left: auto; }
 .bill-modal-body { padding: 16px 18px 22px; overflow-y: auto; }
 
 .bm-sec { margin-bottom: 20px; }
@@ -1301,6 +1356,39 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .cert-textarea:focus { outline: none; border-color: #a99cf5; box-shadow: 0 0 0 3px rgba(108, 92, 231, .12); }
 .cert-actions { display: flex; gap: 8px; margin-top: 14px; }
 .cert-actions .btn { padding: 9px 22px; font-size: .85rem; }
+/* 设置团长信息里的「设置下次结账时间段」入口：只留一个按钮，点开再填 */
+.cert-checkin-btn { width: 100%; min-height: 42px; margin-top: 14px; justify-content: center; }
+.cert-checkin-btn svg { width: 16px; height: 16px; flex: none; }
+/* 下次结账时间段窗口：设置团长信息 / 账单详情共用这一个 */
+.checkin-modal { z-index: 9700; }
+.checkin-modal .cert-box { max-width: 440px; }
+.chk-field { margin-bottom: 14px; }
+.chk-field label, .chk-field .chk-label { display: block; margin-bottom: 6px; font-size: .8rem; font-weight: 600; color: #475569; }
+.chk-field label span { margin-left: 4px; font-size: .74rem; font-weight: 400; color: #94a3b8; }
+.chk-field .cert-textarea { width: 100%; }
+.chk-input { height: 44px; padding: 9px 12px; font-size: .86rem; }
+.chk-durs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chk-dur-select {
+    width: 84px; flex: 0 0 auto;
+    height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid #dde4ee;
+    background: #fff; color: #2d3436; font: inherit; font-size: .84rem;
+    min-width: 68px; cursor: pointer;
+}
+.chk-dur-select:focus { outline: none; border-color: #a99cf5; box-shadow: 0 0 0 3px rgba(108, 92, 231, .12); }
+.chk-dur-unit { font-size: .78rem; color: #64748b; }
+.chk-hint { margin: 2px 0 12px; font-size: .76rem; line-height: 1.6; color: #8792a2; }
+.chk-msg { margin: 0 0 10px; font-size: .78rem; color: var(--danger-text); }
+.chk-msg.is-warn { color: #b45309; }
+.chk-msg:empty { display: none; }
+.chk-save { width: 100%; height: 42px; font-size: .88rem; }
+.chk-cancel {
+    width: 100%; height: 36px; margin-top: 6px; border: 0; border-radius: 10px;
+    background: transparent; color: var(--danger-text); font: inherit;
+    font-size: .8rem; font-weight: 600; cursor: pointer;
+}
+.chk-cancel:hover { background: #fef2f2; }
+.chk-cancel.is-armed { background: #fee2e2; font-weight: 700; }
+.chk-cancel[hidden] { display: none; }
 
 .cert-card {
     background: #f8fafc; border: 1px solid #e8edf4; border-radius: 13px; padding: 14px; margin-bottom: 12px;
@@ -1500,11 +1588,6 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 
 /* 详情页分享按钮 */
 .bm-bar-push { flex: 1 1 auto; }
-.bm-share-btn {
-    background: #0d9488; border-color: #0d9488; color: #fff;
-    display: inline-flex; align-items: center; gap: 5px;
-}
-.bm-share-btn:hover { background: #0f766e; border-color: #0f766e; color: #fff; }
 
 /* 「上传云端」下面的备份提示 */
 .upload-hint {
@@ -2323,11 +2406,11 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     .bill-modal-body { padding: 12px 12px calc(24px + env(safe-area-inset-bottom)); overflow: visible; }
     /* 抬头：日期 + 操作按钮同一行；关闭按钮固定在右上角（红色），滚动也不走 */
     .bill-modal-head {
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr);
         grid-template-areas:
-            "date acts"
-            "main main";
-        gap: 6px 8px; padding: 11px 62px 10px 14px; align-items: center;
+            "date"
+            "main";
+        gap: 6px; padding: 11px 62px 10px 14px; align-items: center;
     }
     .bm-head-date {
         grid-area: date; width: auto; justify-self: start;
@@ -2338,13 +2421,19 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     .bm-head-date .q-bill-date-sub { font-size: .68rem; }
     .bm-head-main { grid-area: main; align-self: start; }
     .bill-modal-head h3 { font-size: 1.04rem; }
-    .bm-head-actions { grid-area: acts; justify-self: end; gap: 6px; }
-    /* 这片区域里的按钮只留图标：复制截图 / 复制链接（文字见 aria-label 与 title） */
-    .bm-head-actions .auth-mini {
-        width: 36px; height: 36px; min-height: 36px; padding: 0 !important;
-        gap: 0; font-size: 0; line-height: 0;
-    }
-    .bm-head-actions .auth-mini svg { width: 16px; height: 16px; }
+    /* 操作条：移动端缩短文案、复制按钮只留图标，按钮统一成一套 */
+    .bm-tools { gap: 6px; padding-top: 9px; }
+    .bm-acts { gap: 6px; }
+    .bm-tool-btn { height: 36px; padding: 0 10px; font-size: .74rem; gap: 4px; }
+    .bm-tool-btn .bm-act-full { display: none; }
+    .bm-tool-btn .bm-act-short { display: inline; }
+    .bm-tool-btn.bm-share { width: 36px; padding: 0; }
+    .bm-tool-btn.bm-share .bm-share-lbl { display: none; }
+    .bm-tool-btn.bm-share svg { width: 16px; height: 16px; }
+    .bm-checkin { gap: 6px; padding: 10px 11px; margin-bottom: 14px; }
+    .bm-checkin-head .bm-tool-btn { height: 32px; padding: 0 10px; }
+    .chk-durs { gap: 6px; }
+    .chk-dur-select { min-width: 64px; padding: 0 8px; }
     .bill-modal-head .bm-close {
         position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 12px; z-index: 9100;
         width: 40px; height: 40px; margin: 0;
@@ -6139,7 +6228,6 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                         </div>
                     </div>
                 </div>
-                <div class="bm-head-actions" id="bmHeadActions"></div>
                 <button type="button" class="bm-close" id="bmClose" title="关闭" aria-label="关闭账单详情"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
             </div>
             <div class="bm-bar" id="bmBar"></div>
@@ -6180,6 +6268,114 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                 <button type="button" class="bm-close" id="certClose">✕</button>
             </div>
             <div class="cert-body" id="certBody"></div>
+        </div>
+    </div>
+
+    <!-- ===== 下次结账时间段窗口：设置团长信息 / 账单详情共用这一个 ===== -->
+    <div class="cert-modal checkin-modal" id="checkinModal" aria-hidden="true">
+        <div class="cert-box" role="dialog" aria-modal="true" aria-labelledby="checkinTitle" tabindex="-1">
+            <div class="cert-head">
+                <h3 id="checkinTitle">设置下次结账时间段</h3>
+                <button type="button" class="bm-close" id="checkinClose" title="关闭" aria-label="关闭设置下次结账时间段窗口"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+            </div>
+            <div class="cert-body">
+                <div class="chk-field">
+                    <label for="checkinAt">开始时间</label>
+                    <input type="datetime-local" id="checkinAt" class="cert-textarea chk-input">
+                </div>
+                <div class="chk-field">
+                    <span class="chk-label" id="checkinDurLabel">持续时间</span>
+                    <div class="chk-durs" id="checkinDurGroup" role="group" aria-labelledby="checkinDurLabel">
+                        <select id="checkinDurHour" class="chk-dur-select" aria-label="持续时间的小时数">
+                            <option value="0">0</option>
+                            <option value="1" selected>1</option>
+                            <option value="2">2</option>
+                            <option value="3">3</option>
+                            <option value="4">4</option>
+                            <option value="5">5</option>
+                            <option value="6">6</option>
+                            <option value="7">7</option>
+                            <option value="8">8</option>
+                            <option value="9">9</option>
+                            <option value="10">10</option>
+                            <option value="11">11</option>
+                            <option value="12">12</option>
+                        </select>
+                        <span class="chk-dur-unit">小时</span>
+                        <select id="checkinDurMinute" class="chk-dur-select" aria-label="持续时间的分钟数">
+                            <option value="0" selected>0</option>
+                            <option value="1">1</option>
+                            <option value="2">2</option>
+                            <option value="3">3</option>
+                            <option value="4">4</option>
+                            <option value="5">5</option>
+                            <option value="6">6</option>
+                            <option value="7">7</option>
+                            <option value="8">8</option>
+                            <option value="9">9</option>
+                            <option value="10">10</option>
+                            <option value="11">11</option>
+                            <option value="12">12</option>
+                            <option value="13">13</option>
+                            <option value="14">14</option>
+                            <option value="15">15</option>
+                            <option value="16">16</option>
+                            <option value="17">17</option>
+                            <option value="18">18</option>
+                            <option value="19">19</option>
+                            <option value="20">20</option>
+                            <option value="21">21</option>
+                            <option value="22">22</option>
+                            <option value="23">23</option>
+                            <option value="24">24</option>
+                            <option value="25">25</option>
+                            <option value="26">26</option>
+                            <option value="27">27</option>
+                            <option value="28">28</option>
+                            <option value="29">29</option>
+                            <option value="30">30</option>
+                            <option value="31">31</option>
+                            <option value="32">32</option>
+                            <option value="33">33</option>
+                            <option value="34">34</option>
+                            <option value="35">35</option>
+                            <option value="36">36</option>
+                            <option value="37">37</option>
+                            <option value="38">38</option>
+                            <option value="39">39</option>
+                            <option value="40">40</option>
+                            <option value="41">41</option>
+                            <option value="42">42</option>
+                            <option value="43">43</option>
+                            <option value="44">44</option>
+                            <option value="45">45</option>
+                            <option value="46">46</option>
+                            <option value="47">47</option>
+                            <option value="48">48</option>
+                            <option value="49">49</option>
+                            <option value="50">50</option>
+                            <option value="51">51</option>
+                            <option value="52">52</option>
+                            <option value="53">53</option>
+                            <option value="54">54</option>
+                            <option value="55">55</option>
+                            <option value="56">56</option>
+                            <option value="57">57</option>
+                            <option value="58">58</option>
+                            <option value="59">59</option>
+                        </select>
+                        <span class="chk-dur-unit">分钟</span>
+                    </div>
+                </div>
+                <div class="chk-field">
+                    <label for="checkinPlace">地点<span>选填</span></label>
+                    <input type="text" id="checkinPlace" class="cert-textarea chk-input" maxlength="60" placeholder="例如 自由3线3洞门口" autocomplete="off">
+                </div>
+                <p class="chk-hint">保存后会通知关注你的人，这个时间段也会同步显示在你名下所有账单的详情里。</p>
+                <p class="chk-msg" id="checkinMsg" role="alert"></p>
+                <button type="button" class="btn chk-save" id="certSaveCheckin">保存并通知</button>
+                <button type="button" class="chk-cancel" id="certCancelCheckin" hidden>取消原定安排</button>
+            </div>
         </div>
     </div>
 

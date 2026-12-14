@@ -181,6 +181,7 @@ function closeUiModal() {
 function openUiModal(opts) {
   const m = $('uiModal');
   if (!m) return function () {};
+  hideAnchorTip();
   opts = opts || {};
 
   $('uiModalTitle').textContent = opts.title || '';
@@ -278,6 +279,28 @@ function openBugReport() {
  * 新的一版加在数组最前面（弹窗从最上面往下排），版本号和发布 commit 说明一致
  * ============================================================ */
 const CHANGELOG = [
+  {
+    version: 'v0.6.21-1d',
+    date: '2026-12-14',
+    groups: [
+      {
+        type: 'feature', title: '新功能',
+        items: [
+          '「下一波结账」升级成「下次结账时间段」：可以设置开始时间、持续时间和地点；详情里会显示未开始 / 团长正在结账 / 已结束和剩余时间，设置后会通知关注你的人，也可以取消，名下所有账单的详情同步显示。',
+          '设置团长信息和账单详情共用同一个设置窗口，认证团长从两处都可以设置、修改或取消下次结账时间段。'
+        ]
+      },
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '账单详情抬头和操作栏重排：编辑、历史版本、删除放在左边，复制截图、复制链接放在右边；编辑排在历史版本前面，抬头里不再塞按钮。',
+          '「下次结账时间段」做成真正的标题卡片：图标与标题对齐、标题字号加大，下面依次是时间地点、状态和剩余时间；没设置时显示「未安排」。',
+          '持续时间不再只有固定几档，改成小时和分钟两个原生选择器，5 分钟到 12 小时可以自由选；iPhone 上会调系统滚轮选择。',
+          '游客也能看到灰色的「关注结账」按钮，点一下会提示登录后才能关注；关注、复制截图 / 链接、保存或取消时间段等提示都改成贴着按钮的小气泡。'
+        ]
+      }
+    ]
+  },
   {
     version: 'v0.6.20-1d',
     date: '2026-12-14',
@@ -615,14 +638,36 @@ function openNotice(n) {
   const bills = Array.isArray(data.bills) ? data.bills : [];
   let when = '';
   if (data.checkin_at) {
-    const d = new Date(data.checkin_at);
-    if (!isNaN(d)) {
-      when = (d.getMonth() + 1) + '月' + d.getDate() + '日 ' +
-        pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    const start = new Date(data.checkin_at);
+    if (!isNaN(start)) {
+      const startTxt = (start.getMonth() + 1) + '月' + start.getDate() + '日 ' +
+        pad2(start.getHours()) + ':' + pad2(start.getMinutes());
+      const dur = Number(data.duration_min);
+      if (dur > 0) {
+        const end = new Date(start.getTime() + dur * 60000);
+        const sameDay = start.getFullYear() === end.getFullYear() &&
+          start.getMonth() === end.getMonth() && start.getDate() === end.getDate();
+        const endTxt = sameDay ? (pad2(end.getHours()) + ':' + pad2(end.getMinutes()))
+          : ((end.getMonth() + 1) + '月' + end.getDate() + '日 ' + pad2(end.getHours()) + ':' + pad2(end.getMinutes()));
+        when = startTxt + ' – ' + endTxt;
+      } else {
+        when = startTxt;
+      }
     }
   }
+  if (data.cancelled) {
+    openUiModal({
+      title: n.title || '信息',
+      body: '<p><b>' + ESC(data.leader_name || '团长') + '</b> 取消了原定的下次结账时间段。</p>' +
+        (when ? '<p class="ui-note" style="margin-top:6px;">原定：' + ESC(when) +
+          (data.place ? ' · ' + ESC(data.place) : '') + '</p>' : '') +
+        '<p class="ui-note" style="margin-top:10px;">' + ESC(shortTime(n.created_at)) + '</p>',
+      buttons: [{ label: '关闭', cls: 'btn btn-secondary' }]
+    });
+    return;
+  }
   const head = (data.leader_name || data.checkin_at || data.place)
-    ? '<p><b>' + ESC(data.leader_name || '团长') + '</b> 的结账安排：' +
+    ? '<p><b>' + ESC(data.leader_name || '团长') + '</b> 的下次结账时间段：' +
       ESC(when || '时间未填') + (data.place ? ' · ' + ESC(data.place) : '') + '</p>'
     : '';
 
@@ -2872,6 +2917,133 @@ async function saveAndUpload() {
 /* ============================================================
  * 9. 详情页
  * ============================================================ */
+const BM_CHECKIN_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M12 14v3l2 1"/></svg>';
+
+let detailCheckinState = null;
+
+function checkinDurationMin(c) {
+  const n = Number(c && c.duration_min);
+  return (n > 0) ? n : 60;
+}
+
+function checkinLeftText(ms) {
+  const mins = Math.floor(Math.max(0, ms) / 60000);
+  if (mins < 1) return '不到 1 分钟';
+  if (mins < 60) return mins + ' 分钟';
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h < 24) return h + ' 小时' + (m ? ' ' + m + ' 分钟' : '');
+  const d = Math.floor(h / 24);
+  const rh = h % 24;
+  return d + ' 天' + (rh ? ' ' + rh + ' 小时' : '');
+}
+
+function checkinStatusInfo(c, nowMs) {
+  if (!c || !c.checkin_at) return null;
+  const start = new Date(c.checkin_at).getTime();
+  if (isNaN(start)) return null;
+  const end = start + checkinDurationMin(c) * 60000;
+  const now = (typeof nowMs === 'number') ? nowMs : Date.now();
+  if (now < start) {
+    const t = checkinLeftText(start - now);
+    return { cls: 'is-before', label: '未开始',
+      aux: (t === '不到 1 分钟' ? '还有不到 1 分钟' : '还有 ' + t) + '开始' };
+  }
+  if (now < end) {
+    const t = checkinLeftText(end - now);
+    return { cls: 'is-now', label: '团长正在结账',
+      aux: (t === '不到 1 分钟' ? '还有不到 1 分钟' : '还有 ' + t) + '结束' };
+  }
+  return { cls: 'is-after', label: '已结束', aux: '' };
+}
+
+function checkinRangeText(c) {
+  const start = new Date(c && c.checkin_at);
+  if (isNaN(start)) return '';
+  const end = new Date(start.getTime() + checkinDurationMin(c) * 60000);
+  const day = d => (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK_CN[d.getDay()];
+  const hm = d => pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  const sameDay = start.getFullYear() === end.getFullYear() &&
+    start.getMonth() === end.getMonth() && start.getDate() === end.getDate();
+  return day(start) + ' ' + hm(start) + ' – ' + (sameDay ? hm(end) : day(end) + ' ' + hm(end));
+}
+
+/* 详情顶部：下次结账时间段。标题行（图标+标题+按钮）/ 时间地点 / 状态+剩余时间；
+ * 没设置过时显示「未安排」；只有账单主人（且已认证）有设置入口。 */
+function checkinStripHtml(d, c) {
+  const has = !!(c && c.checkin_at && !isNaN(new Date(c.checkin_at).getTime()));
+  const certified = (c && Object.prototype.hasOwnProperty.call(c, 'is_certified'))
+    ? !!c.is_certified : !!(d && d.owner_certified);
+  const canSet = !!(d && d.is_owner) && certified;
+  let state = '<span class="bm-checkin-state"><span class="bm-checkin-empty">未安排</span></span>';
+  let info = '';
+  if (has) {
+    const st = checkinStatusInfo(c) || { cls: 'is-before', label: '未开始', aux: '' };
+    const place = String(c.place || '').trim() || '地点待定';
+    state = '<span class="bm-checkin-state">' +
+      '<span class="bm-checkin-status ' + st.cls + '">' + ESC(st.label) + '</span>' +
+      '<span class="bm-checkin-aux"' + (st.aux ? '' : ' hidden') + '>' + ESC(st.aux || '') + '</span>' +
+      '</span>';
+    info = '<span class="bm-checkin-info">' +
+      '<span class="bm-checkin-when">' + ESC(checkinRangeText(c)) + '</span>' +
+      '<span class="bm-checkin-dot" aria-hidden="true">·</span>' +
+      '<span class="bm-checkin-place">' + ESC(place) + '</span>' +
+      '</span>';
+  }
+  const btn = canSet
+    ? '<button type="button" class="bm-tool-btn bm-checkin-btn" id="bmCheckinBtn" title="设置下次结账时间段" aria-label="' +
+      (has ? '修改下次结账时间段' : '设置下次结账时间段') + '">' + (has ? '修改' : '设置') + '</button>'
+    : '';
+  return '<span class="bm-checkin-head">' +
+      '<span class="bm-checkin-ico" aria-hidden="true">' + BM_CHECKIN_ICO + '</span>' +
+      '<span class="bm-checkin-k">下次结账时间段</span>' + btn +
+    '</span>' +
+    '<span class="bm-checkin-body">' + info + state + '</span>';
+}
+
+function paintDetailCheckin(d, c) {
+  const box = $('bmCheckin');
+  if (!box) return;
+  detailCheckinState = (c && c.checkin_at) ? c : null;
+  box.innerHTML = checkinStripHtml(d, c);
+  box.hidden = false;
+  const btn = box.querySelector('#bmCheckinBtn');
+  if (btn) btn.addEventListener('click', () => openCheckinModal(btn));
+}
+
+function loadDetailCheckin(d) {
+  const box = $('bmCheckin');
+  if (!box) return;
+  detailCheckinState = null;
+  if (!d || !d.owner_uid) { paintDetailCheckin(d, null); return; }
+  const billId = d.id;
+  SB.rpc('leader_get_checkin', { p_uid: d.owner_uid }).then(c => {
+    if (!ST.bill || ST.bill.id !== billId) return;
+    paintDetailCheckin(d, c);
+  }).catch(() => {
+    if (!ST.bill || ST.bill.id !== billId) return;
+    paintDetailCheckin(d, null);
+  });
+}
+
+function updateDetailCheckinStatus() {
+  if (!ST.bill || !detailCheckinState) return;
+  const box = $('bmCheckin');
+  if (!box) return;
+  const st = checkinStatusInfo(detailCheckinState);
+  if (!st) return;
+  const badge = box.querySelector('.bm-checkin-status');
+  if (badge) {
+    badge.className = 'bm-checkin-status ' + st.cls;
+    badge.textContent = st.label;
+  }
+  const aux = box.querySelector('.bm-checkin-aux');
+  if (aux) {
+    aux.textContent = st.aux || '';
+    aux.hidden = !st.aux;
+  }
+}
+
 function canEditTeam(bill, team) {
   if (!bill) return false;
   if (bill.is_owner) return true;
@@ -2892,6 +3064,7 @@ async function openBill(id, opt) {
   if (!modal) return;
   $('bmBody').innerHTML = '<div class="q-empty">正在打开账单…</div>';
   $('bmBar').innerHTML = '';
+  detailCheckinState = null;
   $('bmTitle').textContent = '账单';
   $('bmDate').textContent = '';
   $('bmUploaded').textContent = '';
@@ -2922,6 +3095,7 @@ function closeBill() {
   if (modal) modal.classList.remove('is-open');
   ST.bill = null;
   ST.sessCode = null;   // 队长模式只在这一次有效
+  detailCheckinState = null;
 }
 
 /* 历史版本：列出这张账单被覆盖过几次，可以挑一版导回编辑页 */
@@ -2993,9 +3167,10 @@ function billLink(id) {
 /* 复制截图：把整张账单截成 PNG 写进剪贴板 */
 async function copyBillImage(btn) {
   const box = document.querySelector('#billModal .bill-modal-box');
-  if (!box || typeof html2canvas !== 'function') { toast('截图组件没加载出来，刷新一下', 'err'); return; }
+  if (!box || typeof html2canvas !== 'function') { showAnchorTip(btn, '截图组件没加载出来，刷新一下', 'err'); return; }
 
-  busy(btn, true, '生成中…');
+  // 手机上复制按钮只剩 36px 图标，忙碌时别塞进「生成中…」把按钮撑破
+  busy(btn, true, window.matchMedia('(max-width: 620px)').matches ? '…' : '生成中…');
   const clone = box.cloneNode(true);
   try {
     clone.style.maxHeight = 'none';
@@ -3007,7 +3182,7 @@ async function copyBillImage(btn) {
     clone.style.width = box.offsetWidth + 'px';
     clone.style.boxShadow = 'none';
     // 截图里不要按钮、也不要「生成分享码」那段操作说明
-    clone.querySelectorAll('.bm-close, .bm-head-actions, .bm-bar, .bm-danger, .q-page, .bm-hint-share, .bm-sec-teamsum').forEach(el => el.remove());
+    clone.querySelectorAll('.bm-close, .bm-bar, .bm-danger, .q-page, .bm-hint-share, .bm-sec-teamsum, .bm-checkin-btn').forEach(el => el.remove());
     document.body.appendChild(clone);
 
     const canvas = await html2canvas(clone, {
@@ -3030,7 +3205,7 @@ async function copyBillImage(btn) {
     }
 
     if (copied) {
-      toast('账单截图已复制，直接粘到群里');
+      showAnchorTip(btn, '账单截图已复制，直接粘到群里');
     } else {
       const a = document.createElement('a');
       a.href = dataUrl;
@@ -3038,11 +3213,11 @@ async function copyBillImage(btn) {
       document.body.appendChild(a);
       a.click();
       a.remove();
-      toast('浏览器不让写剪贴板，截图已经下载了');
+      showAnchorTip(btn, '浏览器不让写剪贴板，截图已经下载了');
     }
   } catch (e) {
     console.error('[shot]', e);
-    toast('生成截图失败：' + (e.message || ''), 'err');
+    showAnchorTip(btn, '生成截图失败：' + (e.message || ''), 'err');
   } finally {
     if (clone.parentNode) clone.parentNode.removeChild(clone);
     busy(btn, false);
@@ -3132,18 +3307,6 @@ function renderBillDetail(d) {
     '</span>';
   bindWallLinks($('bmSub'));
 
-  if (d.owner_uid) {
-    SB.rpc('leader_get_checkin', { p_uid: d.owner_uid }).then(c => {
-      if (!c || !c.checkin_at) return;
-      const facts = document.querySelector('#bmBar .bm-facts');
-      if (!facts) return;
-      const span = document.createElement('span');
-      span.className = 'chip ok';
-      span.textContent = '下一波结账 ' + shortTime(c.checkin_at) + (c.place ? ' · ' + c.place : '');
-      facts.appendChild(span);
-    }).catch(() => {});
-  }
-
   // 数据条：状态 / 好评率 / 人数 / 总额 / 未结 —— 只放事实
   const facts = [];
   facts.push(statusPill(d));
@@ -3162,26 +3325,40 @@ function renderBillDetail(d) {
     }
   }
 
-  // 操作条：只放账单管理，右对齐；顺序按用户要求「历史版本 / 编辑 / 删除」
+  // 操作条：管理动作在左、复制/分享在右；按钮统一一套风格，图标用 SVG
+  const icoHistory = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>';
+  const icoEdit = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  const icoTrash = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+  const icoBell = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>';
+  const icoShot = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>';
+  const icoLink = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
   const acts = [];
   if (d.is_owner) {
-    acts.push('<button type="button" class="auth-mini" id="bmHistoryBtn" style="padding:5px 13px;" title="这张账单被覆盖过的旧版本，可以翻回去">历史版本</button>');
-    acts.push('<button type="button" class="auth-mini primary" id="bmEditBtn" style="padding:5px 13px;">编辑这张账单</button>');
-    acts.push('<button type="button" class="auth-mini" id="bmDeleteBtn" style="padding:5px 13px;">删除</button>');
+    acts.push('<button type="button" class="bm-tool-btn is-primary" id="bmEditBtn">' + icoEdit +
+      '<span class="bm-act-full">编辑这张账单</span><span class="bm-act-short">编辑</span></button>');
+    acts.push('<button type="button" class="bm-tool-btn" id="bmHistoryBtn" title="这张账单被覆盖过的旧版本，可以翻回去">' + icoHistory +
+      '<span class="bm-act-full">历史版本</span><span class="bm-act-short">历史</span></button>');
+    acts.push('<button type="button" class="bm-tool-btn is-danger" id="bmDeleteBtn" title="删除这张账单">' + icoTrash + '<span>删除</span></button>');
   }
-  if (Auth.isOn() && !d.is_owner) {
-    acts.push('<button type="button" class="auth-mini" id="bmFollowBtn" style="padding:5px 13px;">关注结账</button>');
+  if (!d.is_owner) {
+    const guest = !Auth.isOn();
+    acts.push('<button type="button" class="bm-tool-btn' + (guest ? ' is-guest' : '') + '" id="bmFollowBtn"' +
+      (guest ? ' aria-disabled="true"' : '') +
+      ' title="' + (guest ? '登录后才能关注结账' : '关注结账；团长安排结账时会提醒你') + '">' + icoBell +
+      '<span class="bm-act-full">关注结账</span><span class="bm-act-short">关注</span></button>');
   }
+  const shareBtns =
+    '<button type="button" class="bm-tool-btn bm-share" id="bmShotBtn" title="把整张账单截成图片复制到剪贴板" aria-label="复制截图">' + icoShot +
+      '<span class="bm-share-lbl">复制截图</span></button>' +
+    '<button type="button" class="bm-tool-btn bm-share" id="bmLinkBtn" title="复制这张账单的链接" aria-label="复制链接">' + icoLink +
+      '<span class="bm-share-lbl">复制链接</span></button>';
+
   $('bmBar').innerHTML =
     '<div class="bm-facts">' + facts.join('') + '</div>' +
-    '<div class="bm-acts">' + acts.join('') + '</div>';
-
-  // 复制截图 / 复制链接挪到抬头最右、关闭按钮左边
-  $('bmHeadActions').innerHTML =
-    '<button type="button" class="auth-mini bm-share-btn" id="bmShotBtn" title="把整张账单截成图片复制到剪贴板" aria-label="复制截图">' +
-      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>复制截图</button>' +
-    '<button type="button" class="auth-mini" id="bmLinkBtn" title="复制这张账单的链接" aria-label="复制链接">' +
-      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>复制链接</button>';
+    '<div class="bm-tools">' +
+      '<div class="bm-acts">' + acts.join('') + '</div>' +
+      '<div class="bm-tools-share">' + shareBtns + '</div>' +
+    '</div>';
 
   const editBtn = $('bmEditBtn');
   if (editBtn) editBtn.addEventListener('click', () => {
@@ -3207,30 +3384,47 @@ function renderBillDetail(d) {
     const name = (d.bill_name || '').trim();
     const text = '【' + (d.bill_date || '') + ' ' + (d.raid_type || '') +
       (name ? ' · ' + name : '') + '】' + billLink(d.id);
-    copyText(text).then(() => toast('账单链接已复制'))
-      .catch(() => prompt('复制这个链接：', text));
+    copyText(text).then(() => showAnchorTip(linkBtn, '账单链接已复制'))
+      .catch(() => openUiModal({
+        title: '复制链接',
+        body: '<p class="ui-note">浏览器不让自动复制，请手动复制下面这段：</p>' +
+          '<p class="ui-link-row"><code>' + ESC(text) + '</code></p>',
+        buttons: [{ label: '关闭', cls: 'btn btn-secondary' }]
+      }));
   });
 
   const followBtn = $('bmFollowBtn');
   if (followBtn) {
     let following = false;
     const paintFollow = () => {
-      followBtn.textContent = following ? '已关注 · 结账时提醒' : '关注结账';
-      followBtn.classList.toggle('primary', following);
+      const full = followBtn.querySelector('.bm-act-full');
+      const short = followBtn.querySelector('.bm-act-short');
+      if (full) full.textContent = following ? '已关注 · 结账时提醒' : '关注结账';
+      if (short) short.textContent = following ? '已关注' : '关注';
+      followBtn.classList.toggle('is-on', following);
+      followBtn.classList.remove('is-guest');
+      followBtn.removeAttribute('aria-disabled');
+      followBtn.title = following ? '已关注；团长安排结账时会提醒你' : '关注结账；团长安排结账时会提醒你';
     };
-    SB.rpc('bill_follow_info', { p_bill_id: d.id }).then(info => {
-      following = !!(info && info.following);
-      paintFollow();
-    }).catch(() => {});
+    if (Auth.isOn()) {
+      SB.rpc('bill_follow_info', { p_bill_id: d.id }).then(info => {
+        following = !!(info && info.following);
+        paintFollow();
+      }).catch(() => {});
+    }
     followBtn.addEventListener('click', async () => {
+      if (!Auth.isOn()) {
+        showAnchorTip(followBtn, '登录后才能关注结账', 'err');
+        return;
+      }
       followBtn.disabled = true;
       try {
         const r = await SB.rpc('bill_follow_set', { p_bill_id: d.id, p_follow: !following });
         following = !!(r && r.following);
         paintFollow();
-        toast(following ? '已关注，团长安排结账时会给你发信息' : '已取消关注');
+        showAnchorTip(followBtn, following ? '已关注，团长安排结账时会给你发信息' : '已取消关注');
       } catch (e) {
-        toast(e.message || '操作失败', 'err');
+        showAnchorTip(followBtn, e.message || '操作失败', 'err');
       } finally {
         followBtn.disabled = false;
       }
@@ -3246,13 +3440,13 @@ function renderBillDetail(d) {
         cbtn.classList.remove('is-copied');
         cbtn.innerHTML = orig;
       }, 1400);
-      toast('联系方式已复制：' + d.owner_contact);
     };
-    copyText(d.owner_contact).then(done).catch(() => prompt('联系方式：', d.owner_contact));
+    copyText(d.owner_contact).then(done).catch(() => showAnchorTip(cbtn, '复制失败，请长按联系方式手动复制', 'err'));
   });
 
   // 主体
   const html = [];
+  html.push('<div class="bm-checkin" id="bmCheckin" hidden></div>');
   html.push(renderItemsTable(d));
   html.push(renderTaxChips(d));
   html.push(renderMembersTable(d));
@@ -3262,6 +3456,7 @@ function renderBillDetail(d) {
   $('bmBody').innerHTML = html.join('');
   if (window.hydrateIcons) hydrateIcons($('bmBody'));
   bindDetailEvents(d);
+  loadDetailCheckin(d);
   loadBillReviews(d);
 }
 
@@ -5398,14 +5593,8 @@ async function renderCertBody() {
         '</div>' +
       '</div>' +
       '<div class="cert-actions"><button type="button" class="btn" id="certSaveContact">保存</button></div>' +
-      '<div class="cert-card" style="margin-top:14px;">' +
-        '<h4>下一波结账</h4>' +
-        '<p class="cert-tip" style="margin:0 0 8px;">设置后，关注了你账单的人会在「信息」里收到时间、地点和已可结账账单列表。5 分钟内只能改一次。</p>' +
-        '<input type="datetime-local" id="checkinAt" class="cert-textarea cert-input">' +
-        '<input type="text" id="checkinPlace" class="cert-textarea cert-input" maxlength="60" placeholder="在哪结账，例如自由3线3洞门口" autocomplete="off" style="margin-top:8px;">' +
-        '<div class="cert-actions" style="margin-top:8px;"><button type="button" class="btn" id="certSaveCheckin">保存并通知关注的人</button></div>' +
-        '<p class="cert-tip" id="checkinMsg" style="margin:6px 0 0;"></p>' +
-      '</div>' +
+      '<button type="button" class="btn btn-secondary cert-checkin-btn" id="certCheckinBtn" title="设置下次结账时间段">' +
+        BM_CHECKIN_ICO + '<span>设置下次结账时间段</span></button>' +
       '<div class="cert-card banner-wall-card">' +
         '<h4>我的锦旗墙</h4>' +
         '<div class="banner-wall" id="bannerWall"><div class="banner-wall-empty">正在读锦旗…</div></div>' +
@@ -5414,10 +5603,9 @@ async function renderCertBody() {
       '<div class="cert-card" style="margin-top:14px;"><h4>想改昵称？</h4><p class="cert-tip" style="margin:0;">去「账号」页改，一个月能改一次。</p></div>';
     const b = $('certSaveContact');
     if (b) b.addEventListener('click', saveContact);
-    loadCheckinForm();
+    const cb = $('certCheckinBtn');
+    if (cb) cb.addEventListener('click', () => openCheckinModal(cb));
     loadBannerWall();
-    const cb = $('certSaveCheckin');
-    if (cb) cb.addEventListener('click', () => saveCheckin(cb));
     return;
   }
 
@@ -5465,10 +5653,84 @@ async function renderCertBody() {
   if (b) b.addEventListener('click', submitCertApply);
 }
 
-async function loadCheckinForm() {
+/* 设置下次结账时间段：设置团长信息 和 账单详情 共用这一个窗口 */
+let checkinReturnFocus = null;
+let checkinCancelArmed = false;
+let checkinCancelTimer = null;
+
+function setCheckinDuration(min) {
+  const total = Math.max(0, Math.min(720, Number(min) || 60));
+  const hs = $('checkinDurHour');
+  const ms = $('checkinDurMinute');
+  if (hs) hs.value = String(Math.floor(total / 60));
+  if (ms) ms.value = String(total % 60);
+}
+
+function getCheckinDuration() {
+  const h = Number(($('checkinDurHour') || {}).value) || 0;
+  const m = Number(($('checkinDurMinute') || {}).value) || 0;
+  return h * 60 + m;
+}
+
+function resetCheckinCancel() {
+  checkinCancelArmed = false;
+  if (checkinCancelTimer) { clearTimeout(checkinCancelTimer); checkinCancelTimer = null; }
+  const btn = $('certCancelCheckin');
+  if (btn) {
+    btn.classList.remove('is-armed');
+    btn.textContent = '取消原定安排';
+  }
+}
+
+function showCheckinCancel(show) {
+  const btn = $('certCancelCheckin');
+  if (btn) btn.hidden = !show;
+  if (!show) resetCheckinCancel();
+}
+
+function openCheckinModal(trigger) {
+  const modal = $('checkinModal');
+  if (!modal) return;
+  hideAnchorTip();
+  if (!Auth.isOn()) {
+    if (trigger && trigger !== document.body) showAnchorTip(trigger, '请先登录', 'err');
+    else toast('请先登录', 'err');
+    return;
+  }
+  checkinReturnFocus = trigger || document.activeElement;
   const at = $('checkinAt');
   const place = $('checkinPlace');
   const msg = $('checkinMsg');
+  if (at) at.value = '';
+  if (place) place.value = '';
+  if (msg) { msg.textContent = ''; msg.classList.remove('is-warn'); }
+  setCheckinDuration(60);
+  showCheckinCancel(false);
+  modal.classList.add('is-open');
+  modal.setAttribute('aria-hidden', 'false');
+  const box = modal.querySelector('.cert-box');
+  if (box) {
+    try { box.focus({ preventScroll: true }); } catch (e) { try { box.focus(); } catch (e2) {} }
+  }
+  loadCheckinForm();
+}
+
+function closeCheckinModal() {
+  const modal = $('checkinModal');
+  if (!modal) return;
+  resetCheckinCancel();
+  modal.classList.remove('is-open');
+  modal.setAttribute('aria-hidden', 'true');
+  const target = checkinReturnFocus;
+  checkinReturnFocus = null;
+  if (target && target.isConnected) {
+    try { target.focus({ preventScroll: true }); } catch (e) { try { target.focus(); } catch (e2) {} }
+  }
+}
+
+async function loadCheckinForm() {
+  const at = $('checkinAt');
+  const place = $('checkinPlace');
   if (!at || !place) return;
   try {
     const d = await SB.rpc('leader_get_checkin', { p_uid: Auth.uid() });
@@ -5479,31 +5741,97 @@ async function loadCheckinForm() {
           'T' + pad2(dt.getHours()) + ':' + pad2(dt.getMinutes());
       }
       place.value = d.place || '';
-      if (msg) msg.textContent = '上次设置：' + shortTime(d.checkin_at) + (d.place ? ' · ' + d.place : '');
+      setCheckinDuration(d.duration_min || 60);
+      showCheckinCancel(true);
+    } else {
+      showCheckinCancel(false);
     }
-  } catch (e) { /* 没设置过就空着 */ }
+  } catch (e) { showCheckinCancel(false); }
+}
+
+async function clearCheckin(btn) {
+  const msg = $('checkinMsg');
+  if (msg) { msg.textContent = ''; msg.classList.remove('is-warn'); }
+  busy(btn, true, '取消中…');
+  try {
+    const r = await SB.rpc('leader_clear_checkin', {});
+    const n = (r && r.notified) || 0;
+    const trigger = checkinReturnFocus;
+    const tipMsg = n ? '已取消，通知了 ' + n + ' 位关注者' : '已取消';
+    closeCheckinModal();
+    if (trigger && trigger.isConnected && trigger !== document.body) {
+      showAnchorTip(trigger, tipMsg);
+    } else {
+      toast(tipMsg);
+    }
+    if (ST.bill) loadDetailCheckin(ST.bill);
+  } catch (e) {
+    if (msg) { msg.classList.remove('is-warn'); msg.textContent = e.message || '取消失败'; }
+  } finally {
+    busy(btn, false);
+  }
+}
+
+function onCheckinCancelClick(btn) {
+  const msg = $('checkinMsg');
+  if (!checkinCancelArmed) {
+    checkinCancelArmed = true;
+    btn.classList.add('is-armed');
+    btn.textContent = '再点一次确认取消';
+    if (msg) {
+      msg.classList.add('is-warn');
+      msg.textContent = '取消后会从所有账单的详情里移除，并通知关注你的人。';
+    }
+    if (checkinCancelTimer) clearTimeout(checkinCancelTimer);
+    checkinCancelTimer = setTimeout(() => {
+      resetCheckinCancel();
+      const m = $('checkinMsg');
+      if (m && /取消后会从所有账单/.test(m.textContent)) m.textContent = '';
+    }, 5000);
+    return;
+  }
+  resetCheckinCancel();
+  clearCheckin(btn);
 }
 
 async function saveCheckin(btn) {
   const at = $('checkinAt');
   const place = $('checkinPlace');
   const msg = $('checkinMsg');
-  if (!at || !at.value) { toast('先选一个结账时间', 'err'); return; }
+  if (!at || !at.value) {
+    if (msg) { msg.classList.remove('is-warn'); msg.textContent = '先选一个开始时间'; }
+    return;
+  }
   const when = new Date(at.value);
-  if (isNaN(when)) { toast('时间格式不对', 'err'); return; }
-
+  if (isNaN(when)) {
+    if (msg) { msg.classList.remove('is-warn'); msg.textContent = '时间格式不对'; }
+    return;
+  }
+  const duration = getCheckinDuration();
+  if (duration < 5 || duration > 720) {
+    if (msg) { msg.classList.remove('is-warn'); msg.textContent = '持续时间需要在 5 分钟到 12 小时之间'; }
+    return;
+  }
+  if (msg) { msg.textContent = ''; msg.classList.remove('is-warn'); }
   busy(btn, true, '保存中…');
   try {
     const r = await SB.rpc('leader_set_checkin', {
       p_at: when.toISOString(),
-      p_place: ((place && place.value) || '').trim()
+      p_place: ((place && place.value) || '').trim(),
+      p_duration_min: duration
     });
     const n = (r && r.notified) || 0;
-    if (msg) msg.textContent = '已保存' + (n ? '，通知了 ' + n + ' 位关注者' : '（目前还没有人关注你的账单）');
-    toast(n ? '结账安排已发布，已通知 ' + n + ' 位关注者' : '结账安排已保存，还没有人关注你的账单');
+    const trigger = checkinReturnFocus;
+    const tipMsg = n ? '已发布，通知了 ' + n + ' 位关注者' : '已保存，还没有人关注你';
+    closeCheckinModal();
+    if (trigger && trigger.isConnected && trigger !== document.body) {
+      showAnchorTip(trigger, tipMsg);
+    } else {
+      toast(tipMsg);
+    }
+    if (ST.bill) loadDetailCheckin(ST.bill);
   } catch (e) {
-    if (msg) msg.textContent = e.message || '保存失败';
-    toast(e.message || '保存失败', 'err');
+    if (msg) { msg.classList.remove('is-warn'); msg.textContent = e.message || '保存失败'; }
   } finally {
     busy(btn, false);
   }
@@ -5946,6 +6274,34 @@ function bindEvents() {
   if (pasteModalEl) pasteModalEl.addEventListener('click', ev => { if (ev.target === pasteModalEl) closePasteModal(); });
   const certModalEl = $('certModal');
   if (certModalEl) certModalEl.addEventListener('click', ev => { if (ev.target === certModalEl) closeCertModal(); });
+  const checkinClose = $('checkinClose');
+  if (checkinClose) checkinClose.addEventListener('click', closeCheckinModal);
+  const checkinModalEl = $('checkinModal');
+  if (checkinModalEl) checkinModalEl.addEventListener('click', ev => { if (ev.target === checkinModalEl) closeCheckinModal(); });
+  const checkinSaveBtn = $('certSaveCheckin');
+  if (checkinSaveBtn) checkinSaveBtn.addEventListener('click', () => saveCheckin(checkinSaveBtn));
+  const checkinCancelBtn = $('certCancelCheckin');
+  if (checkinCancelBtn) checkinCancelBtn.addEventListener('click', () => onCheckinCancelClick(checkinCancelBtn));
+  ['checkinDurHour', 'checkinDurMinute'].forEach(id => {
+    const el = $(id);
+    if (el) el.addEventListener('change', () => {
+      const m = $('checkinMsg');
+      if (m) { m.textContent = ''; m.classList.remove('is-warn'); }
+      resetCheckinCancel();
+    });
+  });
+  ['checkinAt', 'checkinPlace'].forEach(id => {
+    const el = $(id);
+    if (el) el.addEventListener('input', () => {
+      const m = $('checkinMsg');
+      if (m) { m.textContent = ''; m.classList.remove('is-warn'); }
+      resetCheckinCancel();
+    });
+  });
+  // 详情页顶部的时间段状态（未开始 / 正在结账 / 已结束）每 15 秒刷新一次
+  setInterval(() => {
+    if (ST.bill) updateDetailCheckinStatus();
+  }, 15000);
   const qrBtn = $('qRefreshBtn');
   if (qrBtn) qrBtn.addEventListener('click', refreshQuery);
   const pickBtn = $('qPickFolderBtn');
@@ -6037,6 +6393,11 @@ function bindEvents() {
   if (modal) modal.addEventListener('click', ev => { if (ev.target === modal) closeBill(); });
   document.addEventListener('keydown', ev => {
     if (ev.key !== 'Escape') return;
+    // 通用确认弹窗在最上层时，让它自己的 Esc 监听去关，别顺手把下面的详情也关了
+    const um = $('uiModal');
+    if (um && um.classList.contains('is-on')) return;
+    const ck = $('checkinModal');
+    if (ck && ck.classList.contains('is-open')) { closeCheckinModal(); return; }
     const am = $('authModal');
     if (am && am.classList.contains('is-open')) { closeAuth(); return; }
     const bm = $('billModal');
@@ -6188,6 +6549,7 @@ window.BillApp = {
   importLocal, exportToFolder, switchFolder, billFileName, shareCodeText, certCodeText, pickCode,
   isWorkSafe, loadCertState, openCertModal, openPasteModal, shareTeamToClipboard,
   loadCertList, saveContact, flashMemberRow,
+  openCheckinModal, closeCheckinModal,
   openNotice, openNoticeById, openBugReport, openBanner,
   openWall, loadBannerWall, refreshWall,
   state: ST, Store,
