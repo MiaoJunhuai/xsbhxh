@@ -378,5 +378,18 @@ html.has-site-nav body { padding-top: 60px !important; overflow-x: hidden; }
 }
 .xsb-verify-x:hover { background: rgba(59, 51, 39, .07); color: #3b3327; }
 
+/* ===== 人机验证窗口（site-nav.js 注入，全站共用） ===== */
+.xsb-cap-mask {
+  position: fixed; inset: 0; z-index: 100010; display: flex; align-items: center; justify-content: center;
+  padding: 12px; box-sizing: border-box; background: rgba(40, 32, 20, .42);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+.xsb-cap-card { max-width: 390px; padding: 24px 18px 18px; }
+.xsb-cap-box {
+  min-height: 74px; margin: 2px 0 8px; display: flex; align-items: center; justify-content: center;
+}
+.xsb-cap-loading { font-size: 12px; color: #8a7f70; }
+.xsb-cap-links { display: flex; justify-content: flex-end; gap: 14px; margin-top: 8px; }
+
 /* hidden 属性必须真的隐藏（.xsb-field 等 display 规则会盖掉 UA 默认值） */
 [hidden] { display: none !important; }

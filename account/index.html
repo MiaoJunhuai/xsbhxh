@@ -178,13 +178,13 @@
     .acct-back a { color: #8b7a5e; text-decoration: none; }
     .acct-back a:hover { color: #4e3e2b; }
 </style>
-  <link rel="stylesheet" href="../assets/site-nav.css?v=4">
+  <link rel="stylesheet" href="../assets/site-nav.css?v=5">
 </head>
 <body>
 <!-- ===== 全站导航：结构 / 样式 / 登录态都在 assets/site-nav.*，页面只留挂载点（G1） ===== -->
 <div id="site-nav" data-page="account"></div>
-<script src="../assets/auth-state.js?v=4"></script>
-<script src="../assets/site-nav.js?v=4"></script>
+<script src="../assets/auth-state.js?v=5"></script>
+<script src="../assets/site-nav.js?v=5"></script>
 
 
 
@@ -249,7 +249,7 @@
   var LB_URL = 'https://xjyovpninpfztldqoddj.supabase.co';
   var LB_KEY = 'sb_publishable_uDRHXpUMaX9Wa2WJrqefrA_cK27Qqxl';
 
-  // 登录状态（判断、续期、存删）统一在 assets/auth-state.js?v=4，这里只保留渲染用的快照
+  // 登录状态（判断、续期、存删）统一在 assets/auth-state.js?v=5，这里只保留渲染用的快照
   var AUTH = window.XSB_AUTH;
   var K_PID = 'xsbhxh_player_id_v1';
 
@@ -485,7 +485,7 @@
       .catch(function () {});
   }
 
-  // 令牌判断和续期都在 assets/auth-state.js?v=4，这里不再各写一份
+  // 令牌判断和续期都在 assets/auth-state.js?v=5，这里不再各写一份
   function render() {
     var state = AUTH.state();
     if (state === 'on') {
@@ -560,7 +560,7 @@
         return;
       }
 
-      var data = await authRequest('/auth/v1/token?grant_type=password', { email: email, password: pass });
+      var data = await AUTH.signInWithPassword(email, pass);
       if (!data || !data.access_token) throw new Error('登录没拿到登录状态，请稍后重试');
       saveAuth(data);
       var prof = await loadProfile();

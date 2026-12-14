@@ -280,6 +280,18 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.23-1d',
+    date: '2026-12-15',
+    groups: [
+      {
+        type: 'feature', title: '新功能',
+        items: [
+          '登录、注册、找回密码和重新发送验证码都增加了人机验证（Cloudflare Turnstile）；提交后先完成一次验证，再继续原来的操作。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.22-1d',
     date: '2026-12-15',
     groups: [
@@ -5295,7 +5307,9 @@ async function submitAuth() {
       return;
     }
 
-    const data = await SB.auth('/auth/v1/token?grant_type=password', { email: email, password: pass });
+    const data = (window.XSB_AUTH && typeof XSB_AUTH.signInWithPassword === 'function')
+      ? await XSB_AUTH.signInWithPassword(email, pass)
+      : await SB.auth('/auth/v1/token?grant_type=password', { email: email, password: pass });
     if (!data || !data.access_token) throw new Error('登录没拿到登录状态，请稍后重试');
     window.XSB_AUTH.save(data);
     finishAuthed('登录成功');

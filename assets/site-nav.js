@@ -397,7 +397,7 @@
           return;
         }
 
-        var data = await api('/auth/v1/token?grant_type=password', { email: email, password: pass });
+        var data = await A.signInWithPassword(email, pass);
         if (!data || !data.access_token) throw new Error('登录没拿到登录状态，请稍后重试');
         await finishLogin(data, false, '');
       } catch (e) {
@@ -835,6 +835,262 @@
     }
 
     window.XSB_EMAIL_VERIFY = { open: openVerify };
+  })();
+
+  /* ===== 人机验证：登录 / 注册 / 重发 / 找回共用 =====
+   * Cloudflare Turnstile（Managed 模式）；access token 由 Supabase 服务端校验。
+   * getToken(action) 返回 Promise<string>，用户取消/加载失败则 reject。 */
+  (function () {
+    var SITEKEY = '0x4AAAAAAGvfa_ZS6ZOtgNsX';
+    var SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+
+    var mask, card, boxEl, msgEl, retryEl, cancelEl, closeEl;
+    var active = null;
+    var scriptPromise = null;
+    var widgetId = null;
+    var seq = 0;
+    var prevFocus = null;
+    var prevOverflow = '';
+    var bodyLocked = false;
+
+    function err(message, code) {
+      var e = new Error(message);
+      e.code = code || 'captcha_failed';
+      return e;
+    }
+    function setMsg(text) {
+      if (!msgEl) return;
+      msgEl.textContent = text || '';
+      msgEl.className = 'xsb-verify-msg' + (text ? ' is-err' : '');
+    }
+    function clearRetry() {
+      if (retryEl) retryEl.hidden = true;
+    }
+    function setBoxLoading(text) {
+      if (!boxEl) return;
+      boxEl.innerHTML = '';
+      if (!text) return;
+      var s = document.createElement('span');
+      s.className = 'xsb-cap-loading';
+      s.textContent = text;
+      boxEl.appendChild(s);
+    }
+    function removeWidget() {
+      if (widgetId !== null && window.turnstile && typeof window.turnstile.remove === 'function') {
+        try { window.turnstile.remove(widgetId); } catch (e) {}
+      }
+      widgetId = null;
+      if (boxEl) boxEl.innerHTML = '';
+    }
+    function loadScript() {
+      if (window.turnstile && typeof window.turnstile.render === 'function') return Promise.resolve();
+      if (scriptPromise) return scriptPromise;
+      scriptPromise = new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = SCRIPT_SRC;
+        s.async = true;
+        s.onload = function () {
+          if (window.turnstile && typeof window.turnstile.render === 'function') {
+            resolve();
+          } else {
+            scriptPromise = null;
+            reject(err('人机验证组件没加载完整，刷新页面再试', 'captcha_load'));
+          }
+        };
+        s.onerror = function () {
+          scriptPromise = null;
+          reject(err('人机验证组件加载失败，检查网络后重试', 'captcha_load'));
+        };
+        document.head.appendChild(s);
+      });
+      return scriptPromise;
+    }
+
+    function closeModal() {
+      if (!mask) return;
+      removeWidget();
+      mask.hidden = true;
+      if (bodyLocked) {
+        document.body.style.overflow = prevOverflow;
+        bodyLocked = false;
+      }
+      var el = prevFocus;
+      prevFocus = null;
+      if (el && typeof el.focus === 'function' && el.offsetParent !== null) {
+        try { el.focus(); } catch (e) {}
+      }
+    }
+
+    function onSuccess(token, act) {
+      if (!active || active !== act) return;
+      if (!token) {
+        onWidgetError('empty', act, '人机验证没有返回结果，请重试');
+        return;
+      }
+      var a = active;
+      active = null;
+      closeModal();
+      a.resolve(token);
+    }
+
+    function onWidgetError(code, act, message) {
+      if (!active || active !== act) return;
+      if (window.console && code) {
+        try { console.warn('[人机验证] 错误代码', code); } catch (e) {}
+      }
+      setMsg(message || '人机验证没有走通，请点重试或取消');
+      if (retryEl) retryEl.hidden = false;
+    }
+
+    function start() {
+      if (!active || active.starting) return;
+      var act = active;
+      act.starting = true;
+      clearRetry();
+      setMsg('');
+      removeWidget();
+      setBoxLoading('正在加载人机验证…');
+      loadScript().then(function () {
+        if (!active || active !== act) return;
+        act.starting = false;
+        if (!window.turnstile || typeof window.turnstile.render !== 'function') {
+          onWidgetError('api', act, '人机验证组件没加载完整，刷新页面再试');
+          return;
+        }
+        try {
+          boxEl.innerHTML = '';
+          var rid = ++act.renderSeq;
+          widgetId = window.turnstile.render(boxEl, {
+            sitekey: SITEKEY,
+            action: act.action,
+            theme: 'light',
+            size: window.innerWidth < 360 ? 'compact' : 'flexible',
+            'response-field': false,
+            callback: function (token) {
+              if (!active || active !== act || act.renderSeq !== rid) return;
+              onSuccess(token, act);
+            },
+            'error-callback': function (code) {
+              if (!active || active !== act || act.renderSeq !== rid) return;
+              onWidgetError(code, act);
+            },
+            'expired-callback': function () {
+              if (!active || active !== act || act.renderSeq !== rid) return;
+              onWidgetError('expired', act, '验证已过期，请重试');
+            },
+            'timeout-callback': function () {
+              if (!active || active !== act || act.renderSeq !== rid) return;
+              onWidgetError('timeout', act, '验证超时，请重试');
+            }
+          });
+        } catch (e) {
+          act.starting = false;
+          onWidgetError('render', act, '人机验证没能启动，请点重试');
+          if (window.console) {
+            try { console.warn('[人机验证] render 失败', e); } catch (x) {}
+          }
+        }
+      }, function (e) {
+        if (!active || active !== act) return;
+        act.starting = false;
+        onWidgetError(e && e.code, act, (e && e.message) || '人机验证加载失败，检查网络后重试');
+      });
+    }
+
+    function cancel() {
+      if (!active) { closeModal(); return; }
+      var a = active;
+      active = null;
+      closeModal();
+      a.reject(err('已取消人机验证', 'captcha_cancelled'));
+    }
+
+    function build() {
+      mask = document.createElement('div');
+      mask.className = 'xsb-cap-mask';
+      mask.hidden = true;
+      mask.innerHTML =
+        '<div class="xsb-verify-card xsb-cap-card" role="dialog" aria-modal="true" aria-labelledby="xsbCapTitle">' +
+          '<button type="button" class="xsb-verify-x" id="xsbCapClose" aria-label="关闭" title="关闭">' +
+            '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' +
+          '</button>' +
+          '<h2 class="xsb-verify-title" id="xsbCapTitle">人机验证</h2>' +
+          '<p class="xsb-verify-sub">为了确认不是自动脚本，请先完成下面的验证；完成后会自动继续。</p>' +
+          '<div class="xsb-cap-box" id="xsbCapBox"></div>' +
+          '<p class="xsb-verify-msg" id="xsbCapMsg" role="alert" aria-live="polite"></p>' +
+          '<div class="xsb-cap-links">' +
+            '<button type="button" class="xsb-verify-link" id="xsbCapRetry" hidden>重试</button>' +
+            '<button type="button" class="xsb-verify-link" id="xsbCapCancel">取消</button>' +
+          '</div>' +
+          '<p class="xsb-verify-hint">如果一直不动，点取消后重新操作；验证由 Cloudflare Turnstile 提供。</p>' +
+        '</div>';
+      document.body.appendChild(mask);
+      card = mask.querySelector('.xsb-cap-card');
+      boxEl = mask.querySelector('#xsbCapBox');
+      msgEl = mask.querySelector('#xsbCapMsg');
+      retryEl = mask.querySelector('#xsbCapRetry');
+      cancelEl = mask.querySelector('#xsbCapCancel');
+      closeEl = mask.querySelector('#xsbCapClose');
+
+      closeEl.addEventListener('click', cancel);
+      cancelEl.addEventListener('click', cancel);
+      retryEl.addEventListener('click', function () { if (active) start(); });
+      mask.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (ev.target === mask) cancel();
+      });
+
+      // window capture：压住下面可能还开着的验证码弹窗 / 重设密码弹窗的 Esc、Tab 监听
+      window.addEventListener('keydown', function (ev) {
+        if (!mask || mask.hidden) return;
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          ev.stopPropagation();
+          ev.stopImmediatePropagation();
+          cancel();
+          return;
+        }
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        if (ev.key === 'Tab') {
+          var list = Array.prototype.slice.call(card.querySelectorAll('button:not([disabled]), iframe, [href], input:not([disabled])'))
+            .filter(function (el) { return el.offsetParent !== null; });
+          if (!list.length) return;
+          var first = list[0], last = list[list.length - 1];
+          if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+          else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+        }
+      }, true);
+    }
+
+    function getToken(action) {
+      if (active) return Promise.reject(err('正在验证，请稍候', 'captcha_busy'));
+      if (!mask) build();
+      return new Promise(function (resolve, reject) {
+        var act = {
+          seq: ++seq,
+          action: String(action || 'auth').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || 'auth',
+          resolve: resolve,
+          reject: reject,
+          starting: false,
+          renderSeq: 0
+        };
+        active = act;
+        prevFocus = document.activeElement;
+        prevOverflow = document.body.style.overflow;
+        bodyLocked = prevOverflow !== 'hidden';
+        if (bodyLocked) document.body.style.overflow = 'hidden';
+        clearRetry();
+        setMsg('');
+        mask.hidden = false;
+        if (closeEl) {
+          try { closeEl.focus(); } catch (e) {}
+        }
+        start();
+      });
+    }
+
+    window.XSB_CAPTCHA = { getToken: getToken };
   })();
 
   /* ===== 手机端子页面：向下滚隐藏、向上滚出现 =====

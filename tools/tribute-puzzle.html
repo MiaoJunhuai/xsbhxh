@@ -1417,13 +1417,13 @@
       .rank-btn { width: 100%; padding: .55rem .9rem; }
     }
   </style>
-  <link rel="stylesheet" href="../assets/site-nav.css?v=4">
+  <link rel="stylesheet" href="../assets/site-nav.css?v=5">
 </head>
 <body>
 <!-- ===== 全站导航：结构 / 样式 / 登录态都在 assets/site-nav.*，页面只留挂载点（G1） ===== -->
 <div id="site-nav" data-page="tools" data-theme="tribute"></div>
-<script src="../assets/auth-state.js?v=4"></script>
-<script src="../assets/site-nav.js?v=4"></script>
+<script src="../assets/auth-state.js?v=5"></script>
+<script src="../assets/site-nav.js?v=5"></script>
 
 <div class="game-container">
   <h1><span class="h1-emoji">🗿</span> 贤者贡品 · 四象祭坛 <span class="h1-emoji">🗿</span></h1>
@@ -2533,7 +2533,7 @@
 
     // ==================== 排行榜 ====================
     // ==================== 账号（邮箱收验证码和找回密码邮件）====================
-    // 判断「登没登录、令牌过没过期」的逻辑在 assets/auth-state.js?v=4（全站唯一一份）。
+    // 判断「登没登录、令牌过没过期」的逻辑在 assets/auth-state.js?v=5（全站唯一一份）。
     // 这里只保留渲染用的快照，状态一变由 onChange 同步过来。
     const AUTH = window.XSB_AUTH;
     const LB_SUBS_KEY = 'xsbhxh_subs';
@@ -2858,7 +2858,7 @@
               return;
             }
 
-            const data = await authRequest('/auth/v1/token?grant_type=password', { email: email, password: pass });
+            const data = await AUTH.signInWithPassword(email, pass);
             if (!data.access_token) throw new Error('登录没拿到登录状态，请稍后重试');
             saveAuth(data);
             renderAuthBar();
@@ -2912,7 +2912,7 @@
       return h;
     }
 
-    // 续期交给公共模块（assets/auth-state.js?v=4），这里不再自己拼请求
+    // 续期交给公共模块（assets/auth-state.js?v=5），这里不再自己拼请求
 
     // 读榜单。令牌过期时 PostgREST 会返回 401：
     // 先试着用 refresh_token 续期，续不上才丢掉令牌、改用匿名身份。

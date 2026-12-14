@@ -1,7 +1,7 @@
 /* ===== 全站登录状态：唯一一份判断逻辑 =====
  *
- * 这个文件只负责「读本地状态 / 判断令牌 / 续期 / 存删」，
- * 不碰任何页面的 DOM。页面长什么样，由各页面自己的脚本决定。
+ * 这个文件负责「读本地状态 / 判断令牌 / 续期 / 存删」和账号相关的认证接口；
+ * 不直接碰页面 DOM。人机验证弹窗在 site-nav.js 的 XSB_CAPTCHA 里，这里只向它要 token。
  *
  * 用法：
  *   XSB_AUTH.state()        'off' | 'on' | 'expired'
@@ -15,6 +15,10 @@
  *   XSB_AUTH.save(data)     把登录/续期接口返回的 data 写进本地
  *   XSB_AUTH.clear()        退出登录
  *   XSB_AUTH.onChange(fn)   状态变化时回调（save / refresh / clear 都会触发）
+ *
+ * 人机验证（2026-12-15）：
+ *   XSB_AUTH.signInWithPassword(email, password)     密码登录，会先弹人机验证
+ *   注册 / 重发验证码 / 找回密码也会先弹人机验证，再带 captcha_token 调接口
  *
  * 邮箱验证 / 找回密码（2026-12-15）：
  *   XSB_AUTH.emailSignUp(email, password, nickname)  注册；Confirm email 开启时返回里没有 session
@@ -218,6 +222,10 @@ window.XSB_AUTH = (function () {
 
   function errorKind(e) {
     var s = String(((e && e.code) || '') + ' ' + ((e && e.message) || '')).toLowerCase();
+    if (/captcha_cancelled/.test(s)) return 'captcha_cancelled';
+    if (/captcha_busy/.test(s)) return 'captcha_busy';
+    if (/captcha_unavailable/.test(s)) return 'captcha_unavailable';
+    if (/captcha_failed|captcha|turnstile|hcaptcha/.test(s)) return 'captcha_failed';
     if (/email.*not.*confirmed|email_not_confirmed/.test(s)) return 'email_not_confirmed';
     if (/session_not_found|session.*does not exist/.test(s)) return 'session_not_found';
     if (/invalid login credentials|invalid_credentials/.test(s)) return 'invalid_credentials';
@@ -234,6 +242,10 @@ window.XSB_AUTH = (function () {
 
   function errorText(e) {
     switch (errorKind(e)) {
+      case 'captcha_cancelled': return '已取消人机验证';
+      case 'captcha_busy': return '正在验证，请稍候';
+      case 'captcha_unavailable': return '人机验证组件没加载出来，刷新页面再试';
+      case 'captcha_failed': return '人机验证没通过，请重试';
       case 'email_not_confirmed': return '邮箱还没验证，请完成邮箱验证';
       case 'session_not_found': return '登录已过期，请重新登录';
       case 'invalid_credentials': return '邮箱或密码不对';
@@ -275,12 +287,39 @@ window.XSB_AUTH = (function () {
     return id;
   }
 
+  // 向 site-nav.js 的人机验证窗口要一个 Turnstile token；
+  // token 由 Supabase 服务端校验，前端只是为了把弹窗和请求串起来。
+  async function captchaToken(action) {
+    var cap = window.XSB_CAPTCHA;
+    if (!cap || typeof cap.getToken !== 'function') {
+      var e = new Error('人机验证组件还没加载好，刷新页面再试');
+      e.code = 'captcha_unavailable';
+      throw e;
+    }
+    return cap.getToken(action);
+  }
+
+  function withCaptcha(body, token) {
+    body = body || {};
+    body.gotrue_meta_security = { captcha_token: token };
+    return body;
+  }
+
+  async function signInWithPassword(email, password) {
+    var token = await captchaToken('login');
+    return request('POST', '/auth/v1/token?grant_type=password', withCaptcha({
+      email: email,
+      password: password
+    }, token));
+  }
+
   async function emailSignUp(email, password, nickname) {
-    return request('POST', '/auth/v1/signup', {
+    var token = await captchaToken('signup');
+    return request('POST', '/auth/v1/signup', withCaptcha({
       email: email,
       password: password,
       data: { nickname: nickname || '' }
-    });
+    }, token));
   }
 
   async function fetchUser(token) {
@@ -297,18 +336,19 @@ window.XSB_AUTH = (function () {
   }
 
   async function emailResend(email) {
-    return request('POST', '/auth/v1/resend', { email: email, type: 'signup' });
+    var token = await captchaToken('resend');
+    return request('POST', '/auth/v1/resend', withCaptcha({ email: email, type: 'signup' }, token));
   }
 
   async function emailRecover(email, redirectTo) {
+    var token = await captchaToken('recover');
     var path = '/auth/v1/recover';
     if (redirectTo) path += '?redirect_to=' + encodeURIComponent(redirectTo);
-    return request('POST', path, {
+    return request('POST', path, withCaptcha({
       email: email,
       code_challenge: null,
-      code_challenge_method: null,
-      gotrue_meta_security: {}
-    });
+      code_challenge_method: null
+    }, token));
   }
 
   async function emailUpdatePassword(token, password) {
@@ -345,6 +385,7 @@ window.XSB_AUTH = (function () {
     playerId: playerId,
     errorKind: errorKind,
     errorText: errorText,
+    signInWithPassword: signInWithPassword,
     emailSignUp: emailSignUp,
     emailVerify: emailVerify,
     emailResend: emailResend,
