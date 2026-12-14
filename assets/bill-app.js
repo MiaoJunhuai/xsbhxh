@@ -280,6 +280,18 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.24-1d',
+    date: '2026-12-15',
+    groups: [
+      {
+        type: 'bug', title: 'Bug 修复',
+        items: [
+          '修复结账工具所有按钮无反应、云端账单加载不出来、登录后仍显示游客的问题。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.23-1d',
     date: '2026-12-15',
     groups: [
