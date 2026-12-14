@@ -1191,6 +1191,24 @@
     }
     .auth-input[hidden] { display: none; }
     .auth-input:focus { border-color: #b8860b; box-shadow: 0 0 0 3px rgba(184, 134, 30, .16); }
+    .auth-code-row { display: flex; align-items: stretch; gap: .3rem; margin-bottom: .4rem; }
+    .auth-code-row[hidden] { display: none; }
+    .auth-code-row .auth-input { flex: 1; min-width: 0; width: auto; margin-bottom: 0; }
+    .auth-code-btn {
+      flex: none;
+      padding: 0 .5rem;
+      font-family: inherit;
+      font-size: .72rem;
+      font-weight: 600;
+      color: #96690a;
+      background: #fdf8ee;
+      border: 1px solid rgba(139, 110, 60, .45);
+      border-radius: .45rem;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .auth-code-btn:hover { border-color: #b8860b; color: #7a5204; }
+    .auth-code-btn:disabled { opacity: .55; cursor: default; }
     .auth-msg { min-height: 1em; margin-bottom: .35rem; font-size: .74rem; color: #7b6a50; }
     .auth-msg.is-err { color: #b0361e; }
     .auth-msg.is-ok { color: #2f6b46; }
@@ -1417,13 +1435,13 @@
       .rank-btn { width: 100%; padding: .55rem .9rem; }
     }
   </style>
-  <link rel="stylesheet" href="../assets/site-nav.css?v=5">
+  <link rel="stylesheet" href="../assets/site-nav.css?v=6">
 </head>
 <body>
 <!-- ===== 全站导航：结构 / 样式 / 登录态都在 assets/site-nav.*，页面只留挂载点（G1） ===== -->
 <div id="site-nav" data-page="tools" data-theme="tribute"></div>
-<script src="../assets/auth-state.js?v=5"></script>
-<script src="../assets/site-nav.js?v=5"></script>
+<script src="../assets/auth-state.js?v=6"></script>
+<script src="../assets/site-nav.js?v=6"></script>
 
 <div class="game-container">
   <h1><span class="h1-emoji">🗿</span> 贤者贡品 · 四象祭坛 <span class="h1-emoji">🗿</span></h1>
@@ -1538,6 +1556,10 @@
       </div>
       <input type="text" id="authNick" class="auth-input" placeholder="昵称（1~12 个字，全站通用）" maxlength="12" spellcheck="false" hidden>
       <input type="email" id="authEmail" class="auth-input" placeholder="邮箱" autocomplete="email" spellcheck="false">
+      <div class="auth-code-row" id="authCodeRow" hidden>
+        <input type="text" id="authCode" class="auth-input" placeholder="邮箱验证码" aria-label="邮箱验证码" inputmode="numeric" autocomplete="one-time-code" maxlength="10" spellcheck="false">
+        <button type="button" class="auth-code-btn" id="authSendCode">发送验证码</button>
+      </div>
       <input type="password" id="authPass" class="auth-input" placeholder="密码" autocomplete="current-password">
       <div class="auth-msg" id="authMsg"></div>
       <button type="button" class="auth-submit" id="authSubmit">登录</button>
@@ -2533,7 +2555,7 @@
 
     // ==================== 排行榜 ====================
     // ==================== 账号（邮箱收验证码和找回密码邮件）====================
-    // 判断「登没登录、令牌过没过期」的逻辑在 assets/auth-state.js?v=5（全站唯一一份）。
+    // 判断「登没登录、令牌过没过期」的逻辑在 assets/auth-state.js?v=6（全站唯一一份）。
     // 这里只保留渲染用的快照，状态一变由 onChange 同步过来。
     const AUTH = window.XSB_AUTH;
     const LB_SUBS_KEY = 'xsbhxh_subs';
@@ -2721,12 +2743,16 @@
       const logout = document.getElementById('authLogout');
       const modes = document.querySelectorAll('.auth-mode');
       const emailEl = document.getElementById('authEmail');
+      const codeRowEl = document.getElementById('authCodeRow');
+      const codeEl = document.getElementById('authCode');
+      const sendCodeEl = document.getElementById('authSendCode');
       const passEl = document.getElementById('authPass');
       const nickInEl = document.getElementById('authNick');
       const forgotEl = document.getElementById('authForgot');
       const msgEl = document.getElementById('authMsg');
       const submitEl = document.getElementById('authSubmit');
       let mode = 'login';
+      let signupFlow = null;
 
       function setMode(m) {
         mode = m === 'signup' ? 'signup' : 'login';
@@ -2737,6 +2763,7 @@
         if (forgotEl) forgotEl.hidden = mode !== 'login';
         if (submitEl) submitEl.textContent = mode === 'signup' ? '注册' : '登录';
         if (msgEl) { msgEl.textContent = ''; msgEl.className = 'auth-msg'; }
+        if (signupFlow) signupFlow.setSignup(mode === 'signup');
       }
 
       if (forgotEl) {
@@ -2791,34 +2818,34 @@
         }
       }
 
+      signupFlow = (window.XSB_SIGNUP && typeof window.XSB_SIGNUP.create === 'function') ? window.XSB_SIGNUP.create({
+        emailEl: emailEl, passwordEl: passEl, nicknameEl: nickInEl,
+        codeRowEl: codeRowEl, codeEl: codeEl, sendBtnEl: sendCodeEl, submitBtnEl: submitEl,
+        notify: function (text, kind) {
+          if (!msgEl) return;
+          msgEl.textContent = text || '';
+          msgEl.className = 'auth-msg' + (kind === 'ok' ? ' is-ok' : kind === 'err' ? ' is-err' : '');
+        },
+        submitLabel: function () { return mode === 'signup' ? '注册' : '登录'; },
+        onDone: function () { afterEmailVerified('注册成功'); }
+      }) : null;
+
       if (submitEl) {
         submitEl.addEventListener('click', async function () {
           if (submitEl.disabled) return;
           if (msgEl) { msgEl.textContent = ''; msgEl.className = 'auth-msg'; }
+          if (mode === 'signup') {
+            if (signupFlow) return signupFlow.submit();
+            if (msgEl) { msgEl.textContent = '注册模块还没加载出来，刷新页面再试'; msgEl.className = 'auth-msg is-err'; }
+            return;
+          }
           const email = (emailEl && emailEl.value ? emailEl.value : '').trim();
           const pass = (passEl && passEl.value) || '';
-          const isSignup = mode === 'signup';
-          // 注册时必须填昵称：它就是排行榜上显示的名字
-          const signupNick = (nickInEl && nickInEl.value ? nickInEl.value : '').trim();
-
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             if (msgEl) { msgEl.textContent = '邮箱格式不对'; msgEl.className = 'auth-msg is-err'; }
             return;
           }
-          if (isSignup) {
-            if (!signupNick) {
-              if (msgEl) { msgEl.textContent = '请填一个昵称，全站都会显示这个名字'; msgEl.className = 'auth-msg is-err'; }
-              return;
-            }
-            if (Array.from(signupNick).length > 12) {
-              if (msgEl) { msgEl.textContent = '昵称最多 12 个字'; msgEl.className = 'auth-msg is-err'; }
-              return;
-            }
-            if (!AUTH.passwordOk(pass)) {
-              if (msgEl) { msgEl.textContent = '密码要至少 10 位，并且同时包含大写字母、数字和符号'; msgEl.className = 'auth-msg is-err'; }
-              return;
-            }
-          } else if (!pass) {
+          if (!pass) {
             if (msgEl) { msgEl.textContent = '请输入密码'; msgEl.className = 'auth-msg is-err'; }
             return;
           }
@@ -2826,38 +2853,6 @@
           submitEl.disabled = true;
           submitEl.textContent = '处理中…';
           try {
-            if (isSignup) {
-              const sdata = await AUTH.emailSignUp(email, pass, signupNick);
-              if (sdata && sdata.access_token) {
-                // 兼容后台还没开 Confirm email：拿到登录态就直接完成注册
-                saveAuth(sdata);
-                renderAuthBar();
-                try {
-                  await createProfileAs(sdata.access_token, signupNick);
-                  liveNick = signupNick;
-                  liveNickFor = authUid || AUTH.uid() || '';
-                  renderAuthBar();
-                } catch (e) {
-                  if (msgEl) { msgEl.textContent = e.message || '昵称写不进去，登录后去账号页改一个吧'; msgEl.className = 'auth-msg is-err'; }
-                }
-                if (msgEl) { msgEl.textContent = '已登录，正在合并这台设备上的成绩…'; msgEl.className = 'auth-msg is-ok'; }
-                await claimRecords();
-                if (msgEl) { msgEl.textContent = '注册成功'; msgEl.className = 'auth-msg is-ok'; }
-                setTimeout(function () { if (form) form.hidden = true; }, 1400);
-              } else {
-                if (!window.XSB_EMAIL_VERIFY || typeof window.XSB_EMAIL_VERIFY.open !== 'function') {
-                  throw new Error('验证码窗口没加载出来，刷新页面再试');
-                }
-                window.XSB_EMAIL_VERIFY.open({
-                  email: email,
-                  sent: true,
-                  submitText: '完成注册',
-                  onVerified: function () { afterEmailVerified('注册成功'); }
-                });
-              }
-              return;
-            }
-
             const data = await AUTH.signInWithPassword(email, pass);
             if (!data.access_token) throw new Error('登录没拿到登录状态，请稍后重试');
             saveAuth(data);
@@ -2882,7 +2877,7 @@
           } catch (e) {
             const kind = AUTH.errorKind ? AUTH.errorKind(e) : '';
             const m = AUTH.errorText ? AUTH.errorText(e) : (e.message || '操作失败');
-            if (!isSignup && kind === 'email_not_confirmed' && window.XSB_EMAIL_VERIFY && typeof window.XSB_EMAIL_VERIFY.open === 'function') {
+            if (kind === 'email_not_confirmed' && window.XSB_EMAIL_VERIFY && typeof window.XSB_EMAIL_VERIFY.open === 'function') {
               if (msgEl) { msgEl.textContent = m; msgEl.className = 'auth-msg is-err'; }
               window.XSB_EMAIL_VERIFY.open({
                 email: email,
@@ -2896,7 +2891,7 @@
             }
           } finally {
             submitEl.disabled = false;
-            submitEl.textContent = mode === 'signup' ? '注册' : '登录';
+            submitEl.textContent = '登录';
           }
         });
       }
@@ -2912,7 +2907,7 @@
       return h;
     }
 
-    // 续期交给公共模块（assets/auth-state.js?v=5），这里不再自己拼请求
+    // 续期交给公共模块（assets/auth-state.js?v=6），这里不再自己拼请求
 
     // 读榜单。令牌过期时 PostgREST 会返回 401：
     // 先试着用 refresh_token 续期，续不上才丢掉令牌、改用匿名身份。

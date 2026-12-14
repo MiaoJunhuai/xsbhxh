@@ -255,7 +255,9 @@ html.has-site-nav body { padding-top: 60px !important; overflow-x: hidden; }
 .xsb-auth-pop {
   width: min(344px, calc(100vw - 24px));
   padding: 0 !important;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  max-height: calc(100vh - 96px);
   border-radius: 18px;
   border: 1px solid rgba(120,98,64,.16);
   box-shadow: 0 24px 64px rgba(40,32,20,.24);
@@ -306,6 +308,17 @@ html.has-site-nav body { padding-top: 60px !important; overflow-x: hidden; }
 .xsb-auth-hint { margin: 2px 0 8px; font-size: 10.5px; }
 .xsb-auth-msg { margin-bottom: 8px; font-size: 11.5px; }
 .xsb-auth-msg:not(:empty) { background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 6px 9px; }
+.xsb-auth-msg.is-ok { color: #2f6b46; background: #f0fdf4; border-color: #bbf7d0; }
+.xsb-code-row { display: flex; align-items: stretch; gap: 6px; margin-bottom: 9px; }
+.xsb-code-row[hidden] { display: none; }
+.xsb-code-row .xsb-field { flex: 1; min-width: 0; margin-bottom: 0; }
+.xsb-code-btn {
+  flex: none; height: 40px; padding: 0 10px; border: 1px solid #e3ddd3; border-radius: 10px;
+  background: #faf7f1; color: #6f6353; font-family: inherit; font-size: 11.5px; font-weight: 600;
+  white-space: nowrap; cursor: pointer;
+}
+.xsb-code-btn:hover { border-color: #8b7cf0; color: #5a4bd1; }
+.xsb-code-btn:disabled { opacity: .55; cursor: default; }
 .xsb-auth-submit {
   height: 40px; border-radius: 10px;
   background: linear-gradient(135deg,#7c6cf0,#5a4bd1);

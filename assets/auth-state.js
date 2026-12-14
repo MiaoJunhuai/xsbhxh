@@ -20,6 +20,10 @@
  *   XSB_AUTH.signInWithPassword(email, password)     密码登录，会先弹人机验证
  *   注册 / 重发验证码 / 找回密码也会先弹人机验证，再带 captcha_token 调接口
  *
+ * 注册（2026-12-15 改版：验证码直接放在注册表单里）：
+ *   XSB_AUTH.signupStart(email)                      点「发送验证码」时先用随机强密码建未验证账号，发验证码
+ *   XSB_AUTH.signupFinish(session, password, nickname, state)  验证码通过后设用户密码、建昵称资料、保存登录态
+ *
  * 邮箱验证 / 找回密码（2026-12-15）：
  *   XSB_AUTH.emailSignUp(email, password, nickname)  注册；Confirm email 开启时返回里没有 session
  *   XSB_AUTH.emailVerify(email, code)                提交注册邮箱验证码，成功返回带 access_token 的数据
@@ -322,6 +326,54 @@ window.XSB_AUTH = (function () {
     }, token));
   }
 
+  function randomStrongPassword() {
+    var bytes = new Uint8Array(16);
+    var i;
+    try {
+      if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+      else for (i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    } catch (e) {
+      for (i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    var hex = '';
+    for (i = 0; i < bytes.length; i++) hex += ('0' + bytes[i].toString(16)).slice(-2);
+    return 'Xsb@' + hex;
+  }
+
+  // 注册第一步：表单里的「发送验证码」。
+  // Supabase 的 signup 必须同时带密码，所以先用临时随机强密码建未验证账号；
+  // 最后点「注册」时由 signupFinish() 把密码改成用户填的。
+  async function signupStart(email) {
+    return emailSignUp(email, randomStrongPassword(), '');
+  }
+
+  async function signupFinish(session, password, nickname, state) {
+    if (!session || !session.access_token) {
+      var e0 = new Error('验证成功但没拿到登录状态，请刷新后再试');
+      e0.code = 'signup_session_missing';
+      throw e0;
+    }
+    state = state || {};
+    if (!state.passwordSet || state.passwordFor !== password) {
+      try {
+        await emailUpdatePassword(session.access_token, password);
+      } catch (e) {
+        try { e.signupStep = 'password'; } catch (x) {}
+        throw e;
+      }
+      state.passwordSet = true;
+      state.passwordFor = password;
+    }
+    try {
+      await rpcAs('create_profile', { p_nick: nickname, p_player: playerId() }, session.access_token);
+    } catch (e) {
+      try { e.signupStep = 'profile'; } catch (x) {}
+      throw e;
+    }
+    save(session);
+    return session;
+  }
+
   async function fetchUser(token) {
     return request('GET', '/auth/v1/user', null, token);
   }
@@ -386,6 +438,8 @@ window.XSB_AUTH = (function () {
     errorKind: errorKind,
     errorText: errorText,
     signInWithPassword: signInWithPassword,
+    signupStart: signupStart,
+    signupFinish: signupFinish,
     emailSignUp: emailSignUp,
     emailVerify: emailVerify,
     emailResend: emailResend,

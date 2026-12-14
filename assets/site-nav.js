@@ -45,6 +45,7 @@
     account: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
     mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
     lock: '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    code: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/>',
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>'
   };
 
@@ -101,6 +102,13 @@
                 '<span class="xsb-field-ico">' + svg(ICONS.mail) + '</span>' +
                 '<input id="xsbNavEmail" class="xsb-input" type="text" name="xsb-nav-account" placeholder="邮箱" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">' +
               '</label>' +
+              '<div class="xsb-code-row" id="xsbCodeRow" hidden>' +
+                '<label class="xsb-field">' +
+                  '<span class="xsb-field-ico">' + svg(ICONS.code) + '</span>' +
+                  '<input id="xsbNavCode" class="xsb-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="邮箱验证码" aria-label="邮箱验证码" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+                '</label>' +
+                '<button type="button" class="xsb-code-btn" id="xsbNavSendCode">发送验证码</button>' +
+              '</div>' +
               '<label class="xsb-field" id="xsbNickField" hidden>' +
                 '<span class="xsb-field-ico">' + svg(ICONS.account) + '</span>' +
                 '<input id="xsbNavNick" class="xsb-input" type="text" placeholder="昵称（全站通用，1~12 个字）" maxlength="12" autocomplete="off" spellcheck="false">' +
@@ -170,6 +178,9 @@
     var msgEl = navEl.querySelector('#xsbNavMsg');
     var nickEl = navEl.querySelector('#xsbNavNick');
     var emailEl = navEl.querySelector('#xsbNavEmail');
+    var codeRowEl = navEl.querySelector('#xsbCodeRow');
+    var codeEl = navEl.querySelector('#xsbNavCode');
+    var sendCodeEl = navEl.querySelector('#xsbNavSendCode');
     var passEl = navEl.querySelector('#xsbNavPass');
     var submitEl = navEl.querySelector('#xsbNavSubmit');
     var pwHintEl = navEl.querySelector('#xsbPwHint');
@@ -181,6 +192,22 @@
     var mode = 'login';
     var lastUnreadAt = 0;
     var authBusy = false;
+
+    var signupFlow = (window.XSB_SIGNUP && typeof window.XSB_SIGNUP.create === 'function') ? window.XSB_SIGNUP.create({
+      emailEl: emailEl, passwordEl: passEl, nicknameEl: nickEl,
+      codeRowEl: codeRowEl, codeEl: codeEl, sendBtnEl: sendCodeEl, submitBtnEl: submitEl,
+      notify: function (text, kind) {
+        if (!msgEl) return;
+        msgEl.textContent = text || '';
+        msgEl.className = 'xsb-auth-msg' + (kind === 'ok' ? ' is-ok' : kind === 'err' ? ' is-err' : '');
+      },
+      submitLabel: function () { return mode === 'signup' ? '注册' : '登录'; },
+      onDone: function () {
+        closePops();
+        loadUnread(true);
+        loadNickname();
+      }
+    }) : null;
 
     function esc(s) {
       return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -289,6 +316,7 @@
       if (signupFoot) signupFoot.hidden = mode !== 'signup';
       if (submitEl) submitEl.textContent = mode === 'signup' ? '注册' : '登录';
       if (msgEl) { msgEl.textContent = ''; msgEl.className = 'xsb-auth-msg'; }
+      if (signupFlow) signupFlow.setSignup(mode === 'signup');
     }
 
     function showMsg(m) {
@@ -356,47 +384,20 @@
 
     async function submit() {
       if (!submitEl || authBusy) return;
+      if (mode === 'signup') {
+        if (signupFlow) return signupFlow.submit();
+        return showMsg('注册模块还没加载出来，刷新页面再试');
+      }
       var email = (emailEl.value || '').trim();
       var pass = passEl.value || '';
-      var nick = (nickEl.value || '').trim();
-      var isSignup = mode === 'signup';
 
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showMsg('邮箱格式不对');
-      if (isSignup) {
-        if (!nick) return showMsg('请填一个昵称，全站都会显示这个名字');
-        if (Array.from(nick).length > 12) return showMsg('昵称最多 12 个字');
-        if (!pwOk(pass)) return showMsg('密码要至少 10 位，并且同时有大写字母、数字和符号');
-      } else if (!pass) {
-        return showMsg('请输入密码');
-      }
+      if (!pass) return showMsg('请输入密码');
 
       authBusy = true;
       submitEl.disabled = true;
       submitEl.textContent = '处理中…';
       try {
-        if (isSignup) {
-          var sdata = await A.emailSignUp(email, pass, nick);
-          if (sdata && sdata.access_token) {
-            // 兼容后台还没开 Confirm email：拿到登录态就直接完成注册
-            await finishLogin(sdata, true, nick);
-          } else {
-            var verify = window.XSB_EMAIL_VERIFY;
-            if (!verify || typeof verify.open !== 'function') throw new Error('验证码窗口没加载出来，刷新页面再试');
-            verify.open({
-              email: email,
-              sent: true,
-              submitText: '完成注册',
-              onVerified: function () {
-                // A.save 由验证码窗口完成，这里只关浮窗并刷新导航
-                closePops();
-                loadUnread(true);
-                loadNickname();
-              }
-            });
-          }
-          return;
-        }
-
         var data = await A.signInWithPassword(email, pass);
         if (!data || !data.access_token) throw new Error('登录没拿到登录状态，请稍后重试');
         await finishLogin(data, false, '');
@@ -421,7 +422,7 @@
       } finally {
         authBusy = false;
         submitEl.disabled = false;
-        submitEl.textContent = isSignup ? '注册' : '登录';
+        submitEl.textContent = '登录';
       }
     }
 
@@ -539,16 +540,324 @@
     return true;
   }
 
+  /* ===== 注册表单里的邮箱验证码（全站共用） =====
+   * 注册不再弹「验证码窗口」：验证码填在邮箱下面，先点「发送验证码」。
+   * Supabase 的 signup 必须带密码，所以发送时先用 auth-state 里的临时随机密码
+   * 建未验证账号并发码；最后点「注册」时验证码通过，再设用户密码、建昵称资料。
+   * 只有「发送验证码 / 重新发送」会过人机验证；最终注册不会再发信。 */
+  window.XSB_SIGNUP = (function () {
+    var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    function create(opts) {
+      opts = opts || {};
+      var A = window.XSB_AUTH || null;
+      var emailEl = opts.emailEl || null;
+      var passwordEl = opts.passwordEl || null;
+      var nicknameEl = opts.nicknameEl || null;
+      var codeRowEl = opts.codeRowEl || null;
+      var codeEl = opts.codeEl || null;
+      var sendBtnEl = opts.sendBtnEl || null;
+      var submitBtnEl = opts.submitBtnEl || null;
+      var notify = (typeof opts.notify === 'function') ? opts.notify : function () {};
+      var onDone = (typeof opts.onDone === 'function') ? opts.onDone : function () {};
+      var submitLabel = (typeof opts.submitLabel === 'function') ? opts.submitLabel : function () { return '注册'; };
+
+      var active = false;
+      var seq = 0;
+      var timer = null;
+      var cooldown = 0;
+      var state = fresh();
+
+      function fresh() {
+        return {
+          email: '',
+          requested: false,
+          codeSent: false,
+          noCode: false,
+          session: null,
+          verified: false,
+          finish: null,
+          busy: false,
+          sendBusy: false
+        };
+      }
+      function read(kind) {
+        if (kind === 'email') return emailEl ? String(emailEl.value || '').trim() : '';
+        if (kind === 'password') return passwordEl ? String(passwordEl.value || '') : '';
+        if (kind === 'nick') return nicknameEl ? String(nicknameEl.value || '').trim() : '';
+        if (kind === 'code') return codeEl ? String(codeEl.value || '').replace(/\s+/g, '') : '';
+        return '';
+      }
+      function focus(el) {
+        if (!el || typeof el.focus !== 'function') return;
+        try { el.focus(); } catch (e) {}
+      }
+      function errorText(e) {
+        if (A && typeof A.errorText === 'function') {
+          var t = A.errorText(e);
+          if (t) return t;
+        }
+        return (e && e.message) || '操作失败';
+      }
+      function stopTimer() {
+        if (timer) { clearInterval(timer); timer = null; }
+      }
+      function paintSend() {
+        if (!sendBtnEl) return;
+        if (state.sendBusy) {
+          sendBtnEl.disabled = true;
+          sendBtnEl.textContent = '发送中…';
+          return;
+        }
+        if (state.session) {
+          sendBtnEl.disabled = true;
+          sendBtnEl.textContent = state.noCode ? '无需验证码' : '已验证';
+          return;
+        }
+        if (cooldown > 0) {
+          sendBtnEl.disabled = true;
+          sendBtnEl.textContent = '重新发送（' + cooldown + 's）';
+          return;
+        }
+        sendBtnEl.disabled = false;
+        sendBtnEl.textContent = state.requested ? '重新发送验证码' : '发送验证码';
+      }
+      function startCountdown(sec, token) {
+        stopTimer();
+        cooldown = sec;
+        paintSend();
+        timer = setInterval(function () {
+          if (seq !== token) return;
+          cooldown--;
+          if (cooldown <= 0) {
+            cooldown = 0;
+            stopTimer();
+            paintSend();
+          } else {
+            paintSend();
+          }
+        }, 1000);
+      }
+      function reset() {
+        seq++;
+        stopTimer();
+        cooldown = 0;
+        state = fresh();
+        if (codeRowEl) codeRowEl.hidden = !active;
+        if (codeEl) {
+          codeEl.value = '';
+          codeEl.disabled = false;
+        }
+        if (submitBtnEl) {
+          submitBtnEl.disabled = false;
+          submitBtnEl.textContent = submitLabel();
+        }
+        paintSend();
+        notify('', '');
+      }
+      function setSignup(on) {
+        on = !!on;
+        if (codeRowEl) codeRowEl.hidden = !on;
+        if (on === active) return;
+        active = on;
+        reset();
+      }
+      function finishSuccess(session) {
+        stopTimer();
+        cooldown = 0;
+        seq++;
+        state = fresh();
+        if (codeEl) { codeEl.value = ''; codeEl.disabled = false; }
+        if (submitBtnEl) {
+          submitBtnEl.disabled = false;
+          submitBtnEl.textContent = submitLabel();
+        }
+        paintSend();
+        notify('', '');
+        try { onDone(session); } catch (e) {
+          try { console.warn('[注册] 完成后的页面刷新出错', e); } catch (x) {}
+        }
+      }
+
+      async function send() {
+        if (!active || !A || state.busy) return;
+        var email = read('email');
+        if (!EMAIL_RE.test(email)) {
+          notify('邮箱格式不对', 'err');
+          focus(emailEl);
+          return;
+        }
+        if (state.email && state.email !== email) reset();
+        var tokenSeq = seq;
+        var first = !(state.email === email && state.requested);
+        state.busy = true;
+        state.sendBusy = true;
+        if (submitBtnEl) submitBtnEl.disabled = true;
+        notify('', '');
+        paintSend();
+        try {
+          var data = first ? await A.signupStart(email) : await A.emailResend(email);
+          if (seq !== tokenSeq) return;
+          state.email = email;
+          state.requested = true;
+          if (first && data && data.access_token) {
+            // Confirm email 被关掉时 signup 会直接给登录态；这种情况不用验证码。
+            state.session = data;
+            state.noCode = true;
+            state.codeSent = false;
+            if (codeEl) { codeEl.disabled = true; codeEl.value = ''; }
+            state.busy = false;
+            state.sendBusy = false;
+            if (submitBtnEl) submitBtnEl.disabled = false;
+            paintSend();
+            notify('当前无需验证码，直接注册即可', 'ok');
+            return;
+          }
+          state.codeSent = true;
+          if (codeEl) codeEl.disabled = false;
+          state.busy = false;
+          state.sendBusy = false;
+          if (submitBtnEl) submitBtnEl.disabled = false;
+          startCountdown(60, tokenSeq);
+          notify(first ? '验证码已发送，请查收邮箱' : '验证码已重新发送', 'ok');
+          focus(codeEl);
+        } catch (e) {
+          if (seq !== tokenSeq) return;
+          state.busy = false;
+          state.sendBusy = false;
+          if (submitBtnEl) submitBtnEl.disabled = false;
+          paintSend();
+          notify(errorText(e), 'err');
+        } finally {
+          if (seq === tokenSeq && state.busy) {
+            state.busy = false;
+            state.sendBusy = false;
+            if (submitBtnEl) submitBtnEl.disabled = false;
+            paintSend();
+          }
+        }
+      }
+
+      async function submit() {
+        if (!active || !A || state.busy) return;
+        var email = read('email');
+        var password = read('password');
+        var nickname = read('nick');
+
+        if (!EMAIL_RE.test(email)) {
+          notify('邮箱格式不对', 'err');
+          focus(emailEl);
+          return;
+        }
+        if (!nickname) {
+          notify('请填一个昵称，全站都会显示这个名字', 'err');
+          focus(nicknameEl);
+          return;
+        }
+        if (Array.from(nickname).length > 12) {
+          notify('昵称最多 12 个字', 'err');
+          focus(nicknameEl);
+          return;
+        }
+        if (!A.passwordOk(password)) {
+          notify('密码要至少 10 位，并且同时包含大写字母、数字和符号', 'err');
+          focus(passwordEl);
+          return;
+        }
+        if (state.email && state.email !== email) reset();
+        if (!state.session) {
+          if (!state.requested || !state.codeSent || state.email !== email) {
+            notify('请先点「发送验证码」获取邮箱验证码', 'err');
+            focus(sendBtnEl || emailEl);
+            return;
+          }
+          var code = read('code');
+          if (!/^\d{4,10}$/.test(code)) {
+            notify('请输入邮件里的数字验证码', 'err');
+            focus(codeEl);
+            return;
+          }
+        }
+
+        notify('', '');
+        var tokenSeq = seq;
+        state.busy = true;
+        if (submitBtnEl) {
+          submitBtnEl.disabled = true;
+          submitBtnEl.textContent = '处理中…';
+        }
+        if (sendBtnEl) sendBtnEl.disabled = true;
+        try {
+          if (!state.session) {
+            var data = await A.emailVerify(email, code);
+            if (seq !== tokenSeq) return;
+            if (!data || !data.access_token) throw new Error('验证成功但没拿到登录状态，请刷新后再试');
+            state.session = data;
+            state.verified = true;
+            if (codeEl) codeEl.disabled = true;
+            paintSend();
+          }
+          if (!state.finish) state.finish = {};
+          var session = await A.signupFinish(state.session, password, nickname, state.finish);
+          if (seq !== tokenSeq) return;
+          finishSuccess(session);
+        } catch (e) {
+          if (seq !== tokenSeq) return;
+          state.busy = false;
+          if (submitBtnEl) {
+            submitBtnEl.disabled = false;
+            submitBtnEl.textContent = submitLabel();
+          }
+          paintSend();
+          notify(errorText(e), 'err');
+          if (e && e.signupStep === 'profile') focus(nicknameEl);
+          else if (e && e.signupStep === 'password') focus(passwordEl);
+          else if (A.errorKind && /^(invalid_otp|otp_expired)$/.test(A.errorKind(e) || '')) focus(codeEl);
+        }
+      }
+
+      if (sendBtnEl) {
+        sendBtnEl.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          send();
+        });
+      }
+      if (codeEl) {
+        codeEl.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            submit();
+          }
+        });
+      }
+      if (emailEl) {
+        emailEl.addEventListener('input', function () {
+          if (state.email && read('email') !== state.email) reset();
+        });
+      }
+      if (codeRowEl) codeRowEl.hidden = true;
+      paintSend();
+
+      return {
+        setSignup: setSignup,
+        reset: reset,
+        sendCode: send,
+        submit: submit
+      };
+    }
+
+    return { create: create };
+  })();
+
   if (!initAuth()) {
     // 页面把 auth-state.js 放在底部时，等它加载完再补画一次
     window.addEventListener('load', function () { initAuth(); });
   }
 
-  /* ===== 注册邮箱验证码窗口（全站共用） =====
-   * 注册表单提交后，服务器开了 Confirm email 就不会给登录态；这时打开这个窗口收 6~8 位验证码。
+  /* ===== 邮箱验证码窗口（全站共用） =====
+   * 2026-12-15 起注册表单已经内嵌验证码和倒计时，这里只处理登录时遇到「邮箱还没验证」的情况：
+   * 登录返回 email_not_confirmed 时打开，sent:false，让用户点「重新发送验证码」，验证通过后改名并登录。
    * 验证通过 → 用临时令牌 create_profile → A.save(session) → 关窗 → 页面回调 onVerified。
-   * 页面回调里不要再 save / create_profile，只做本页自己的刷新。
-   * 登录遇到「邮箱还没验证」也能打开：sent:false，让用户点「重新发送验证码」。
    */
   (function () {
     var mask = null, card = null, codeWrap = null, codeEl = null, nickWrap = null,

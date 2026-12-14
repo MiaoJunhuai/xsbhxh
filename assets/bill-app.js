@@ -288,6 +288,12 @@ const CHANGELOG = [
         items: [
           '修复结账工具所有按钮无反应、云端账单加载不出来、登录后仍显示游客的问题。'
         ]
+      },
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '注册表单改版：邮箱下面直接填验证码，点「发送验证码」后按钮显示 60 秒倒计时；验证码、昵称、密码填好直接点注册，不再弹单独的验证码窗口（账号页、导航登录浮窗、结账工具登录弹层、贡品页四个入口同步）。'
+        ]
       }
     ]
   },
@@ -5188,6 +5194,7 @@ function lineCardHtml(r) {
  * 11. 登录 / 注册
  * ============================================================ */
 let authMode = 'login';
+let signupFlow = null;
 
 function pwCheck(pw) {
   pw = pw || '';
@@ -5245,6 +5252,7 @@ function openAuth(mode) {
   $('auMsg').textContent = '';
   $('auMsg').className = 'auth-msg';
   updatePwHint();
+  if (signupFlow) signupFlow.setSignup(authMode === 'signup');
   modal.classList.add('is-open');
   setTimeout(() => { try { $('auEmail').focus(); } catch (e) {} }, 60);
 }
@@ -5272,7 +5280,6 @@ function getPlayerId() {
 async function submitAuth() {
   const email = ($('auEmail').value || '').trim();
   const pass = $('auPass').value || '';
-  const nick = ($('auNick').value || '').trim();
   const msg = $('auMsg');
   const btn = $('auSubmit');
   const isSignup = authMode === 'signup';
@@ -5280,45 +5287,16 @@ async function submitAuth() {
   if (btn && btn.disabled) return;
   const fail = (m) => { msg.textContent = m; msg.className = 'auth-msg is-err'; };
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('邮箱格式不对');
   if (isSignup) {
-    if (!nick) return fail('请填一个昵称，全站都会显示这个名字');
-    if (Array.from(nick).length > 12) return fail('昵称最多 12 个字');
-    if (!pwCheck(pass).ok) return fail('密码要至少 10 位，并且同时有大写字母、数字和符号');
-  } else if (!pass) {
-    return fail('请输入密码');
+    if (signupFlow) return signupFlow.submit();
+    return fail('注册模块还没加载出来，刷新页面再试');
   }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('邮箱格式不对');
+  if (!pass) return fail('请输入密码');
 
   busy(btn, true, '处理中…');
   try {
-    if (isSignup) {
-      const sdata = (window.XSB_AUTH && typeof XSB_AUTH.emailSignUp === 'function')
-        ? await XSB_AUTH.emailSignUp(email, pass, nick)
-        : await SB.auth('/auth/v1/signup', { email: email, password: pass });
-      if (sdata && sdata.access_token) {
-        // 兼容后台还没开 Confirm email：直接拿到登录态就按老流程完成
-        window.XSB_AUTH.save(sdata);
-        try {
-          await SB.rpc('create_profile', { p_nick: nick, p_player: getPlayerId() });
-        } catch (e) {
-          msg.textContent = '账号建好了，但昵称没写进去（' + (e.message || '') + '），可以稍后在账号页补';
-          msg.className = 'auth-msg is-err';
-        }
-        finishAuthed('注册成功，可以上传账单了');
-        return;
-      }
-      if (!window.XSB_EMAIL_VERIFY || typeof window.XSB_EMAIL_VERIFY.open !== 'function') {
-        throw new Error('验证码窗口没加载出来，刷新页面再试');
-      }
-      window.XSB_EMAIL_VERIFY.open({
-        email: email,
-        sent: true,
-        submitText: '完成注册',
-        onVerified: function () { finishAuthed('注册成功，可以上传账单了'); }
-      });
-      return;
-    }
-
     const data = (window.XSB_AUTH && typeof XSB_AUTH.signInWithPassword === 'function')
       ? await XSB_AUTH.signInWithPassword(email, pass)
       : await SB.auth('/auth/v1/token?grant_type=password', { email: email, password: pass });
@@ -6280,6 +6258,18 @@ function bindEvents() {
   });
   const auPass = $('auPass');
   if (auPass) auPass.addEventListener('input', updatePwHint);
+  signupFlow = (window.XSB_SIGNUP && typeof window.XSB_SIGNUP.create === 'function') ? window.XSB_SIGNUP.create({
+    emailEl: $('auEmail'), passwordEl: $('auPass'), nicknameEl: $('auNick'),
+    codeRowEl: $('auCodeRow'), codeEl: $('auCode'), sendBtnEl: $('auSendCode'), submitBtnEl: $('auSubmit'),
+    notify: function (text, kind) {
+      const m = $('auMsg');
+      if (!m) return;
+      m.textContent = text || '';
+      m.className = 'auth-msg' + (kind === 'ok' ? ' is-ok' : kind === 'err' ? ' is-err' : '');
+    },
+    submitLabel: function () { return authMode === 'signup' ? '注册' : '登录'; },
+    onDone: function () { finishAuthed('注册成功，可以上传账单了'); }
+  }) : null;
   ['auEmail', 'auPass', 'auNick'].forEach(id => {
     const el = $(id);
     if (el) el.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); submitAuth(); } });

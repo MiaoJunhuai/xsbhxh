@@ -81,6 +81,29 @@
       border-color: #b8860b;
       box-shadow: 0 0 0 3px rgba(184, 134, 30, .16);
     }
+    .acct-code-row {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .acct-code-row[hidden] { display: none; }
+    .acct-code-row .acct-input { flex: 1; min-width: 0; width: auto; margin-bottom: 0; }
+    .acct-code-btn {
+      flex: none;
+      padding: 0 13px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #96690a;
+      background: #fdf8ee;
+      border: 1px solid rgba(139, 110, 60, .35);
+      border-radius: 10px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .acct-code-btn:hover { border-color: #b8860b; color: #7a5204; }
+    .acct-code-btn:disabled { opacity: .55; cursor: default; }
     .acct-msg { min-height: 1.2em; margin-bottom: 10px; font-size: 12.5px; color: #7b6a50; }
     .acct-msg.is-err { color: #b0361e; }
     .acct-msg.is-ok { color: #2f6b46; }
@@ -178,13 +201,13 @@
     .acct-back a { color: #8b7a5e; text-decoration: none; }
     .acct-back a:hover { color: #4e3e2b; }
 </style>
-  <link rel="stylesheet" href="../assets/site-nav.css?v=5">
+  <link rel="stylesheet" href="../assets/site-nav.css?v=6">
 </head>
 <body>
 <!-- ===== 全站导航：结构 / 样式 / 登录态都在 assets/site-nav.*，页面只留挂载点（G1） ===== -->
 <div id="site-nav" data-page="account"></div>
-<script src="../assets/auth-state.js?v=5"></script>
-<script src="../assets/site-nav.js?v=5"></script>
+<script src="../assets/auth-state.js?v=6"></script>
+<script src="../assets/site-nav.js?v=6"></script>
 
 
 
@@ -202,6 +225,10 @@
         </div>
         <input type="text" id="acctNick" class="acct-input" placeholder="昵称（1~12 个字，全站通用）" maxlength="12" spellcheck="false" hidden>
         <input type="email" id="acctEmail" class="acct-input" placeholder="邮箱" autocomplete="email" spellcheck="false">
+        <div class="acct-code-row" id="acctCodeRow" hidden>
+          <input type="text" id="acctCode" class="acct-input" placeholder="邮箱验证码" aria-label="邮箱验证码" inputmode="numeric" autocomplete="one-time-code" maxlength="10" spellcheck="false">
+          <button type="button" class="acct-code-btn" id="acctSendCode">发送验证码</button>
+        </div>
         <input type="password" id="acctPass" class="acct-input" placeholder="密码" autocomplete="current-password">
         <div class="acct-msg" id="acctMsg"></div>
         <button type="button" class="acct-submit" id="acctSubmit">登录</button>
@@ -249,7 +276,7 @@
   var LB_URL = 'https://xjyovpninpfztldqoddj.supabase.co';
   var LB_KEY = 'sb_publishable_uDRHXpUMaX9Wa2WJrqefrA_cK27Qqxl';
 
-  // 登录状态（判断、续期、存删）统一在 assets/auth-state.js?v=5，这里只保留渲染用的快照
+  // 登录状态（判断、续期、存删）统一在 assets/auth-state.js?v=6，这里只保留渲染用的快照
   var AUTH = window.XSB_AUTH;
   var K_PID = 'xsbhxh_player_id_v1';
 
@@ -360,6 +387,9 @@
 
   var msgEl = document.getElementById('acctMsg');
   var emailEl = document.getElementById('acctEmail');
+  var codeRowEl = document.getElementById('acctCodeRow');
+  var codeEl = document.getElementById('acctCode');
+  var sendCodeEl = document.getElementById('acctSendCode');
   var passEl = document.getElementById('acctPass');
   var nickEl = document.getElementById('acctNick');
   var submitEl = document.getElementById('acctSubmit');
@@ -372,6 +402,7 @@
   var forgotBackEl = document.getElementById('acctForgotBack');
   var authBusy = false;
   var forgotBusy = false;
+  var signupFlow = null;
   var guestView = document.getElementById('viewGuest');
   var userView = document.getElementById('viewUser');
   var whoEl = document.getElementById('acctWho');
@@ -408,6 +439,7 @@
     }
     if (submitEl) submitEl.textContent = mode === 'signup' ? '注册' : '登录';
     setMsg('');
+    if (signupFlow) signupFlow.setSignup(mode === 'signup');
   }
 
   function setForgotMsg(text, cls) {
@@ -485,7 +517,7 @@
       .catch(function () {});
   }
 
-  // 令牌判断和续期都在 assets/auth-state.js?v=5，这里不再各写一份
+  // 令牌判断和续期都在 assets/auth-state.js?v=6，这里不再各写一份
   function render() {
     var state = AUTH.state();
     if (state === 'on') {
@@ -512,54 +544,21 @@
   submitEl.addEventListener('click', async function () {
     if (authBusy) return;
     setMsg('');
+    if (mode === 'signup') {
+      if (!signupFlow) { setMsg('注册模块还没加载出来，刷新页面再试', 'is-err'); return; }
+      await signupFlow.submit();
+      return;
+    }
     var email = (emailEl.value || '').trim();
     var pass = passEl.value || '';
-    var nick = (nickEl && nickEl.value ? nickEl.value : '').trim();
-    var isSignup = mode === 'signup';
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setMsg('邮箱格式不对', 'is-err'); return; }
-    if (isSignup) {
-      if (!nick) { setMsg('请填一个昵称，全站都会显示这个名字', 'is-err'); return; }
-      if (Array.from(nick).length > 12) { setMsg('昵称最多 12 个字', 'is-err'); return; }
-      if (!AUTH.passwordOk(pass)) { setMsg('密码要至少 10 位，并且同时包含大写字母、数字和符号', 'is-err'); return; }
-    } else if (!pass) {
-      setMsg('请输入密码', 'is-err'); return;
-    }
+    if (!pass) { setMsg('请输入密码', 'is-err'); return; }
 
     authBusy = true;
     submitEl.disabled = true;
     submitEl.textContent = '处理中…';
     try {
-      if (isSignup) {
-        var sdata = await AUTH.emailSignUp(email, pass, nick);
-        if (sdata && sdata.access_token) {
-          // 兼容后台还没开 Confirm email：拿到登录态就直接完成注册
-          saveAuth(sdata);
-          var pres = await postJson('/rest/v1/rpc/create_profile', { p_nick: nick, p_player: getPlayerId() });
-          if (!pres.ok) {
-            var pt = await pres.text();
-            var pm = '';
-            try { pm = (JSON.parse(pt) || {}).message || ''; } catch (e) {}
-            throw new Error(pm || '昵称写不进去，换个名字试试');
-          }
-          setMsg('已登录，正在合并这台设备上的成绩…', 'is-ok');
-          var sn = await claimRecords();
-          render();
-          setMsg('注册成功' + (sn > 0 ? '，合并了 ' + sn + ' 条成绩' : ''), 'is-ok');
-          return;
-        }
-        if (!window.XSB_EMAIL_VERIFY || typeof window.XSB_EMAIL_VERIFY.open !== 'function') {
-          throw new Error('验证码窗口没加载出来，刷新页面再试');
-        }
-        window.XSB_EMAIL_VERIFY.open({
-          email: email,
-          sent: true,
-          submitText: '完成注册',
-          onVerified: function () { afterEmailVerified('注册成功'); }
-        });
-        return;
-      }
-
       var data = await AUTH.signInWithPassword(email, pass);
       if (!data || !data.access_token) throw new Error('登录没拿到登录状态，请稍后重试');
       saveAuth(data);
@@ -574,7 +573,7 @@
     } catch (e) {
       var kind = AUTH.errorKind ? AUTH.errorKind(e) : '';
       var msg = AUTH.errorText ? AUTH.errorText(e) : (e.message || '操作失败');
-      if (!isSignup && kind === 'email_not_confirmed' && window.XSB_EMAIL_VERIFY && typeof window.XSB_EMAIL_VERIFY.open === 'function') {
+      if (kind === 'email_not_confirmed' && window.XSB_EMAIL_VERIFY && typeof window.XSB_EMAIL_VERIFY.open === 'function') {
         setMsg(msg, 'is-err');
         window.XSB_EMAIL_VERIFY.open({
           email: email,
@@ -588,7 +587,7 @@
     } finally {
       authBusy = false;
       submitEl.disabled = false;
-      submitEl.textContent = mode === 'signup' ? '注册' : '登录';
+      submitEl.textContent = '登录';
     }
   });
 
@@ -675,6 +674,16 @@
     if (authViewEl) authViewEl.hidden = false;
     render();
   });
+
+  signupFlow = (window.XSB_SIGNUP && typeof window.XSB_SIGNUP.create === 'function') ? window.XSB_SIGNUP.create({
+    emailEl: emailEl, passwordEl: passEl, nicknameEl: nickEl,
+    codeRowEl: codeRowEl, codeEl: codeEl, sendBtnEl: sendCodeEl, submitBtnEl: submitEl,
+    notify: function (text, kind) {
+      setMsg(text, kind === 'ok' ? 'is-ok' : kind === 'err' ? 'is-err' : '');
+    },
+    submitLabel: function () { return mode === 'signup' ? '注册' : '登录'; },
+    onDone: function () { afterEmailVerified('注册成功'); }
+  }) : null;
 
   setMode('login');
   loadAuth();
