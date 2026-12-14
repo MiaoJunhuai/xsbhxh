@@ -279,6 +279,25 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.19-1d',
+    date: '2026-12-14',
+    groups: [
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '分配表里已经打过勾的金额，状态标签从「可领」改成「已领」；已领用灰色，两项金额只勾了一项时显示「部分已领」并用灰绿渐变，电脑和手机一致。',
+          '手机账单详情的物品区域加了浅蓝灰底色，底色铺满整个圆角外框，和白色页面区分开；卡片排版和上一版保持一致。'
+        ]
+      },
+      {
+        type: 'bug', title: 'Bug 修复',
+        items: [
+          '手机账单详情顶部的好评率被挤成一个字一行竖排，已修复，现在和其余信息一样横向排列。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.18-1d',
     date: '2026-12-14',
     groups: [
@@ -3477,8 +3496,16 @@ function renderMembersTable(d) {
       // 「找团长 / 找队长」「可领 / 待售」不能省，桌面在金额上方，手机放在金额上一行
       const payFrom = d.pay_mode === 'team' ? (m.leader ? '找团长' : '找队长') : '找团长';
       const payCls = (d.pay_mode === 'team' && !m.leader) ? 'pay-member' : 'pay-leader';
-      const amtLbl = d.status === 'pending' ? '待售' : '可领';
-      const tagCls = amtLbl === '待售' ? 'tag-sell' : 'tag-claim';
+      // 打勾后状态跟着变「已领」；两项金额都有但只勾了一项时显示「部分已领」
+      const amtFields = (goldOn ? 1 : 0) + (rmbOn ? 1 : 0);
+      const paidFields = (goldOn && m.gold_paid ? 1 : 0) + (rmbOn && m.rmb_paid ? 1 : 0);
+      let amtLbl = d.status === 'pending' ? '待售' : '可领';
+      let tagCls = amtLbl === '待售' ? 'tag-sell' : 'tag-claim';
+      if (paidFields) {
+        const allPaid = paidFields >= amtFields;
+        amtLbl = allPaid ? '已领' : '部分已领';
+        tagCls = allPaid ? 'tag-done' : 'tag-part';
+      }
       const mTags = (goldOn || rmbOn)
         ? '<span class="bm-m-tags"><span class="pay-from ' + payCls + '">' + payFrom + '</span>' +
           '<span class="amt-tag ' + tagCls + '">' + amtLbl + '</span></span>'
@@ -4356,8 +4383,9 @@ function bmAmountCell(d, m, which) {
   const isTeam = d.pay_mode === 'team';
   const payFrom = isTeam ? (m.leader ? '找团长' : '找队长') : '找团长';
   const payCls = (isTeam && !m.leader) ? 'pay-member' : 'pay-leader';
-  const amt = d.status === 'pending' ? '待售' : '可领';
-  const tagCls = amt === '待售' ? 'tag-sell' : 'tag-claim';
+  const paid = which === 'gold' ? !!m.gold_paid : !!m.rmb_paid;
+  const amt = paid ? '已领' : (d.status === 'pending' ? '待售' : '可领');
+  const tagCls = paid ? 'tag-done' : (amt === '待售' ? 'tag-sell' : 'tag-claim');
   const txt = which === 'gold' ? fmtG(val) : '¥' + val.toFixed(2);
   return '<td class="num"><span class="bm-amt">' +
     '<span class="bm-amt-top"><span class="pay-from ' + payCls + '">' + payFrom + '</span>' +

@@ -507,6 +507,12 @@
         .amt-tag { display: inline-flex; align-items: center; justify-content: center; line-height: 1.5; margin-left: 5px; font-size: 0.6rem; color: #64748b; font-weight: 500; background: #f1f5f9; border-radius: 999px; padding: 0 6px; vertical-align: middle; }
         .amt-tag.tag-claim { background: #d9f2ea; color: #047857; }
         .amt-tag.tag-sell { background: #ffe9d1; color: #b45309; }
+        .amt-tag.tag-done { background: #e8edf3; color: #475569; }
+        /* 用户 2026-12-14 明确要求的例外：部分已领用灰 → 绿渐变（D6 平时不许渐变） */
+        .amt-tag.tag-part {
+            background: linear-gradient(90deg, #e8edf3 0%, #d9f2ea 100%);
+            color: #334155;
+        }
         .paid-th { width: 40px; text-align: center !important; font-size: 0.72rem; color: #64748b; }
         .paid-cell, .general-table td.paid-cell, .unified-table td.paid-cell { text-align: center !important; }
         .paid-cell .paid-check { margin: 0; }
@@ -2358,6 +2364,8 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     .bm-facts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none; padding-bottom: 1px; }
     .bm-facts::-webkit-scrollbar { display: none; }
     .bm-facts .chip { flex: none; }
+    /* 好评率外面那层没有 chip 类，也得禁止被压窄，不然会一个字一行竖起来 */
+    .bm-facts > * { flex: none; }
     /* 分配表 / 各队小计等只读表格：允许横向滚，别再压成竖排单字 */
     .bm-sec { overflow-x: auto; }
     .bm-table { min-width: 760px; }
@@ -2366,7 +2374,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     .bm-items-wrap { overflow-x: visible; }
     /* 所有物品卡装进一个总外框，不再散在背景上 */
     .bm-items-wrap .items-table-wrap {
-        background: #fff; border: 1px solid #eef2f7; border-radius: 14px;
+        background: #f7fafd; border: 1px solid #eef2f7; border-radius: 14px;
         padding: 2px 14px; overflow: visible;
     }
     .bm-items-table {
