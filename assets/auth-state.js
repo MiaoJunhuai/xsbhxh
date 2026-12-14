@@ -16,6 +16,16 @@
  *   XSB_AUTH.clear()        退出登录
  *   XSB_AUTH.onChange(fn)   状态变化时回调（save / refresh / clear 都会触发）
  *
+ * 邮箱验证 / 找回密码（2026-12-15）：
+ *   XSB_AUTH.emailSignUp(email, password, nickname)  注册；Confirm email 开启时返回里没有 session
+ *   XSB_AUTH.emailVerify(email, code)                提交注册邮箱验证码，成功返回带 access_token 的数据
+ *   XSB_AUTH.emailResend(email)                      重发注册验证码
+ *   XSB_AUTH.emailRecover(email, redirectTo)         发密码重置邮件
+ *   XSB_AUTH.emailUpdatePassword(token, password)    用邮件恢复会话设新密码
+ *   XSB_AUTH.rpcAs(name, body, token)                带指定令牌调 REST RPC（邮箱恢复、验证后用）
+ *   XSB_AUTH.playerId()                              这台设备的 player_id（没有就生成）
+ *   XSB_AUTH.errorKind(e) / errorText(e)             把 Supabase 的英文错误分类并翻成中文
+ *
  * 以前这套判断在 8 个页面里各抄了一份，只看「本地有没有邮箱」，
  * 令牌过期后仍然显示「已登录」。现在只有这里一份，改存储方式只改这里。
  */
@@ -178,6 +188,138 @@ window.XSB_AUTH = (function () {
     return refreshing;
   }
 
+  // ---------- 邮箱验证 / 找回密码（接口和错误提示全站共用） ----------
+  async function request(method, path, body, token) {
+    var headers = { 'apikey': LB_KEY, 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    var opts = { method: method, headers: headers };
+    if (body !== null && body !== undefined) opts.body = JSON.stringify(body);
+    var res;
+    try {
+      res = await fetch(LB_URL + path, opts);
+    } catch (e) {
+      var ne = new Error('网络连不上，检查一下网络或稍后再试');
+      ne.network = true;
+      throw ne;
+    }
+    var text = await res.text();
+    var data = null;
+    if (text) { try { data = JSON.parse(text); } catch (e) {} }
+    if (!res.ok) {
+      var msg = (data && (data.msg || data.error_description || data.message)) || ('请求失败（HTTP ' + res.status + '）');
+      var err = new Error(msg);
+      err.status = res.status;
+      err.code = (data && (data.error_code || data.code)) || '';
+      err.detail = data;
+      throw err;
+    }
+    return data;
+  }
+
+  function errorKind(e) {
+    var s = String(((e && e.code) || '') + ' ' + ((e && e.message) || '')).toLowerCase();
+    if (/email.*not.*confirmed|email_not_confirmed/.test(s)) return 'email_not_confirmed';
+    if (/session_not_found|session.*does not exist/.test(s)) return 'session_not_found';
+    if (/invalid login credentials|invalid_credentials/.test(s)) return 'invalid_credentials';
+    if (/otp.*expired|otp_expired|token has expired|expired.*(link|token|otp)/.test(s)) return 'otp_expired';
+    if (/invalid otp|invalid_otp|invalid.*(token|otp|code)/.test(s)) return 'invalid_otp';
+    if (/user_already_exists|already registered|already been registered/.test(s)) return 'already_registered';
+    if (/email.*already.*confirm|already confirmed|email_already_confirmed/.test(s)) return 'email_already_confirmed';
+    if (/over_email_send_rate_limit|email rate limit|rate limit|only request this after|for security purposes|too many requests/.test(s)) return 'rate_limit';
+    if (/weak_password|password.*(weak|at least|characters|requirements|short)/.test(s)) return 'weak_password';
+    if (/signups not allowed|signup.*disabled/.test(s)) return 'signups_disabled';
+    if (/email address not authorized|smtp/.test(s)) return 'email_unavailable';
+    return 'unknown';
+  }
+
+  function errorText(e) {
+    switch (errorKind(e)) {
+      case 'email_not_confirmed': return '邮箱还没验证，请完成邮箱验证';
+      case 'session_not_found': return '登录已过期，请重新登录';
+      case 'invalid_credentials': return '邮箱或密码不对';
+      case 'invalid_otp': return '验证码不对，重新看一下邮件里的验证码';
+      case 'otp_expired': return '验证码过期了，重新发送一个';
+      case 'already_registered': return '这个邮箱已经注册过了，直接登录或选择「忘记密码」';
+      case 'email_already_confirmed': return '这个邮箱已经验证过了，直接登录';
+      case 'rate_limit': return '发送太频繁了，等一会儿再试';
+      case 'weak_password': return '密码要至少 10 位，并且同时包含大写字母、数字和符号';
+      case 'signups_disabled': return '服务器暂时关闭了注册';
+      case 'email_unavailable': return '发信服务还没配置好，请联系刀哥';
+      default: return (e && (e.message || e.error_description)) || '操作失败';
+    }
+  }
+
+  function passwordOk(p) {
+    return String(p || '').length >= 10 && /[A-Z]/.test(p) && /[0-9]/.test(p) && /[^A-Za-z0-9]/.test(p);
+  }
+
+  function makeUuid() {
+    if (window.crypto && typeof crypto.randomUUID === 'function') {
+      try { return crypto.randomUUID(); } catch (e) {}
+    }
+    var b = new Uint8Array(16);
+    if (window.crypto && typeof crypto.getRandomValues === 'function') crypto.getRandomValues(b);
+    else for (var i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    var h = Array.from(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+
+  function playerId() {
+    var key = 'xsbhxh_player_id_v1';
+    var v = get(key);
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)) return v;
+    var id = makeUuid();
+    set(key, id);
+    return id;
+  }
+
+  async function emailSignUp(email, password, nickname) {
+    return request('POST', '/auth/v1/signup', {
+      email: email,
+      password: password,
+      data: { nickname: nickname || '' }
+    });
+  }
+
+  async function fetchUser(token) {
+    return request('GET', '/auth/v1/user', null, token);
+  }
+
+  async function emailVerify(email, token) {
+    var data = await request('POST', '/auth/v1/verify', { email: email, token: token, type: 'signup' });
+    // 极少数响应只有令牌没有 user；补一次 /user，保存登录态和读昵称都要用
+    if (data && data.access_token && !data.user) {
+      try { data.user = await fetchUser(data.access_token); } catch (e) {}
+    }
+    return data;
+  }
+
+  async function emailResend(email) {
+    return request('POST', '/auth/v1/resend', { email: email, type: 'signup' });
+  }
+
+  async function emailRecover(email, redirectTo) {
+    var path = '/auth/v1/recover';
+    if (redirectTo) path += '?redirect_to=' + encodeURIComponent(redirectTo);
+    return request('POST', path, {
+      email: email,
+      code_challenge: null,
+      code_challenge_method: null,
+      gotrue_meta_security: {}
+    });
+  }
+
+  async function emailUpdatePassword(token, password) {
+    var data = await request('PUT', '/auth/v1/user', { password: password }, token);
+    return (data && data.user) || data;
+  }
+
+  async function rpcAs(name, body, token) {
+    return request('POST', '/rest/v1/rpc/' + name, body || {}, token);
+  }
+
   return {
     token: token,
     refreshToken: refreshToken,
@@ -198,6 +340,17 @@ window.XSB_AUTH = (function () {
     K_REFRESH: K_REFRESH,
     K_EMAIL: K_EMAIL,
     K_UID: K_UID,
-    K_DEVICE: K_DEVICE
+    K_DEVICE: K_DEVICE,
+    passwordOk: passwordOk,
+    playerId: playerId,
+    errorKind: errorKind,
+    errorText: errorText,
+    emailSignUp: emailSignUp,
+    emailVerify: emailVerify,
+    emailResend: emailResend,
+    emailRecover: emailRecover,
+    emailUpdatePassword: emailUpdatePassword,
+    rpcAs: rpcAs,
+    fetchUser: fetchUser
   };
 })();

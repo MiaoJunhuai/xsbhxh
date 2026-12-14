@@ -99,11 +99,7 @@
               '</div>' +
               '<label class="xsb-field">' +
                 '<span class="xsb-field-ico">' + svg(ICONS.mail) + '</span>' +
-                '<input id="xsbNavEmail" class="xsb-input" type="text" name="xsb-nav-account" placeholder="邮箱（当账号名用）" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">' +
-              '</label>' +
-              '<label class="xsb-field" id="xsbEmail2Field" hidden>' +
-                '<span class="xsb-field-ico">' + svg(ICONS.mail) + '</span>' +
-                '<input id="xsbNavEmail2" class="xsb-input" type="email" placeholder="再输一次邮箱" autocomplete="off" spellcheck="false">' +
+                '<input id="xsbNavEmail" class="xsb-input" type="text" name="xsb-nav-account" placeholder="邮箱" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">' +
               '</label>' +
               '<label class="xsb-field" id="xsbNickField" hidden>' +
                 '<span class="xsb-field-ico">' + svg(ICONS.account) + '</span>' +
@@ -114,10 +110,13 @@
                 '<input id="xsbNavPass" class="xsb-input" type="password" name="xsb-nav-secret" placeholder="密码" autocomplete="new-password" data-lpignore="true" data-form-type="other">' +
                 '<button type="button" class="xsb-eye" id="xsbEye" aria-label="显示密码" title="显示密码">' + svg(ICONS.eye) + '</button>' +
               '</label>' +
-              '<p class="xsb-auth-hint">密码至少 10 位，含大写字母、数字和符号</p>' +
+              '<p class="xsb-auth-hint" id="xsbPwHint" hidden>密码至少 10 位，含大写字母、数字和符号</p>' +
               '<div class="xsb-auth-msg" id="xsbNavMsg"></div>' +
               '<button type="button" class="xsb-auth-submit" id="xsbNavSubmit">登录</button>' +
-              '<p class="xsb-auth-foot">邮箱只当账户名用，注册不发邮件 · 忘记密码找刀哥人工找回</p>' +
+              '<p class="xsb-auth-foot">' +
+                '<span id="xsbNavSignupFoot" hidden>注册会往邮箱发验证码</span>' +
+                '<a class="xsb-foot-link" id="xsbNavForgot" href="' + linkBase + 'account/index.html?forgot=1">忘记密码？</a>' +
+              '</p>' +
             '</div>' +
             '<div class="xsb-user-view" id="xsbNavUser" hidden>' +
               '<div class="xsb-user-card">' +
@@ -171,14 +170,17 @@
     var msgEl = navEl.querySelector('#xsbNavMsg');
     var nickEl = navEl.querySelector('#xsbNavNick');
     var emailEl = navEl.querySelector('#xsbNavEmail');
-    var email2El = navEl.querySelector('#xsbNavEmail2');
     var passEl = navEl.querySelector('#xsbNavPass');
     var submitEl = navEl.querySelector('#xsbNavSubmit');
+    var pwHintEl = navEl.querySelector('#xsbPwHint');
+    var forgotLink = navEl.querySelector('#xsbNavForgot');
+    var signupFoot = navEl.querySelector('#xsbNavSignupFoot');
     var noticeList = navEl.querySelector('#xsbNoticeList');
     var noticeRows = [];
     var unread = 0;
     var mode = 'login';
     var lastUnreadAt = 0;
+    var authBusy = false;
 
     function esc(s) {
       return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -282,8 +284,9 @@
         var nickField = navEl.querySelector('#xsbNickField');
         if (nickField) nickField.hidden = mode !== 'signup';
       }
-      var email2Field = navEl.querySelector('#xsbEmail2Field');
-      if (email2Field) email2Field.hidden = mode !== 'signup';
+      if (pwHintEl) pwHintEl.hidden = mode !== 'signup';
+      if (forgotLink) forgotLink.hidden = mode !== 'login';
+      if (signupFoot) signupFoot.hidden = mode !== 'signup';
       if (submitEl) submitEl.textContent = mode === 'signup' ? '注册' : '登录';
       if (msgEl) { msgEl.textContent = ''; msgEl.className = 'xsb-auth-msg'; }
     }
@@ -340,16 +343,26 @@
       }
     }
 
+    async function finishLogin(data, isSignup, nick) {
+      A.save(data);
+      if (isSignup) {
+        try { await rpc('create_profile', { p_nick: nick, p_player: playerId() }); } catch (e) {}
+      }
+      paint();
+      closePops();
+      loadUnread(true);
+      loadNickname();
+    }
+
     async function submit() {
-      if (!submitEl) return;
+      if (!submitEl || authBusy) return;
       var email = (emailEl.value || '').trim();
-      var email2 = (email2El.value || '').trim();
       var pass = passEl.value || '';
       var nick = (nickEl.value || '').trim();
+      var isSignup = mode === 'signup';
 
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showMsg('邮箱格式不对');
-      if (mode === 'signup') {
-        if (email2 !== email) return showMsg('两次输入的邮箱不一致');
+      if (isSignup) {
         if (!nick) return showMsg('请填一个昵称，全站都会显示这个名字');
         if (Array.from(nick).length > 12) return showMsg('昵称最多 12 个字');
         if (!pwOk(pass)) return showMsg('密码要至少 10 位，并且同时有大写字母、数字和符号');
@@ -357,31 +370,58 @@
         return showMsg('请输入密码');
       }
 
+      authBusy = true;
       submitEl.disabled = true;
       submitEl.textContent = '处理中…';
       try {
-        var data = await api(mode === 'signup'
-          ? '/auth/v1/signup'
-          : '/auth/v1/token?grant_type=password', { email: email, password: pass });
-        if (!data || !data.access_token) {
-          throw new Error('注册没拿到登录状态，请稍后重试或找刀哥');
+        if (isSignup) {
+          var sdata = await A.emailSignUp(email, pass, nick);
+          if (sdata && sdata.access_token) {
+            // 兼容后台还没开 Confirm email：拿到登录态就直接完成注册
+            await finishLogin(sdata, true, nick);
+          } else {
+            var verify = window.XSB_EMAIL_VERIFY;
+            if (!verify || typeof verify.open !== 'function') throw new Error('验证码窗口没加载出来，刷新页面再试');
+            verify.open({
+              email: email,
+              sent: true,
+              submitText: '完成注册',
+              onVerified: function () {
+                // A.save 由验证码窗口完成，这里只关浮窗并刷新导航
+                closePops();
+                loadUnread(true);
+                loadNickname();
+              }
+            });
+          }
+          return;
         }
-        A.save(data);
-        if (mode === 'signup') {
-          try { await rpc('create_profile', { p_nick: nick, p_player: playerId() }); } catch (e) {}
-        }
-        paint();
-        closePops();
-        loadUnread(true);
-        loadNickname();
+
+        var data = await api('/auth/v1/token?grant_type=password', { email: email, password: pass });
+        if (!data || !data.access_token) throw new Error('登录没拿到登录状态，请稍后重试');
+        await finishLogin(data, false, '');
       } catch (e) {
-        var m = e.message || '操作失败';
-        if (/already registered|already been registered/i.test(m)) m = '这个邮箱已经注册过了，切到「登录」';
-        else if (/Invalid login credentials/i.test(m)) m = '邮箱或密码不对';
-        showMsg(m);
+        var kind = A.errorKind ? A.errorKind(e) : '';
+        var m = A.errorText ? A.errorText(e) : (e.message || '操作失败');
+        if (kind === 'email_not_confirmed' && window.XSB_EMAIL_VERIFY && typeof window.XSB_EMAIL_VERIFY.open === 'function') {
+          showMsg(m);
+          window.XSB_EMAIL_VERIFY.open({
+            email: email,
+            sent: false,
+            submitText: '验证并登录',
+            onVerified: function () {
+              closePops();
+              loadUnread(true);
+              loadNickname();
+            }
+          });
+        } else {
+          showMsg(m);
+        }
       } finally {
+        authBusy = false;
         submitEl.disabled = false;
-        submitEl.textContent = mode === 'signup' ? '注册' : '登录';
+        submitEl.textContent = isSignup ? '注册' : '登录';
       }
     }
 
@@ -454,7 +494,7 @@
       eyeBtn.classList.toggle('is-on', show);
       eyeBtn.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
     });
-    [emailEl, email2El, passEl, nickEl].forEach(function (el) {
+    [emailEl, passEl, nickEl].forEach(function (el) {
       if (!el) return;
       el.addEventListener('keydown', function (ev) {
         if (ev.key === 'Enter') { ev.preventDefault(); submit(); }
@@ -503,6 +543,299 @@
     // 页面把 auth-state.js 放在底部时，等它加载完再补画一次
     window.addEventListener('load', function () { initAuth(); });
   }
+
+  /* ===== 注册邮箱验证码窗口（全站共用） =====
+   * 注册表单提交后，服务器开了 Confirm email 就不会给登录态；这时打开这个窗口收 6~8 位验证码。
+   * 验证通过 → 用临时令牌 create_profile → A.save(session) → 关窗 → 页面回调 onVerified。
+   * 页面回调里不要再 save / create_profile，只做本页自己的刷新。
+   * 登录遇到「邮箱还没验证」也能打开：sent:false，让用户点「重新发送验证码」。
+   */
+  (function () {
+    var mask = null, card = null, codeWrap = null, codeEl = null, nickWrap = null,
+        nickEl = null, subEl = null, msgEl = null, submitEl = null, resendEl = null,
+        cancelEl = null, hintEl = null, xEl = null;
+    var opened = false, busy = false, verified = null, email = '', opts = null,
+        timer = null, cooldown = 0, prevOverflow = '', prevFocus = null;
+
+    function A() { return window.XSB_AUTH || null; }
+
+    function setMsg(text, cls) {
+      if (!msgEl) return;
+      msgEl.textContent = text || '';
+      msgEl.className = 'xsb-verify-msg' + (cls ? ' ' + cls : '');
+    }
+
+    function stopCooldown() {
+      if (timer) { clearInterval(timer); timer = null; }
+      cooldown = 0;
+    }
+
+    function paintResend() {
+      if (!resendEl) return;
+      if (cooldown > 0) {
+        resendEl.disabled = true;
+        resendEl.textContent = '重新发送（' + cooldown + 's）';
+      } else {
+        resendEl.disabled = false;
+        resendEl.textContent = '重新发送验证码';
+      }
+    }
+
+    function startCooldown(sec) {
+      stopCooldown();
+      cooldown = sec;
+      paintResend();
+      timer = setInterval(function () {
+        cooldown--;
+        if (cooldown <= 0) { stopCooldown(); paintResend(); }
+        else paintResend();
+      }, 1000);
+    }
+
+    function close() {
+      if (!opened) return;
+      opened = false;
+      stopCooldown();
+      if (mask) mask.hidden = true;
+      document.body.style.overflow = prevOverflow;
+      verified = null;
+      opts = null;
+      email = '';
+      if (codeEl) { codeEl.value = ''; codeEl.disabled = false; }
+      if (nickEl) { nickEl.value = ''; nickEl.disabled = false; }
+      if (msgEl) { msgEl.textContent = ''; msgEl.className = 'xsb-verify-msg'; }
+      if (prevFocus && typeof prevFocus.focus === 'function' && prevFocus.offsetParent !== null) {
+        try { prevFocus.focus(); } catch (e) {}
+      }
+      prevFocus = null;
+    }
+
+    function showNickStep(nick) {
+      if (codeWrap) codeWrap.hidden = true;
+      if (nickWrap) nickWrap.hidden = false;
+      if (resendEl) resendEl.hidden = true;
+      if (hintEl) hintEl.hidden = true;
+      if (codeEl) codeEl.disabled = true;
+      if (nickEl) { nickEl.disabled = false; nickEl.value = nick || ''; }
+      if (submitEl) { submitEl.disabled = false; submitEl.textContent = '保存昵称并完成'; }
+      if (subEl) subEl.textContent = '邮箱已验证，最后填一下昵称';
+      setTimeout(function () { if (nickEl) nickEl.focus(); }, 0);
+    }
+
+    function build() {
+      mask = document.createElement('div');
+      mask.className = 'xsb-verify-mask';
+      mask.hidden = true;
+      mask.innerHTML =
+        '<div class="xsb-verify-card" role="dialog" aria-modal="true" aria-labelledby="xsbVerifyTitle">' +
+          '<button type="button" class="xsb-verify-x" id="xsbVerifyClose" aria-label="关闭" title="关闭">' +
+            '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' +
+          '</button>' +
+          '<h2 class="xsb-verify-title" id="xsbVerifyTitle">验证邮箱</h2>' +
+          '<p class="xsb-verify-sub" id="xsbVerifySub"></p>' +
+          '<div id="xsbVerifyCodeWrap">' +
+            '<label class="xsb-verify-label" for="xsbVerifyCode">邮箱验证码</label>' +
+            '<input class="xsb-verify-input" id="xsbVerifyCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="输入邮件里的数字验证码" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+          '</div>' +
+          '<div id="xsbVerifyNickWrap" hidden>' +
+            '<label class="xsb-verify-label" for="xsbVerifyNick">昵称</label>' +
+            '<input class="xsb-verify-input" id="xsbVerifyNick" type="text" maxlength="12" placeholder="昵称（1~12 个字）" autocomplete="nickname" spellcheck="false">' +
+          '</div>' +
+          '<p class="xsb-verify-msg" id="xsbVerifyMsg" role="alert" aria-live="polite"></p>' +
+          '<button type="button" class="xsb-verify-btn" id="xsbVerifySubmit">完成注册</button>' +
+          '<div class="xsb-verify-links">' +
+            '<button type="button" class="xsb-verify-link" id="xsbVerifyResend">重新发送验证码</button>' +
+            '<button type="button" class="xsb-verify-link" id="xsbVerifyCancel">取消</button>' +
+          '</div>' +
+          '<p class="xsb-verify-hint" id="xsbVerifyHint">没收到？点「重新发送验证码」；如果这个邮箱已经注册过，直接去登录。</p>' +
+        '</div>';
+      document.body.appendChild(mask);
+      card = mask.querySelector('.xsb-verify-card');
+      codeWrap = mask.querySelector('#xsbVerifyCodeWrap');
+      codeEl = mask.querySelector('#xsbVerifyCode');
+      nickWrap = mask.querySelector('#xsbVerifyNickWrap');
+      nickEl = mask.querySelector('#xsbVerifyNick');
+      subEl = mask.querySelector('#xsbVerifySub');
+      msgEl = mask.querySelector('#xsbVerifyMsg');
+      submitEl = mask.querySelector('#xsbVerifySubmit');
+      resendEl = mask.querySelector('#xsbVerifyResend');
+      cancelEl = mask.querySelector('#xsbVerifyCancel');
+      hintEl = mask.querySelector('#xsbVerifyHint');
+      xEl = mask.querySelector('#xsbVerifyClose');
+
+      xEl.addEventListener('click', close);
+      cancelEl.addEventListener('click', close);
+      submitEl.addEventListener('click', submit);
+      resendEl.addEventListener('click', resend);
+      codeEl.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); submit(); }
+      });
+      nickEl.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); submit(); }
+      });
+      mask.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (ev.target === mask) close();
+      });
+      // capture 阶段处理，别让后面的登录框、提示窗跟着一起响应 Esc / Tab
+      document.addEventListener('keydown', function (ev) {
+        if (!mask || mask.hidden) return;
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          ev.stopPropagation();
+          ev.stopImmediatePropagation();
+          close();
+          return;
+        }
+        if (ev.key === 'Tab') {
+          var list = Array.prototype.slice.call(card.querySelectorAll('button:not([disabled]), input:not([disabled])'))
+            .filter(function (el) { return el.offsetParent !== null; });
+          if (!list.length) return;
+          var first = list[0], last = list[list.length - 1];
+          if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+          else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+        }
+      }, true);
+    }
+
+    function openVerify(options) {
+      options = options || {};
+      var auth = A();
+      if (!auth || typeof auth.emailVerify !== 'function') {
+        try { console.warn('[邮箱验证] 认证模块还没准备好'); } catch (e) {}
+        return;
+      }
+      if (!mask) build();
+      if (opened) close();
+      email = String(options.email || '').trim();
+      if (!email) return;
+      opts = options;
+      verified = null;
+      busy = false;
+      opened = true;
+      prevFocus = document.activeElement;
+      if (codeWrap) codeWrap.hidden = false;
+      if (nickWrap) nickWrap.hidden = true;
+      if (codeEl) { codeEl.disabled = false; codeEl.value = ''; }
+      if (nickEl) { nickEl.disabled = false; nickEl.value = ''; }
+      if (resendEl) resendEl.hidden = false;
+      if (hintEl) hintEl.hidden = false;
+      if (submitEl) { submitEl.disabled = false; submitEl.textContent = options.submitText || '完成注册'; }
+      setMsg('');
+      if (subEl) {
+        subEl.textContent = '';
+        subEl.appendChild(document.createTextNode(options.sent === false ? '验证码要发到 ' : '验证码已发到 '));
+        var b = document.createElement('b');
+        b.textContent = email;
+        subEl.appendChild(b);
+        if (options.sent === false) subEl.appendChild(document.createTextNode('，点下面重新发送'));
+      }
+      stopCooldown();
+      if (options.sent !== false) startCooldown(60);
+      else paintResend();
+      prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      mask.hidden = false;
+      setTimeout(function () { if (codeEl) codeEl.focus(); }, 0);
+    }
+
+    async function resend() {
+      if (busy || cooldown > 0 || !email) return;
+      var auth = A();
+      if (!auth || typeof auth.emailResend !== 'function') return;
+      busy = true;
+      if (resendEl) { resendEl.disabled = true; resendEl.textContent = '发送中…'; }
+      if (submitEl) submitEl.disabled = true;
+      setMsg('');
+      try {
+        await auth.emailResend(email);
+        setMsg('验证码已重新发送', 'is-ok');
+        startCooldown(60);
+      } catch (e) {
+        setMsg(auth.errorText ? auth.errorText(e) : (e.message || '发送失败'), 'is-err');
+        if (resendEl) resendEl.disabled = false;
+      } finally {
+        busy = false;
+        if (submitEl) submitEl.disabled = false;
+        if (resendEl && cooldown <= 0) {
+          resendEl.disabled = false;
+          resendEl.textContent = '重新发送验证码';
+        }
+      }
+    }
+
+    async function submit() {
+      if (busy) return;
+      var auth = A();
+      if (!auth) { setMsg('页面脚本没加载完整，刷新再试', 'is-err'); return; }
+
+      if (!verified) {
+        var code = String(codeEl && codeEl.value || '').replace(/\s+/g, '');
+        if (!/^\d{4,10}$/.test(code)) {
+          setMsg('请输入邮件里的数字验证码', 'is-err');
+          if (codeEl) codeEl.focus();
+          return;
+        }
+        busy = true;
+        if (submitEl) { submitEl.disabled = true; submitEl.textContent = '验证中…'; }
+        try {
+          var data = await auth.emailVerify(email, code);
+          if (!data || !data.access_token) throw new Error('验证成功但没拿到登录状态，请刷新后再试');
+          if (!data.user || !data.user.id || !data.user.email) {
+            try { data.user = await auth.fetchUser(data.access_token); } catch (e) {}
+          }
+          if (!data.user || !data.user.id || !data.user.email) throw new Error('验证成功但没拿到账号资料，请刷新后再试');
+          verified = data;
+        } catch (e) {
+          setMsg(auth.errorText ? auth.errorText(e) : (e.message || '验证失败'), 'is-err');
+          busy = false;
+          if (submitEl) { submitEl.disabled = false; submitEl.textContent = (opts && opts.submitText) || '完成注册'; }
+          if (codeEl) codeEl.focus();
+          return;
+        }
+        busy = false;
+        if (submitEl) submitEl.textContent = '保存中…';
+      }
+
+      var meta = verified.user && verified.user.user_metadata;
+      var nick = (nickWrap && !nickWrap.hidden && nickEl) ? (nickEl.value || '').trim()
+        : ((meta && typeof meta.nickname === 'string') ? meta.nickname.trim() : '');
+      if (!nick) {
+        showNickStep((meta && meta.nickname) || '');
+        setMsg('请填一个昵称，全站都会显示这个名字', 'is-err');
+        busy = false;
+        return;
+      }
+      if (Array.from(nick).length > 12) {
+        showNickStep(nick);
+        setMsg('昵称最多 12 个字', 'is-err');
+        busy = false;
+        return;
+      }
+
+      busy = true;
+      if (submitEl) { submitEl.disabled = true; submitEl.textContent = '保存中…'; }
+      try {
+        await auth.rpcAs('create_profile', { p_nick: nick, p_player: auth.playerId() }, verified.access_token);
+      } catch (e) {
+        showNickStep(nick);
+        setMsg((e && e.message) || '昵称保存失败，换一个再试', 'is-err');
+        busy = false;
+        return;
+      }
+
+      var session = verified;
+      var cb = opts && opts.onVerified;
+      try { auth.save(session); } catch (e) {}
+      busy = false;
+      close();
+      if (typeof cb === 'function') {
+        try { cb(session); } catch (e) { try { console.error(e); } catch (x) {} }
+      }
+    }
+
+    window.XSB_EMAIL_VERIFY = { open: openVerify };
+  })();
 
   /* ===== 手机端子页面：向下滚隐藏、向上滚出现 =====
    * 首页导航常驻，不参与收起（首页本身要一边滚一边用导航切分区）。 */

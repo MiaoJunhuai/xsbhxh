@@ -280,6 +280,19 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.22-1d',
+    date: '2026-12-15',
+    groups: [
+      {
+        type: 'feature', title: '新功能',
+        items: [
+          '注册改成邮箱验证码：不再输两遍邮箱，提交后往邮箱发验证码，填码完成注册；验证码可以重新发送，没验证完的账号登录时会自动弹出验证码窗口。',
+          '账号页支持「忘记密码？」：输入注册邮箱，收邮件后点链接会自动弹出重设密码窗口，改完立刻生效；刀哥手工发的找回链接继续保留作兜底。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.21-1d',
     date: '2026-12-14',
     groups: [
@@ -5183,6 +5196,18 @@ function updatePwHint() {
   }
 }
 
+function accountUrl(suffix) {
+  const local = location.protocol === 'file:' || /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+  return (local ? 'https://xinshoubaohu.cn/' : '../') + 'account/index.html' + (suffix || '');
+}
+
+function finishAuthed(text) {
+  renderAuthBar();
+  closeAuth();
+  loadCertState(true).then(() => renderCertBtn());
+  toast(text || '登录成功');
+}
+
 function openAuth(mode) {
   authMode = mode === 'signup' ? 'signup' : 'login';
   const modal = $('authModal');
@@ -5190,7 +5215,7 @@ function openAuth(mode) {
   $('authTitle').textContent = authMode === 'signup' ? '注册' : '登录';
   $$('.auth-mode', modal).forEach(b => b.classList.toggle('is-active', b.dataset.amode === authMode));
   $('auNick').hidden = authMode !== 'signup';
-  $('auEmail2').hidden = authMode !== 'signup';
+  $('auForgot').hidden = authMode !== 'login';
   $('auPass').setAttribute('autocomplete', authMode === 'signup' ? 'new-password' : 'current-password');
   $('auSubmit').textContent = authMode === 'signup' ? '注册' : '登录';
   $('auMsg').textContent = '';
@@ -5222,53 +5247,72 @@ function getPlayerId() {
 
 async function submitAuth() {
   const email = ($('auEmail').value || '').trim();
-  const email2 = ($('auEmail2').value || '').trim();
   const pass = $('auPass').value || '';
   const nick = ($('auNick').value || '').trim();
   const msg = $('auMsg');
   const btn = $('auSubmit');
+  const isSignup = authMode === 'signup';
 
+  if (btn && btn.disabled) return;
   const fail = (m) => { msg.textContent = m; msg.className = 'auth-msg is-err'; };
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('邮箱格式不对');
-  if (authMode === 'signup') {
-    if (email2 !== email) return fail('两次输入的邮箱不一致');
+  if (isSignup) {
     if (!nick) return fail('请填一个昵称，全站都会显示这个名字');
     if (Array.from(nick).length > 12) return fail('昵称最多 12 个字');
-    const pc = pwCheck(pass);
-    if (!pc.ok) {
-      return fail('密码要至少 10 位，并且同时有大写字母、数字和符号');
-    }
-  } else {
-    if (!pass) return fail('请输入密码');
+    if (!pwCheck(pass).ok) return fail('密码要至少 10 位，并且同时有大写字母、数字和符号');
+  } else if (!pass) {
+    return fail('请输入密码');
   }
 
   busy(btn, true, '处理中…');
   try {
-    const path = authMode === 'signup' ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password';
-    const data = await SB.auth(path, { email: email, password: pass });
-    if (!data || !data.access_token) throw new Error('这个邮箱可能已经注册过了，切到「登录」再试');
-    window.XSB_AUTH.save(data);
-
-    if (authMode === 'signup') {
-      try {
-        await SB.rpc('create_profile', { p_nick: nick, p_player: getPlayerId() });
-      } catch (e) {
-        msg.textContent = '账号建好了，但昵称没写进去（' + (e.message || '') + '），可以稍后在账号页补';
-        msg.className = 'auth-msg is-err';
+    if (isSignup) {
+      const sdata = (window.XSB_AUTH && typeof XSB_AUTH.emailSignUp === 'function')
+        ? await XSB_AUTH.emailSignUp(email, pass, nick)
+        : await SB.auth('/auth/v1/signup', { email: email, password: pass });
+      if (sdata && sdata.access_token) {
+        // 兼容后台还没开 Confirm email：直接拿到登录态就按老流程完成
+        window.XSB_AUTH.save(sdata);
+        try {
+          await SB.rpc('create_profile', { p_nick: nick, p_player: getPlayerId() });
+        } catch (e) {
+          msg.textContent = '账号建好了，但昵称没写进去（' + (e.message || '') + '），可以稍后在账号页补';
+          msg.className = 'auth-msg is-err';
+        }
+        finishAuthed('注册成功，可以上传账单了');
+        return;
       }
+      if (!window.XSB_EMAIL_VERIFY || typeof window.XSB_EMAIL_VERIFY.open !== 'function') {
+        throw new Error('验证码窗口没加载出来，刷新页面再试');
+      }
+      window.XSB_EMAIL_VERIFY.open({
+        email: email,
+        sent: true,
+        submitText: '完成注册',
+        onVerified: function () { finishAuthed('注册成功，可以上传账单了'); }
+      });
+      return;
     }
 
-    renderAuthBar();
-    closeAuth();
-    loadCertState(true).then(() => renderCertBtn());
-    toast(authMode === 'signup' ? '注册成功，可以上传账单了' : '登录成功');
+    const data = await SB.auth('/auth/v1/token?grant_type=password', { email: email, password: pass });
+    if (!data || !data.access_token) throw new Error('登录没拿到登录状态，请稍后重试');
+    window.XSB_AUTH.save(data);
+    finishAuthed('登录成功');
   } catch (e) {
-    const m = e.message || '';
-    if (/already registered|already been registered/i.test(m)) fail('这个邮箱已经注册过了，切到「登录」');
-    else if (/Invalid login credentials/i.test(m)) fail('邮箱或密码不对');
-    else if (/Password/i.test(m)) fail(m + '（如果后台开了强密码策略，请按提示改）');
-    else fail(m || '操作失败');
+    const kind = (window.XSB_AUTH && XSB_AUTH.errorKind) ? XSB_AUTH.errorKind(e) : '';
+    const m = (window.XSB_AUTH && XSB_AUTH.errorText) ? XSB_AUTH.errorText(e) : (e.message || '操作失败');
+    if (kind === 'email_not_confirmed' && window.XSB_EMAIL_VERIFY && typeof window.XSB_EMAIL_VERIFY.open === 'function') {
+      fail(m);
+      window.XSB_EMAIL_VERIFY.open({
+        email: email,
+        sent: false,
+        submitText: '验证并登录',
+        onVerified: function () { finishAuthed('验证成功，已登录'); }
+      });
+    } else {
+      fail(m);
+    }
   } finally {
     busy(btn, false);
   }
@@ -6203,9 +6247,14 @@ function bindEvents() {
   if (auSubmit) auSubmit.addEventListener('click', submitAuth);
   const auCancel = $('auCancel');
   if (auCancel) auCancel.addEventListener('click', closeAuth);
+  const auForgot = $('auForgot');
+  if (auForgot) auForgot.addEventListener('click', function () {
+    closeAuth();
+    location.href = accountUrl('?forgot=1');
+  });
   const auPass = $('auPass');
   if (auPass) auPass.addEventListener('input', updatePwHint);
-  ['auEmail', 'auPass', 'auNick', 'auEmail2'].forEach(id => {
+  ['auEmail', 'auPass', 'auNick'].forEach(id => {
     const el = $(id);
     if (el) el.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); submitAuth(); } });
   });

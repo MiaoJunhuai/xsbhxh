@@ -1162,6 +1162,11 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     border: 1px solid #e2e8f0; background: #f8fafc; color: #64748b; cursor: pointer;
 }
 .auth-foot { margin: 12px 0 0; font-size: .73rem; color: #a0aab8; line-height: 1.7; text-align: center; }
+.auth-forgot {
+    display: block; width: 100%; margin-top: 9px; padding: 2px 0; border: 0; background: transparent;
+    color: #6c5ce7; font: inherit; font-size: .8rem; font-weight: 600; text-align: center; cursor: pointer;
+}
+.auth-forgot:hover { text-decoration: underline; }
 
 /* ---------- 轻提示 ---------- */
 #billToast {
@@ -2708,13 +2713,13 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     }
 }
 </style>
-  <link rel="stylesheet" href="../assets/site-nav.css?v=3">
+  <link rel="stylesheet" href="../assets/site-nav.css?v=4">
 </head>
 <body>
 <!-- ===== 全站导航：结构 / 样式 / 登录态都在 assets/site-nav.*，页面只留挂载点（G1） ===== -->
 <div id="site-nav" data-page="tools"></div>
-<script src="../assets/auth-state.js?v=3"></script>
-<script src="../assets/site-nav.js?v=3"></script>
+<script src="../assets/auth-state.js?v=4"></script>
+<script src="../assets/site-nav.js?v=4"></script>
 
     <div class="card" id="mainCard">
         <div class="page-title-row">
@@ -6239,14 +6244,13 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     <div class="auth-modal" id="authModal">
         <div class="auth-box">
             <h3 id="authTitle">登录</h3>
-            <p class="sub">邮箱只当账户名用，注册不发邮件；忘记密码找刀哥人工找回。上传账单、生成队长分享码需要登录。</p>
+            <p class="sub">注册会往邮箱发验证码；忘记密码可用邮箱自助找回。上传账单、生成队长分享码需要登录。</p>
             <div class="auth-modes">
                 <button type="button" class="auth-mode is-active" data-amode="login">登录</button>
                 <button type="button" class="auth-mode" data-amode="signup">注册</button>
             </div>
             <input type="text" class="auth-input" id="auNick" placeholder="昵称（1~12 个字，全站通用）" maxlength="12" spellcheck="false" hidden>
-            <input type="email" class="auth-input" id="auEmail" name="xsb-account" placeholder="邮箱（当账户名用）" autocomplete="username" spellcheck="false">
-            <input type="email" class="auth-input" id="auEmail2" placeholder="再输一次邮箱" autocomplete="email" spellcheck="false" hidden>
+            <input type="email" class="auth-input" id="auEmail" name="xsb-account" placeholder="邮箱" autocomplete="username" spellcheck="false">
             <input type="password" class="auth-input" id="auPass" placeholder="密码" autocomplete="current-password">
             <div class="auth-pw-bars" id="auBars" style="display:none;"><i></i><i></i><i></i><i></i></div>
             <p class="auth-pw-hint" id="auHint" style="display:none;">
@@ -6254,6 +6258,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
             </p>
             <div class="auth-msg" id="auMsg"></div>
             <button type="button" class="auth-submit" id="auSubmit">登录</button>
+            <button type="button" class="auth-forgot" id="auForgot">忘记密码？</button>
             <button type="button" class="auth-cancel" id="auCancel">取消</button>
             <p class="auth-foot">已登录的账号会自动记为账单创建人。</p>
         </div>
