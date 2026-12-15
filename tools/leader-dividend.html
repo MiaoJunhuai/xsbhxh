@@ -1754,7 +1754,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .q-bill-name { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; font-weight: 600; color: #475569; background: #f1f5f9; border-radius: 6px; padding: 1px 7px; }
 .q-line-name-bill { color: #64748b; font-size: .76rem; }
 
-/* ===== 团长铭牌（认证团长专属，按结清张数升级） ===== */
+/* ===== 团长铭牌（认证团长专属，按威望值升级：每张已结清账单基础 5 分 + 每名成员 1 分） ===== */
 .leader-name[data-tip] { cursor: help; }
 .leader-name[data-tip]:hover::after,
 .leader-name[data-tip]:focus::after {
@@ -2252,7 +2252,10 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 }
 .npup-hero-plaque.is-long { font-size: clamp(17px, 3.6vw, 26px); }
 .npup-hero-plaque.is-xlong { font-size: clamp(15px, 3.1vw, 21px); }
-.npup-hero > .npup-plaque, .npup-hero > .npup-milestone { position: relative; z-index: 1; }
+.npup-hero > .npup-plaque, .npup-hero > .npup-hero-meta { position: relative; z-index: 1; }
+.npup-hero-meta {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
 .npup-plaque .lb-clip, .npup-plaque .lb-tex { border-radius: 16px !important; }
 .npup-plaque .lb-cert {
     width: 1em !important; height: 1em !important; margin-right: .22em !important; stroke-width: 2.2;
@@ -2268,6 +2271,10 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     font-size: .8rem; font-weight: 600; color: #7b6a4c;
 }
 .npup-milestone b { font-size: 1.02rem; color: #8a5a08; font-weight: 800; font-variant-numeric: tabular-nums; }
+.npup-hero-facts {
+    font-size: .74rem; color: #8a7a5c; line-height: 1.4;
+}
+.npup-hero-facts b { color: #8a5a08; font-weight: 700; font-variant-numeric: tabular-nums; }
 .npup-next {
     margin-top: 16px; padding: 14px 16px;
     display: flex; align-items: center; gap: 16px;
@@ -2299,6 +2306,13 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     margin-top: 6px; font-size: .74rem; color: #8a7a5c;
 }
 .npup-next-foot b { color: #b45309; font-weight: 700; font-variant-numeric: tabular-nums; }
+.npup-next-note {
+    margin-top: 7px; font-size: .72rem; line-height: 1.5; color: #8a7a5c;
+}
+.npup-next-note b { color: #b45309; font-weight: 700; font-variant-numeric: tabular-nums; }
+.npup-formula {
+    margin-top: 12px; text-align: center; font-size: .72rem; line-height: 1.55; color: #96845f;
+}
 .npup-next.is-max {
     flex-direction: column; justify-content: center; gap: 6px;
     padding: 18px 16px; text-align: center;
@@ -6822,6 +6836,6 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
         </div>
     </div>
 
-    <script src="../assets/bill-app.js?v=11"></script>
+    <script src="../assets/bill-app.js?v=12"></script>
 </body>
 </html>

@@ -280,6 +280,26 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.29-1d',
+    date: '2026-12-16',
+    groups: [
+      {
+        type: 'feature', title: '新功能',
+        items: [
+          '认证团长铭牌改成按威望值升级：每张已结清账单基础 5 分 + 每名成员 1 分；升级时的下一级条件、进度条、铭牌气泡都会显示威望值。',
+          '升级进度会按你近期平均每团人数，折算成「约还差几张账单」；申请认证团长的窗口也补上了威望值说明。',
+          '设置团长信息里新增「查看铭牌进度」：点开能看到当前铭牌、威望值、下一级条件和进度，还会按你近期平均团人数折算大约还差几张账单。'
+        ]
+      },
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '已有的铭牌等级只升不降：按新规则重算更低的等级会保留，继续攒威望值到下一档照常升级。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.28-1d',
     date: '2026-12-16',
     groups: [
@@ -819,7 +839,7 @@ async function openNoticeById(id) {
 
 /* ============================================================
  * 站内信息 · 团长铭牌升级庆贺（kind='nameplate'）
- * 单独画一个庆贺界面：礼花 canvas + 大铭牌 + 下一级要求与进度。
+ * 另有一个「我的团长铭牌」进度模式（设置团长信息里查看）：同一套大铭牌 + 下一级要求与进度，不放礼花。
  * 等级只认 LEADER_LEVELS 白名单；昵称走实时 myNick（G2）；文本一律 ESC（G4）。
  * ============================================================ */
 let nameplateUpState = null;
@@ -859,7 +879,7 @@ function nameplatePlaqueHtml(lv, text, extraCls, ariaLabel) {
   '</span>';
 }
 
-function nameplateNextHtml(lv, next, settled) {
+function nameplateNextHtml(lv, next, info) {
   if (!next) {
     return '<div class="npup-next is-max">' +
       NPUP_STAR +
@@ -867,8 +887,18 @@ function nameplateNextHtml(lv, next, settled) {
       '<div class="npup-next-req">' + ESC(lv.label) + '铭牌是团长铭牌的最高荣誉</div>' +
     '</div>';
   }
-  const pct = Math.max(0, Math.min(100, Math.round(settled / Math.max(1, next.min) * 100)));
-  const gap = Math.max(0, next.min - settled);
+  const points = Math.max(0, parseInt(info && info.points, 10) || 0);
+  const avg = Number(info && info.avg);
+  const pct = Math.max(0, Math.min(100, Math.round(points / Math.max(1, next.min) * 100)));
+  const gap = Math.max(0, next.min - points);
+  let approx = '';
+  if (gap > 0 && isFinite(avg) && avg > 0) {
+    const perBill = LEADER_BASE_POINTS + avg * LEADER_MEMBER_POINTS;
+    const bills = Math.max(1, Math.ceil(gap / Math.max(1, perBill)));
+    const avgTxt = (Math.round(avg * 10) / 10).toFixed(1).replace(/\.0$/, '');
+    approx = '<div class="npup-next-note">按你近期平均 ' + ESC(avgTxt) + ' 人/团，约还差 <b>' +
+      bills + '</b> 张账单</div>';
+  }
   return '<div class="npup-next">' +
     '<div class="npup-next-plaque">' +
       '<span class="npup-next-tag">下一级铭牌</span>' +
@@ -877,16 +907,17 @@ function nameplateNextHtml(lv, next, settled) {
     '</div>' +
     '<div class="npup-next-info">' +
       '<div class="npup-next-title">' + ESC(next.label) + '铭牌' +
-        '<span class="npup-next-req">已结清 ' + next.min + ' 张账单解锁</span></div>' +
+        '<span class="npup-next-req">累计威望值 ' + next.min + ' 分解锁</span></div>' +
       '<div class="npup-progress" role="progressbar" aria-label="距离下一级铭牌的进度" ' +
         'aria-valuemin="0" aria-valuemax="' + next.min + '" ' +
-        'aria-valuenow="' + Math.min(settled, next.min) + '">' +
+        'aria-valuenow="' + Math.min(points, next.min) + '">' +
         '<span style="width:' + pct + '%"></span></div>' +
-      '<div class="npup-next-foot"><span>当前已结清 <b>' + settled + '</b> 张</span>' +
+      '<div class="npup-next-foot"><span>当前威望值 <b>' + points + '</b> 分</span>' +
         (gap > 0
-          ? '<span>还差 <b>' + gap + '</b> 张</span>'
+          ? '<span>还差 <b>' + gap + '</b> 分</span>'
           : '<span>已达到下一级要求</span>') +
       '</div>' +
+      approx +
     '</div>' +
   '</div>';
 }
@@ -992,15 +1023,30 @@ function startNameplateConfetti(canvas) {
   };
 }
 
-function openNameplateUp(raw) {
+function openNameplateUp(raw) { openNameplateModal(raw, 'upgrade'); }
+function openNameplateProgress(raw) { openNameplateModal(raw, 'progress'); }
+
+function openNameplateModal(raw, mode) {
+  const progress = mode === 'progress';
   const data = (raw && typeof raw === 'object') ? raw : {};
+  let points = parseInt(data.points, 10);
   let lv = LEADER_LEVELS.find(function (l) { return l.key === String(data.level || ''); });
-  if (!lv) lv = leaderLevel(parseInt(data.settled_bills, 10) || 0);
+  if (!lv) lv = leaderLevel(isFinite(points) && points >= 0 ? points : 0);
+  if (!isFinite(points) || points < 0) points = lv.min;
+  points = Math.min(points, 99999999);
   const lvIdx = LEADER_LEVELS.indexOf(lv);
   const next = lvIdx > 0 ? LEADER_LEVELS[lvIdx - 1] : null;
   let settled = parseInt(data.settled_bills, 10);
-  if (!isFinite(settled) || settled < 0) settled = lv.min;
+  if (!isFinite(settled) || settled < 0) settled = 0;
   settled = Math.min(settled, 999999);
+  let people = parseInt(data.settled_man_times, 10);
+  if (!isFinite(people) || people < 0) people = 0;
+  people = Math.min(people, 99999999);
+  let avg = Number(data.avg_members);
+  if (!isFinite(avg) || avg <= 0) avg = settled > 0 ? people / settled : 0;
+  const facts = (settled || people)
+    ? '<div class="npup-hero-facts">已结清 <b>' + settled + '</b> 张账单 · 带团 <b>' + people + '</b> 人次</div>'
+    : '';
 
   if (nameplateUpState) closeNameplateUp();
 
@@ -1015,21 +1061,28 @@ function openNameplateUp(raw) {
   mask.setAttribute('aria-modal', 'true');
   mask.setAttribute('aria-labelledby', 'npupTitle');
   mask.innerHTML =
-    '<canvas class="npup-confetti" aria-hidden="true"></canvas>' +
+    (progress ? '' : '<canvas class="npup-confetti" aria-hidden="true"></canvas>') +
     '<div class="npup-card">' +
       '<button type="button" class="npup-x" aria-label="关闭" title="关闭">' + NPUP_CLOSE + '</button>' +
       '<div class="npup-top">' +
-        '<span class="npup-kicker">' + NPUP_STAR + '铭牌升级</span>' +
-        '<h2 class="npup-title" id="npupTitle">恭喜获得全新团长铭牌</h2>' +
-        '<p class="npup-sub">你的团长铭牌升级为 <b>「' + ESC(lv.label) + '」</b></p>' +
+        '<span class="npup-kicker">' + NPUP_STAR + (progress ? '铭牌进度' : '铭牌升级') + '</span>' +
+        '<h2 class="npup-title" id="npupTitle">' + (progress ? '我的团长铭牌' : '恭喜获得全新团长铭牌') + '</h2>' +
+        '<p class="npup-sub">' + (progress
+          ? '当前为 <b>「' + ESC(lv.label) + '」</b> 铭牌'
+          : '你的团长铭牌升级为 <b>「' + ESC(lv.label) + '」</b>') + '</p>' +
       '</div>' +
       '<div class="npup-hero">' +
         '<span class="npup-halo" aria-hidden="true"></span>' +
         nameplatePlaqueHtml(lv, nick, 'npup-plaque npup-hero-plaque' + npupNickSizeClass(nick),
           nick + ' 的' + lv.label + '团长铭牌') +
-        '<div class="npup-milestone">里程碑 · 已结清 <b>' + settled + '</b> 张账单</div>' +
+        '<div class="npup-hero-meta">' +
+          '<div class="npup-milestone">里程碑 · 累计威望值 <b>' + points + '</b> 分</div>' +
+          facts +
+        '</div>' +
       '</div>' +
-      nameplateNextHtml(lv, next, settled) +
+      nameplateNextHtml(lv, next, { points: points, avg: avg }) +
+      '<div class="npup-formula">威望值规则：每张已结清账单基础 ' + LEADER_BASE_POINTS +
+        ' 分 + 每名成员 ' + LEADER_MEMBER_POINTS + ' 分</div>' +
       '<div class="npup-actions">' +
         '<button type="button" class="btn" data-npup-close>继续远征</button>' +
       '</div>' +
@@ -1089,10 +1142,12 @@ function openNameplateUp(raw) {
   const primary = mask.querySelector('[data-npup-close].btn');
   if (primary) { try { primary.focus(); } catch (e) {} }
 
-  requestAnimationFrame(function () {
-    if (!nameplateUpState || nameplateUpState.mask !== mask) return;
-    nameplateUpState.stopConfetti = startNameplateConfetti(mask.querySelector('.npup-confetti'));
-  });
+  if (!progress) {
+    requestAnimationFrame(function () {
+      if (!nameplateUpState || nameplateUpState.mask !== mask) return;
+      nameplateUpState.stopConfetti = startNameplateConfetti(mask.querySelector('.npup-confetti'));
+    });
+  }
 }
 
 /* ============================================================
@@ -5400,19 +5455,45 @@ function certTag(on) {
 
 /* ============================================================
  * ⑧ 团长铭牌 / 星级
+ * 等级按威望值：每张已结清账单基础 5 分 + 账单里每名成员 1 分。
+ * 门槛必须和 sql/27-nameplate-points.sql 的 leader_nameplate_level() 一致。
  * ============================================================ */
+const LEADER_BASE_POINTS = 5;
+const LEADER_MEMBER_POINTS = 1;
 const LEADER_LEVELS = [
-  { key: 'diamond', label: '钻石', min: 60 },
-  { key: 'tungsten', label: '钨钢', min: 25 },
-  { key: 'gold', label: '黄金', min: 10 },
-  { key: 'silver', label: '白银', min: 3 },
+  { key: 'diamond', label: '钻石', min: 720 },
+  { key: 'tungsten', label: '钨钢', min: 300 },
+  { key: 'gold', label: '黄金', min: 120 },
+  { key: 'silver', label: '白银', min: 36 },
   { key: 'bronze', label: '青铜', min: 0 }
 ];
 
-function leaderLevel(n) {
-  n = Math.max(0, parseInt(n, 10) || 0);
-  for (const l of LEADER_LEVELS) if (n >= l.min) return l;
+function leaderLevel(points) {
+  points = Math.max(0, parseInt(points, 10) || 0);
+  for (const l of LEADER_LEVELS) if (points >= l.min) return l;
   return LEADER_LEVELS[LEADER_LEVELS.length - 1];
+}
+
+function leaderLevelByIndex(idx) {
+  idx = parseInt(idx, 10);
+  if (!isFinite(idx)) return null;
+  idx = Math.max(0, Math.min(LEADER_LEVELS.length - 1, idx));
+  return LEADER_LEVELS[LEADER_LEVELS.length - 1 - idx];
+}
+
+function leaderLevelIndex(lv) {
+  const i = LEADER_LEVELS.indexOf(lv);
+  return i < 0 ? -1 : LEADER_LEVELS.length - 1 - i;
+}
+
+/* 等级只升不降：取「服务端记录的等级」和「按当前威望值算出的等级」中较高者。
+ * 服务端记录的等级可能来自改规则之前，因而比按威望值算出的等级高；不能让它掉。 */
+function leaderLevelForStats(stats) {
+  const stored = (stats && stats.nameplate_level !== undefined)
+    ? leaderLevelByIndex(stats.nameplate_level) : null;
+  const byPoints = leaderLevel(stats && stats.nameplate_points);
+  if (!stored) return byPoints;
+  return leaderLevelIndex(byPoints) > leaderLevelIndex(stored) ? byPoints : stored;
 }
 
 function starLevel(rate) {
@@ -5448,8 +5529,15 @@ function leaderBadgeHtml(uid, name, certified, stats) {
   const label = name || '—';
   if (!certified || !uid) return '<span class="leader-name-plain">' + ESC(label) + '</span>';
   const n = Math.max(0, parseInt(stats && stats.settled_bills, 10) || 0);
-  const lv = leaderLevel(n);
-  return '<span class="leader-name lb-' + lv.key + '" tabindex="0" data-tip="认证团长 · ' + lv.label + '铭牌 · 已结清 ' + n + ' 张账单">' +
+  const people = Math.max(0, parseInt(stats && stats.settled_man_times, 10) || 0);
+  const points = Math.max(0, parseInt(stats && stats.nameplate_points, 10) || 0);
+  const lv = leaderLevelForStats(stats);
+  const tip = ['认证团长 · ' + lv.label + '铭牌'];
+  if (stats && stats.nameplate_points !== undefined && stats.nameplate_points !== null) {
+    tip.push('威望值 ' + points + ' 分');
+  }
+  if (n || people) tip.push('已结清 ' + n + ' 张账单 · 带团 ' + people + ' 人次');
+  return '<span class="leader-name lb-' + lv.key + '" tabindex="0" data-tip="' + ESC(tip.join(' · ')) + '">' +
     '<span class="lb-clip" aria-hidden="true">' +
       '<span class="lb-tex"></span>' +
       '<span class="lb-shine"></span>' +
@@ -6285,6 +6373,28 @@ async function loadCertState(force) {
   return certState;
 }
 
+/* 设置团长信息里的「查看铭牌进度」：把当前自检数据交给进度弹窗 */
+async function openMyNameplateProgress() {
+  let st = certState;
+  if (!st || !st.nameplate) st = await loadCertState(true);
+  const np = st && st.nameplate;
+  if (!np) { toast('还没读到铭牌进度，过会儿再试', 'err'); return; }
+  const lv = leaderLevelForStats(np);
+  const bills = Math.max(0, parseInt(np.settled_bills, 10) || 0);
+  const people = Math.max(0, parseInt(np.settled_man_times, 10) || 0);
+  const points = Math.max(0, parseInt(np.nameplate_points, 10) || 0);
+  let avg = Number(np.recent_avg_members);
+  if (!isFinite(avg) || avg <= 0) avg = bills > 0 ? people / bills : 0;
+  openNameplateProgress({
+    level: lv.key,
+    label: lv.label,
+    points: points,
+    settled_bills: bills,
+    settled_man_times: people,
+    avg_members: avg
+  });
+}
+
 function renderCertBtn() {
   const openBtn = $('certOpenBtn');
   const adminBtn = $('certAdminBtn');
@@ -6321,6 +6431,8 @@ function renderCertIntro(title) {
     '<ul>' +
     '<li>上传账单 <b>不限量</b>（普通登录用户每天最多 10 张）</li>' +
     '<li>账单上会带 <b>认证团长</b> 徽章，队友一眼认得是谁的账</li>' +
+    '<li>专属<b>团长铭牌</b>：每张已结清账单基础 ' + LEADER_BASE_POINTS + ' 分 + 每名成员 ' + LEADER_MEMBER_POINTS +
+      ' 分；威望值达标自动升级，升级时会收到站内信息</li>' +
     '</ul></div>';
 }
 
@@ -6390,6 +6502,8 @@ async function renderCertBody() {
         '</div>' +
       '</div>' +
       '<div class="cert-actions"><button type="button" class="btn" id="certSaveContact">保存</button></div>' +
+      '<button type="button" class="btn btn-secondary cert-checkin-btn" id="certNameplateBtn" title="查看团长铭牌进度">' +
+        NPUP_STAR + '<span>查看铭牌进度</span></button>' +
       '<button type="button" class="btn btn-secondary cert-checkin-btn" id="certNoticeTplBtn" title="编辑账单公告模板">' +
         BM_NOTICE_ICO + '<span>编辑账单公告模板</span></button>' +
       '<button type="button" class="btn btn-secondary cert-checkin-btn" id="certCheckinBtn" title="设置下次结账时间段">' +
@@ -6404,6 +6518,8 @@ async function renderCertBody() {
     if (b) b.addEventListener('click', saveContact);
     const cb = $('certCheckinBtn');
     if (cb) cb.addEventListener('click', () => openCheckinModal(cb));
+    const npb = $('certNameplateBtn');
+    if (npb) npb.addEventListener('click', openMyNameplateProgress);
     const ntb = $('certNoticeTplBtn');
     if (ntb) ntb.addEventListener('click', () => openNoticeModal({ mode: 'templates', trigger: ntb }));
     loadBannerWall();
@@ -7408,7 +7524,7 @@ window.BillApp = {
   loadCertList, saveContact, flashMemberRow,
   openCheckinModal, closeCheckinModal,
   openNoticeModal, closeNoticeModal, loadNoticeTemplates,
-  openNotice, openNoticeById, openNameplateUp, closeNameplateUp, openBugReport, openBanner,
+  openNotice, openNoticeById, openNameplateUp, openNameplateProgress, closeNameplateUp, openBugReport, openBanner,
   openAllReviews,
   openWall, loadBannerWall, refreshWall,
   state: ST, Store,
@@ -7421,7 +7537,10 @@ window.BillApp = {
   },
   // 测试钩子：验证列表日期块的「周几 + 几天前」
   _dateMetaForTest(v, ts) { return { week: weekTextOf(v), ago: agoTextOf(v, ts) }; },
-  _billCardForTest(r) { return billCardHtml(r); }
+  _billCardForTest(r) { return billCardHtml(r); },
+  // 测试钩子：铭牌等级 / 气泡渲染
+  _leaderBadgeForTest(uid, name, certified, stats) { return leaderBadgeHtml(uid, name, certified, stats); },
+  _leaderLevelForTest(points) { return leaderLevel(points).key; }
 };
 
 })();
