@@ -193,6 +193,9 @@
       letter-spacing: .04em;
       margin-bottom: 2px;
     }
+    .acct-game.is-compact .acct-row { padding: 7px 0; }
+    .acct-game.is-compact .acct-row b { font-size: 12.5px; }
+    .acct-game.is-compact .acct-row:last-child { border-bottom: none; }
     .acct-back {
       margin-top: 20px;
       text-align: center;
@@ -251,6 +254,12 @@
         <div class="acct-row"><span>累计总分</span><b id="acctTotal">—</b></div>
         <div class="acct-row"><span>单局最高</span><b id="acctBest">—</b></div>
         <div class="acct-row"><span>完成局数</span><b id="acctRate">—</b></div>
+      </div>
+      <div class="acct-game is-compact">
+        <div class="acct-game-title">团长结账工具</div>
+        <div class="acct-row"><span>认证状态</span><b id="acctLeaderCert">—</b></div>
+        <div class="acct-row"><span>账单</span><b id="acctLeaderBills">—</b></div>
+        <div class="acct-row"><span>下次结账</span><b id="acctLeaderCheckin">—</b></div>
       </div>
       <div class="acct-row"><span>登录状态</span><b id="acctClaim">—</b></div>
       <div class="acct-nickedit" id="acctNickEdit" hidden>
@@ -409,6 +418,9 @@
   var totalEl = document.getElementById('acctTotal');
   var bestEl = document.getElementById('acctBest');
   var rateEl = document.getElementById('acctRate');
+  var leaderCertEl = document.getElementById('acctLeaderCert');
+  var leaderBillsEl = document.getElementById('acctLeaderBills');
+  var leaderCheckinEl = document.getElementById('acctLeaderCheckin');
   var claimEl = document.getElementById('acctClaim');
   var nickViewEl = document.getElementById('acctNickView');
   var nickEditEl = document.getElementById('acctNickEdit');
@@ -517,6 +529,48 @@
       .catch(function () {});
   }
 
+  function resetLeaderStats() {
+    [leaderCertEl, leaderBillsEl, leaderCheckinEl].forEach(function (el) {
+      if (el) el.textContent = '—';
+    });
+  }
+
+  function leaderCheckinText(st) {
+    if (!st || !st.checkin_at) return '未安排';
+    var d = new Date(st.checkin_at);
+    if (isNaN(d.getTime())) return '未安排';
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    var txt = (d.getMonth() + 1) + '月' + d.getDate() + '日 ' +
+      pad(d.getHours()) + ':' + pad(d.getMinutes());
+    if (st.checkin_place) txt += ' · ' + st.checkin_place;
+    return txt;
+  }
+
+  function loadLeaderStats() {
+    if (!authToken) return;
+    postJson('/rest/v1/rpc/leader_my_stats', {})
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (st) {
+        if (!st || !st.logged) { resetLeaderStats(); return; }
+        if (leaderCertEl) {
+          var cert = st.is_certified
+            ? ('认证团长' + (st.is_admin ? '（管理员）' : ''))
+            : '未认证';
+          var c = String(st.contact || '').trim();
+          if (c) cert += ' · ' + (st.contact_type === 'kook' ? 'KOOK ' : 'QQ ') + c;
+          leaderCertEl.textContent = cert;
+        }
+        if (leaderBillsEl) {
+          leaderBillsEl.textContent = '共 ' + (Number(st.total_bills) || 0) + ' 张' +
+            ' · 已结清 ' + (Number(st.settled_bills) || 0) +
+            ' · 未结清 ' + (Number(st.unsettled_bills) || 0) +
+            ' · 待售 ' + (Number(st.pending_bills) || 0);
+        }
+        if (leaderCheckinEl) leaderCheckinEl.textContent = leaderCheckinText(st);
+      })
+      .catch(function () { resetLeaderStats(); });
+  }
+
   // 令牌判断和续期都在 assets/auth-state.js?v=6，这里不再各写一份
   function render() {
     var state = AUTH.state();
@@ -527,9 +581,11 @@
       claimEl.textContent = '已登录';
       loadProfile().then(paintProfile);
       loadStats();
+      loadLeaderStats();
     } else {
       guestView.hidden = false;
       userView.hidden = true;
+      resetLeaderStats();
       if (state === 'expired') {
         setMsg('登录已过期，请重新登录', 'is-err');
       }

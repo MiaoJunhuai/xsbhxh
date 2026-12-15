@@ -280,6 +280,20 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.25-1d',
+    date: '2026-12-15',
+    groups: [
+      {
+        type: 'feature', title: '新功能',
+        items: [
+          '账单详情页在「下次结账时间段」上面新增「团长公告」：团长可以写本张账单的公告，编辑窗里能保存多段公告模板、设置或取消默认模板；默认模板在下次新建账单时自动填入。',
+          '设置团长信息里新增「编辑账单公告模板」入口；编辑页新增团长公告框和模板选项。',
+          '账号页新增「团长结账工具」信息：认证状态、联系方式、账单已结清 / 未结清 / 待售统计和下次结账时间段。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.24-1d',
     date: '2026-12-15',
     groups: [
@@ -2461,6 +2475,7 @@ function collectBill() {
     bill_date: (d && d.value) || today(),
     raid_type: ((t && t.value) || '').trim(),
     bill_name: (($('billName') && $('billName').value) || '').trim().slice(0, 40),
+    notice: (($('billNotice') && $('billNotice').value) || '').trim().slice(0, 500),
     mode: (typeof appMode !== 'undefined') ? appMode : 'general',
     pay_mode: (typeof payMode !== 'undefined') ? payMode : 'direct',
     tax_rate: num($('goldRate') && $('goldRate').value) || null,
@@ -2567,6 +2582,13 @@ function applyBill(p, opts) {
   if (t) t.value = p.raid_type || '';
   const bn = $('billName');
   if (bn) bn.value = p.bill_name || '';
+  const nt = $('billNotice');
+  if (nt) {
+    const notice = (typeof p.notice === 'string') ? p.notice
+      : ((p.payload && typeof p.payload.notice === 'string') ? p.payload.notice : '');
+    nt.value = notice;
+  }
+  markNoticeTemplateForText();
   const g = $('goldRate');
   if (g) g.value = (p.tax_rate == null ? '' : p.tax_rate);
 
@@ -2751,6 +2773,10 @@ function newBlankBill(skipConfirm) {
   const bn = $('billName'); if (bn) bn.value = '';
   const g = $('goldRate'); if (g) g.value = '';
   const d = $('missionDate'); if (d) d.value = today();
+  const nta = $('billNotice'); if (nta) nta.value = '';
+  selectedNoticeTplId = null;
+  renderBillNoticeTemplates();
+  applyDefaultNoticeTemplate();
   if (typeof calculateGeneral === 'function') calculateGeneral();
   renderBillState(); renderSaveBtn();
   toast('已新建空白账单');
@@ -2780,9 +2806,9 @@ function formSnapshot() {
       if (!n) return;
       parts.push([n.value, r.querySelector('.f-gold-input').value, r.querySelector('.f-rmb-input').value].join('|'));
     });
-    const md = $('missionDate'), mt = $('missionType'), gr = $('goldRate'), bnm = $('billName');
+    const md = $('missionDate'), mt = $('missionType'), gr = $('goldRate'), bnm = $('billName'), nt = $('billNotice');
     parts.push([md ? md.value : '', mt ? mt.value : '', bnm ? bnm.value : '', gr ? gr.value : '',
-                (typeof payMode !== 'undefined' ? payMode : '')].join('|'));
+                nt ? nt.value : '', (typeof payMode !== 'undefined' ? payMode : '')].join('|'));
     return parts.join('\n');
   } catch (e) { return ''; }
 }
@@ -2961,8 +2987,15 @@ async function saveAndUpload() {
  * 9. 详情页
  * ============================================================ */
 const BM_CHECKIN_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M12 14v3l2 1"/></svg>';
+const BM_NOTICE_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>';
 
 let detailCheckinState = null;
+let noticeTemplates = null;       // null = 还没读；[] = 没有模板
+let selectedNoticeTplId = null;   // 编辑页当前选中的模板（只用于高亮）
+let noticeModalMode = 'bill';     // bill = 写本账单公告；templates = 只管模板
+let noticeModalBillId = '';
+let noticeReturnFocus = null;
+let noticeTplEditId = null;       // 正在编辑的模板 id；null = 新增
 
 function checkinDurationMin(c) {
   const n = Number(c && c.duration_min);
@@ -3084,6 +3117,366 @@ function updateDetailCheckinStatus() {
   if (aux) {
     aux.textContent = st.aux || '';
     aux.hidden = !st.aux;
+  }
+}
+
+/* ============================================================
+ * 团长公告：详情展示 / 写本账单公告 / 公告模板
+ * ============================================================ */
+function noticeTextOf(d) {
+  return (d && d.payload && typeof d.payload.notice === 'string') ? d.payload.notice : '';
+}
+
+async function loadNoticeTemplates(force) {
+  if (!Auth.isOn()) { noticeTemplates = []; return []; }
+  if (noticeTemplates && !force) return noticeTemplates;
+  try {
+    const rows = await SB.rpc('leader_notice_templates', {});
+    noticeTemplates = Array.isArray(rows) ? rows : [];
+  } catch (e) {
+    console.warn('[leader_notice_templates]', e);
+    if (!noticeTemplates) noticeTemplates = [];
+  }
+  return noticeTemplates;
+}
+
+function markNoticeTemplateForText() {
+  const ta = $('billNotice');
+  const text = ta ? String(ta.value || '').trim() : '';
+  const hit = text ? (noticeTemplates || []).find(t => String(t.content || '').trim() === text) : null;
+  selectedNoticeTplId = hit ? String(hit.id) : null;
+  renderBillNoticeTemplates();
+}
+
+function renderBillNoticeTemplates() {
+  const box = $('billNoticeTpls');
+  if (!box) return;
+  const list = noticeTemplates || [];
+  if (!list.length) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+  box.hidden = false;
+  box.innerHTML = list.map(t => {
+    const raw = String(t.content || '').replace(/\s+/g, ' ').trim();
+    const chars = Array.from(raw);
+    const label = (chars.length > 18 ? chars.slice(0, 18).join('') + '…' : raw) || '（空模板）';
+    return '<button type="button" class="notice-tpl-chip' +
+      (selectedNoticeTplId === String(t.id) ? ' is-active' : '') +
+      '" data-id="' + ESC(t.id) + '" title="' + ESC(t.content || '') + '">' +
+      (t.is_default ? '<span class="ntc-def">默认</span>' : '') + ESC(label) + '</button>';
+  }).join('');
+  $$('.notice-tpl-chip', box).forEach(btn => btn.addEventListener('click', () => {
+    const t = list.find(x => String(x.id) === btn.dataset.id);
+    if (!t) return;
+    const ta = $('billNotice');
+    if (!ta) return;
+    ta.value = t.content || '';
+    selectedNoticeTplId = String(t.id);
+    renderBillNoticeTemplates();
+    markDirty();
+  }));
+}
+
+/* 空白新账单：自动选中默认模板并填进公告框；已有内容 / 已有账单不覆盖 */
+async function applyDefaultNoticeTemplate() {
+  const ta = $('billNotice');
+  if (!ta) return;
+  if (ST.localId || ST.cloudId) { markNoticeTemplateForText(); return; }
+  if ((ta.value || '').trim()) { markNoticeTemplateForText(); return; }
+  if (!Auth.isOn()) { selectedNoticeTplId = null; renderBillNoticeTemplates(); return; }
+  const list = await loadNoticeTemplates();
+  if (!ST.localId && !ST.cloudId && !(ta.value || '').trim()) {
+    const def = list.find(t => t.is_default);
+    if (def) {
+      ta.value = def.content || '';
+      selectedNoticeTplId = String(def.id);
+    } else {
+      selectedNoticeTplId = null;
+    }
+  }
+  renderBillNoticeTemplates();
+}
+
+function paintDetailNotice(d) {
+  const box = $('bmNotice');
+  if (!box) return;
+  const notice = noticeTextOf(d);
+  const canEdit = !!(d && d.is_owner);
+  const btn = canEdit
+    ? '<button type="button" class="bm-tool-btn" id="bmNoticeBtn" title="' +
+      (notice ? '编辑团长公告' : '写团长公告') + '">' + (notice ? '编辑' : '写公告') + '</button>'
+    : '';
+  box.innerHTML =
+    '<span class="bm-notice-head">' +
+      '<span class="bm-notice-ico" aria-hidden="true">' + BM_NOTICE_ICO + '</span>' +
+      '<span class="bm-notice-k">团长公告</span>' + btn +
+    '</span>' +
+    '<span class="bm-notice-body">' +
+      (notice
+        ? '<span class="bm-notice-text">' + ESC(notice) + '</span>'
+        : '<span class="bm-notice-empty">' + (canEdit ? '还没有公告' : '暂无公告') + '</span>') +
+    '</span>';
+  box.hidden = false;
+  const b = box.querySelector('#bmNoticeBtn');
+  if (b) b.addEventListener('click', () => openNoticeModal({ mode: 'bill', billId: d.id, trigger: b }));
+}
+
+function setNoticeMsg(text, isErr) {
+  const el = $('noticeMsg');
+  if (!el) return;
+  el.textContent = text || '';
+  el.className = 'chk-msg' + (isErr ? ' is-err' : '');
+}
+
+function resetNoticeTplEditor() {
+  noticeTplEditId = null;
+  const box = $('noticeTplEdit');
+  if (box) box.hidden = true;
+  const ta = $('noticeTplText');
+  if (ta) ta.value = '';
+  const cb = $('noticeTplDefault');
+  if (cb) cb.checked = false;
+  const save = $('noticeTplSave');
+  if (save) save.textContent = '保存模板';
+}
+
+function newNoticeTemplate() {
+  resetNoticeTplEditor();
+  const box = $('noticeTplEdit');
+  if (box) box.hidden = false;
+  setNoticeMsg('');
+  const ta = $('noticeTplText');
+  if (ta) {
+    try { ta.focus({ preventScroll: true }); } catch (e) { try { ta.focus(); } catch (e2) {} }
+    try { ta.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+  }
+}
+
+function editNoticeTemplate(id) {
+  const t = (noticeTemplates || []).find(x => String(x.id) === String(id));
+  if (!t) return;
+  noticeTplEditId = String(t.id);
+  const box = $('noticeTplEdit');
+  if (box) box.hidden = false;
+  const ta = $('noticeTplText');
+  if (ta) {
+    ta.value = t.content || '';
+    try { ta.focus({ preventScroll: true }); } catch (e) { try { ta.focus(); } catch (e2) {} }
+    try { ta.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+  }
+  const cb = $('noticeTplDefault');
+  if (cb) cb.checked = !!t.is_default;
+  const save = $('noticeTplSave');
+  if (save) save.textContent = '保存修改';
+  setNoticeMsg('');
+}
+
+function renderNoticeTplList() {
+  const box = $('noticeTplList');
+  if (!box) return;
+  const list = noticeTemplates || [];
+  if (!list.length) {
+    box.innerHTML = '<div class="cert-empty">还没有公告模板，点「新增模板」写一段</div>';
+    return;
+  }
+  box.innerHTML = list.map(t => {
+    const id = String(t.id);
+    let ops = '';
+    if (noticeModalMode === 'bill') {
+      ops += '<button type="button" class="cert-mini" data-tpl-use="' + ESC(id) + '">填入</button>';
+    }
+    ops += '<button type="button" class="cert-mini" data-tpl-def="' + ESC(id) + '">' +
+      (t.is_default ? '取消默认' : '设为默认') + '</button>';
+    ops += '<button type="button" class="cert-mini" data-tpl-edit="' + ESC(id) + '">编辑</button>';
+    ops += '<button type="button" class="cert-mini danger" data-tpl-del="' + ESC(id) + '">删除</button>';
+    return '<div class="notice-tpl-item" data-tpl="' + ESC(id) + '">' +
+      '<div class="notice-tpl-content">' +
+        (t.is_default ? '<span class="notice-tpl-badge">默认</span>' : '') + ESC(t.content || '') +
+      '</div>' +
+      '<div class="notice-tpl-ops">' + ops + '</div>' +
+    '</div>';
+  }).join('');
+
+  $$('[data-tpl-use]', box).forEach(btn => btn.addEventListener('click', () => {
+    const t = list.find(x => String(x.id) === btn.dataset.tplUse);
+    if (!t) return;
+    const ta = $('noticeText');
+    if (ta) {
+      ta.value = t.content || '';
+      try { ta.focus({ preventScroll: true }); } catch (e) { try { ta.focus(); } catch (e2) {} }
+    }
+    setNoticeMsg('已填入，改好后点「保存公告」');
+  }));
+  $$('[data-tpl-def]', box).forEach(btn => btn.addEventListener('click', () => {
+    const t = list.find(x => String(x.id) === btn.dataset.tplDef);
+    if (!t) return;
+    setNoticeTemplateDefault(t, !t.is_default, btn);
+  }));
+  $$('[data-tpl-edit]', box).forEach(btn => btn.addEventListener('click', () => {
+    editNoticeTemplate(btn.dataset.tplEdit);
+  }));
+  $$('[data-tpl-del]', box).forEach(btn => btn.addEventListener('click', () => {
+    const id = btn.dataset.tplDel;
+    if (btn.dataset.armed === '1') {
+      if (btn._armTimer) clearTimeout(btn._armTimer);
+      deleteNoticeTemplate(id, btn);
+      return;
+    }
+    btn.dataset.armed = '1';
+    btn.classList.add('is-armed');
+    btn.textContent = '确认删除';
+    btn._armTimer = setTimeout(() => {
+      btn.dataset.armed = '';
+      btn.classList.remove('is-armed');
+      btn.textContent = '删除';
+    }, 3000);
+  }));
+}
+
+async function setNoticeTemplateDefault(t, wantDefault, btn) {
+  if (!!t.is_default === !!wantDefault) return;
+  if (btn) btn.disabled = true;
+  try {
+    await SB.rpc('leader_notice_template_save', {
+      p_id: Number(t.id),
+      p_content: t.content,
+      p_is_default: !!wantDefault
+    });
+    await loadNoticeTemplates(true);
+    renderNoticeTplList();
+    markNoticeTemplateForText();
+    setNoticeMsg(wantDefault ? '已设为默认模板' : '已取消默认模板');
+  } catch (e) {
+    setNoticeMsg(e.message || '保存失败', true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function deleteNoticeTemplate(id, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    await SB.rpc('leader_notice_template_delete', { p_id: Number(id) });
+    await loadNoticeTemplates(true);
+    if (noticeTplEditId === String(id)) resetNoticeTplEditor();
+    renderNoticeTplList();
+    markNoticeTemplateForText();
+    setNoticeMsg('模板已删除');
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    setNoticeMsg(e.message || '删除失败', true);
+  }
+}
+
+async function saveNoticeTemplate(btn) {
+  const ta = $('noticeTplText');
+  const text = ta ? String(ta.value || '').trim() : '';
+  const isDef = !!($('noticeTplDefault') && $('noticeTplDefault').checked);
+  if (!text) { setNoticeMsg('模板内容不能为空', true); return; }
+  if (Array.from(text).length > 500) { setNoticeMsg('模板内容最多 500 字', true); return; }
+  const old = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '保存中…'; }
+  let saved = false;
+  try {
+    await SB.rpc('leader_notice_template_save', {
+      p_id: noticeTplEditId ? Number(noticeTplEditId) : null,
+      p_content: text,
+      p_is_default: isDef
+    });
+    saved = true;
+    await loadNoticeTemplates(true);
+    renderNoticeTplList();
+    resetNoticeTplEditor();
+    markNoticeTemplateForText();
+    setNoticeMsg('模板已保存');
+  } catch (e) {
+    setNoticeMsg(e.message || '保存失败', true);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = saved ? '保存模板' : old;
+    }
+  }
+}
+
+async function saveBillNotice(btn) {
+  const ta = $('noticeText');
+  const text = ta ? String(ta.value || '').trim() : '';
+  if (Array.from(text).length > 500) { setNoticeMsg('公告最多 500 字', true); return; }
+  if (!noticeModalBillId) { setNoticeMsg('没有打开任何账单', true); return; }
+  const old = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '保存中…'; }
+  try {
+    const r = await SB.rpc('bill_set_notice', { p_bill_id: noticeModalBillId, p_notice: text });
+    const d = ST.bill;
+    if (d && String(d.id) === String(noticeModalBillId)) {
+      if (!d.payload) d.payload = {};
+      if (r && r.notice) d.payload.notice = r.notice;
+      else delete d.payload.notice;
+      if (r && r.updated_at) d.updated_at = r.updated_at;
+      paintDetailNotice(d);
+    }
+    const tip = text ? '公告已保存' : '公告已清空';
+    closeNoticeModal();
+    toast(tip);
+  } catch (e) {
+    setNoticeMsg(e.message || '保存失败', true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = old; }
+  }
+}
+
+async function openNoticeModal(opts) {
+  opts = opts || {};
+  const modal = $('noticeModal');
+  if (!modal) return;
+  if (!Auth.isOn()) {
+    if (opts.trigger) showAnchorTip(opts.trigger, '请先登录', 'err');
+    else toast('请先登录', 'err');
+    return;
+  }
+  hideAnchorTip();
+  noticeModalMode = (opts.mode === 'templates') ? 'templates' : 'bill';
+  noticeModalBillId = (noticeModalMode === 'bill') ? String(opts.billId || '') : '';
+  noticeReturnFocus = opts.trigger || document.activeElement;
+
+  $('noticeTitle').textContent = noticeModalMode === 'templates' ? '账单公告模板' : '编辑团长公告';
+  const billField = $('noticeBillField');
+  if (billField) billField.hidden = noticeModalMode !== 'bill';
+  if (noticeModalMode === 'bill') {
+    const d = (ST.bill && String(ST.bill.id) === noticeModalBillId) ? ST.bill : null;
+    const ta = $('noticeText');
+    if (ta) ta.value = d ? noticeTextOf(d) : '';
+  }
+  resetNoticeTplEditor();
+  setNoticeMsg('');
+
+  modal.classList.add('is-open');
+  modal.setAttribute('aria-hidden', 'false');
+  const box = modal.querySelector('.cert-box');
+  if (box) {
+    try { box.focus({ preventScroll: true }); } catch (e) { try { box.focus(); } catch (e2) {} }
+  }
+  const list = $('noticeTplList');
+  if (list) list.innerHTML = '<div class="cert-empty">正在读模板…</div>';
+  await loadNoticeTemplates(true);
+  if (!modal.classList.contains('is-open')) return;
+  renderNoticeTplList();
+}
+
+function closeNoticeModal() {
+  const modal = $('noticeModal');
+  if (!modal) return;
+  resetNoticeTplEditor();
+  setNoticeMsg('');
+  modal.classList.remove('is-open');
+  modal.setAttribute('aria-hidden', 'true');
+  const target = noticeReturnFocus;
+  noticeReturnFocus = null;
+  if (target && target.isConnected) {
+    try { target.focus({ preventScroll: true }); } catch (e) { try { target.focus(); } catch (e2) {} }
   }
 }
 
@@ -3487,8 +3880,9 @@ function renderBillDetail(d) {
     copyText(d.owner_contact).then(done).catch(() => showAnchorTip(cbtn, '复制失败，请长按联系方式手动复制', 'err'));
   });
 
-  // 主体
+  // 主体：团长公告在下次结账时间段上面
   const html = [];
+  html.push('<div class="bm-notice" id="bmNotice" hidden></div>');
   html.push('<div class="bm-checkin" id="bmCheckin" hidden></div>');
   html.push(renderItemsTable(d));
   html.push(renderTaxChips(d));
@@ -3499,6 +3893,7 @@ function renderBillDetail(d) {
   $('bmBody').innerHTML = html.join('');
   if (window.hydrateIcons) hydrateIcons($('bmBody'));
   bindDetailEvents(d);
+  paintDetailNotice(d);
   loadDetailCheckin(d);
   loadBillReviews(d);
 }
@@ -5641,6 +6036,8 @@ async function renderCertBody() {
         '</div>' +
       '</div>' +
       '<div class="cert-actions"><button type="button" class="btn" id="certSaveContact">保存</button></div>' +
+      '<button type="button" class="btn btn-secondary cert-checkin-btn" id="certNoticeTplBtn" title="编辑账单公告模板">' +
+        BM_NOTICE_ICO + '<span>编辑账单公告模板</span></button>' +
       '<button type="button" class="btn btn-secondary cert-checkin-btn" id="certCheckinBtn" title="设置下次结账时间段">' +
         BM_CHECKIN_ICO + '<span>设置下次结账时间段</span></button>' +
       '<div class="cert-card banner-wall-card">' +
@@ -5653,6 +6050,8 @@ async function renderCertBody() {
     if (b) b.addEventListener('click', saveContact);
     const cb = $('certCheckinBtn');
     if (cb) cb.addEventListener('click', () => openCheckinModal(cb));
+    const ntb = $('certNoticeTplBtn');
+    if (ntb) ntb.addEventListener('click', () => openNoticeModal({ mode: 'templates', trigger: ntb }));
     loadBannerWall();
     return;
   }
@@ -6309,6 +6708,13 @@ function bindEvents() {
     });
   }
 
+  // 编辑页公告框手改时，清掉模板高亮（模板只是填入内容，不锁死）
+  const billNoticeTa = $('billNotice');
+  if (billNoticeTa) billNoticeTa.addEventListener('input', () => {
+    selectedNoticeTplId = null;
+    renderBillNoticeTemplates();
+  });
+
   // 队伍窗口 / 团长窗口确认后也算改动（它们改的是 dataset，不冒泡）
   ['confirmTeamBtn', 'confirmChiefBtn'].forEach(id => {
     const b = $(id);
@@ -6343,6 +6749,18 @@ function bindEvents() {
   if (checkinClose) checkinClose.addEventListener('click', closeCheckinModal);
   const checkinModalEl = $('checkinModal');
   if (checkinModalEl) checkinModalEl.addEventListener('click', ev => { if (ev.target === checkinModalEl) closeCheckinModal(); });
+  const noticeClose = $('noticeClose');
+  if (noticeClose) noticeClose.addEventListener('click', closeNoticeModal);
+  const noticeModalEl = $('noticeModal');
+  if (noticeModalEl) noticeModalEl.addEventListener('click', ev => { if (ev.target === noticeModalEl) closeNoticeModal(); });
+  const noticeSaveBtn = $('noticeSave');
+  if (noticeSaveBtn) noticeSaveBtn.addEventListener('click', () => saveBillNotice(noticeSaveBtn));
+  const noticeTplNewBtn = $('noticeTplNew');
+  if (noticeTplNewBtn) noticeTplNewBtn.addEventListener('click', newNoticeTemplate);
+  const noticeTplCancelBtn = $('noticeTplCancel');
+  if (noticeTplCancelBtn) noticeTplCancelBtn.addEventListener('click', resetNoticeTplEditor);
+  const noticeTplSaveBtn = $('noticeTplSave');
+  if (noticeTplSaveBtn) noticeTplSaveBtn.addEventListener('click', () => saveNoticeTemplate(noticeTplSaveBtn));
   const checkinSaveBtn = $('certSaveCheckin');
   if (checkinSaveBtn) checkinSaveBtn.addEventListener('click', () => saveCheckin(checkinSaveBtn));
   const checkinCancelBtn = $('certCancelCheckin');
@@ -6461,6 +6879,8 @@ function bindEvents() {
     // 通用确认弹窗在最上层时，让它自己的 Esc 监听去关，别顺手把下面的详情也关了
     const um = $('uiModal');
     if (um && um.classList.contains('is-on')) return;
+    const nm = $('noticeModal');
+    if (nm && nm.classList.contains('is-open')) { closeNoticeModal(); return; }
     const ck = $('checkinModal');
     if (ck && ck.classList.contains('is-open')) { closeCheckinModal(); return; }
     const am = $('authModal');
@@ -6474,12 +6894,25 @@ function bindEvents() {
     renderAuthBar();
     if (!Auth.isOn() && $('qMine')) $('qMine').checked = false;
     syncFilterChips();
-    if (Auth.isOn()) loadCertState(true).then(() => {
-      renderCertBtn(); renderAuthBar();
-      // 从认证码链接进来、刚才被要求先登录：登录成功后自动把兑换窗口弹回来
-      if (pendingCertRedeem) { pendingCertRedeem = false; openCertModal('self', 'redeem'); }
-    });
-    else { certState = null; renderCertBtn(); }
+    if (Auth.isOn()) {
+      loadCertState(true).then(() => {
+        renderCertBtn(); renderAuthBar();
+        // 从认证码链接进来、刚才被要求先登录：登录成功后自动把兑换窗口弹回来
+        if (pendingCertRedeem) { pendingCertRedeem = false; openCertModal('self', 'redeem'); }
+      });
+      noticeTemplates = null;
+      loadNoticeTemplates(true).then(() => {
+        markNoticeTemplateForText();
+        applyDefaultNoticeTemplate();
+      });
+    } else {
+      certState = null; renderCertBtn();
+      noticeTemplates = null;
+      selectedNoticeTplId = null;
+      renderBillNoticeTemplates();
+      const nm = $('noticeModal');
+      if (nm && nm.classList.contains('is-open')) closeNoticeModal();
+    }
   });
 }
 
@@ -6496,8 +6929,13 @@ async function boot() {
   if (Auth.isOn()) {
     loadMyNick().then(() => renderAuthBar());
     loadCertState(true).then(() => { renderCertBtn(); renderAuthBar(); });
+    loadNoticeTemplates(true).then(() => {
+      markNoticeTemplateForText();
+      applyDefaultNoticeTemplate();
+    });
   } else {
     renderCertBtn();
+    renderBillNoticeTemplates();
   }
 
   // URL 参数优先处理：分享链接 / 分享码要能直接打开
@@ -6615,6 +7053,7 @@ window.BillApp = {
   isWorkSafe, loadCertState, openCertModal, openPasteModal, shareTeamToClipboard,
   loadCertList, saveContact, flashMemberRow,
   openCheckinModal, closeCheckinModal,
+  openNoticeModal, closeNoticeModal, loadNoticeTemplates,
   openNotice, openNoticeById, openBugReport, openBanner,
   openWall, loadBannerWall, refreshWall,
   state: ST, Store,

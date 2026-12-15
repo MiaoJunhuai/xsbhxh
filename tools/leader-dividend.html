@@ -1060,6 +1060,56 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .bm-checkin-place { color: #64748b; }
 .bm-checkin-empty { color: #94a3b8; }
 .bm-checkin-head .bm-tool-btn { flex: none; height: 30px; padding: 0 11px; font-size: .74rem; margin-left: auto; }
+/* 账单详情顶部：团长公告（在下次结账时间段上面） */
+.bm-notice {
+    display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+    margin: 0 0 12px; padding: 12px 14px;
+    background: #fffaf0; border: 1px solid #f0e0bf; border-radius: 12px;
+    color: #475569; font-size: .8rem;
+}
+.bm-notice[hidden] { display: none; }
+.bm-notice-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.bm-notice-ico {
+    width: 30px; height: 30px; border-radius: 10px; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: #fbf0d9; color: #a16207;
+}
+.bm-notice-ico svg { width: 16px; height: 16px; }
+.bm-notice-k { font-size: .95rem; line-height: 1.35; font-weight: 700; color: #1e293b; white-space: nowrap; }
+.bm-notice-body { min-width: 0; padding-left: 38px; }
+.bm-notice-text {
+    display: block; color: #3f3122; line-height: 1.7;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.bm-notice-empty { color: #a8a29e; }
+.bm-notice-head .bm-tool-btn { flex: none; height: 30px; padding: 0 11px; font-size: .74rem; margin-left: auto; }
+/* 编辑页的团长公告 */
+.notice-edit {
+    margin: 0 0 14px; padding: 12px 14px;
+    background: #fffaf0; border: 1px solid #f0e0bf; border-radius: 12px;
+}
+.notice-edit[hidden] { display: none; }
+.notice-edit-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.notice-edit-head label {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: .8rem; font-weight: 700; color: #475569;
+}
+.notice-edit-head label em { font-style: normal; font-weight: 400; font-size: .72rem; color: #94a3b8; }
+.notice-edit .cert-textarea { width: 100%; min-height: 58px; }
+.notice-tpl-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.notice-tpl-chips[hidden] { display: none; }
+.notice-tpl-chip {
+    display: inline-flex; align-items: center; gap: 5px; max-width: 100%;
+    padding: 4px 10px; border-radius: 999px; border: 1px solid #e7dcc4;
+    background: #fff; color: #7b6a50; font: inherit; font-size: .72rem; line-height: 1.5;
+    cursor: pointer; white-space: nowrap;
+}
+.notice-tpl-chip:hover { border-color: #d9b45b; color: #7a5204; }
+.notice-tpl-chip.is-active { background: #fdf1d8; border-color: #d9b45b; color: #7a5204; font-weight: 600; }
+.notice-tpl-chip .ntc-def {
+    padding: 0 5px; border-radius: 999px; background: #f3e3bd; color: #96690a;
+    font-size: .62rem; font-weight: 700;
+}
 .bill-modal-body { padding: 16px 18px 22px; overflow-y: auto; }
 
 .bm-sec { margin-bottom: 20px; }
@@ -1405,6 +1455,44 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .chk-cancel:hover { background: #fef2f2; }
 .chk-cancel.is-armed { background: #fee2e2; font-weight: 700; }
 .chk-cancel[hidden] { display: none; }
+
+/* 团长公告窗口：详情页写本账单公告 + 模板管理；设置团长信息里只开模板管理 */
+.notice-modal { z-index: 9750; }
+.notice-modal .cert-box { max-width: 520px; }
+.notice-modal .cert-body { padding-bottom: 18px; }
+.notice-modal .chk-msg { color: #64748b; }
+.notice-modal .chk-msg.is-err { color: var(--danger-text); }
+.notice-save { width: 100%; height: 42px; margin-top: 2px; font-size: .88rem; }
+.notice-tpl-bar { display: flex; align-items: center; gap: 10px; margin: 16px 0 8px; }
+.notice-tpl-bar h4 { flex: 1; margin: 0; font-size: .88rem; color: #2d3436; }
+.notice-tpl-bar .cert-mini { display: inline-flex; align-items: center; gap: 5px; }
+.notice-tpl-bar .cert-mini svg { width: 13px; height: 13px; flex: none; }
+.notice-tpl-list { display: flex; flex-direction: column; gap: 8px; }
+.notice-tpl-item { border: 1px solid #e8edf4; border-radius: 12px; background: #fff; padding: 10px 12px; }
+.notice-tpl-content {
+    font-size: .8rem; color: #3f3122; line-height: 1.65;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.notice-tpl-badge {
+    display: inline-flex; margin-right: 6px; padding: 1px 7px; border-radius: 999px;
+    background: #fdf1d8; color: #96690a; font-size: .66rem; font-weight: 700; white-space: nowrap;
+}
+.notice-tpl-ops { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.notice-tpl-edit {
+    margin-top: 12px; padding: 12px; border: 1px dashed #dbe3ee; border-radius: 12px;
+    background: #f8fafc;
+}
+.notice-tpl-edit[hidden] { display: none; }
+.notice-tpl-label { display: block; margin-bottom: 6px; font-size: .8rem; font-weight: 600; color: #475569; }
+.notice-tpl-def { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0 0; font-size: .78rem; line-height: 1.6; color: #64748b; cursor: pointer; }
+.notice-tpl-def input[type="checkbox"] {
+    width: 15px; height: 15px; margin: 2px 0 0; flex: none;
+    accent-color: var(--primary); cursor: pointer;
+}
+.notice-tpl-def span { flex: 1; min-width: 0; }
+.notice-tpl-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.notice-tpl-actions .btn { padding: 9px 20px; font-size: .85rem; }
+.cert-mini.is-armed { background: #fef2f2; border-color: #fca5a5; color: #b91c1c; }
 
 .cert-card {
     background: #f8fafc; border: 1px solid #e8edf4; border-radius: 13px; padding: 14px; margin-bottom: 12px;
@@ -2792,6 +2880,14 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
             </div>
         </div>
 
+        <div class="notice-edit" id="billNoticeEdit">
+            <div class="notice-edit-head">
+                <label for="billNotice"><span data-icon="megaphone" data-color="#a16207" data-size="15"></span>团长公告<em>选填</em></label>
+            </div>
+            <div class="notice-tpl-chips" id="billNoticeTpls" hidden></div>
+            <textarea id="billNotice" class="cert-textarea" rows="2" maxlength="500" placeholder="写给队友的话，会显示在账单详情里…" autocomplete="off"></textarea>
+        </div>
+
         <div class="items-section people-card">
             <div class="people-card-head">
                 <div class="items-header">
@@ -3264,6 +3360,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
             yen: '<path d="M12 3v18"/><path d="m7 8 5 5 5-5"/><path d="M7 13h10"/><path d="M7 17h10"/>',
             edit: '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z"/>',
             tag: '<path d="M12.6 2.6a2 2 0 0 0-1.4-.6H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.2 8.2a2 2 0 0 0 2.8 0l7.2-7.2a2 2 0 0 0 0-2.8Z"/><circle cx="7" cy="7" r="1.2"/>',
+            megaphone: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
             search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
             cloudUp: '<path d="M12 13v8"/><path d="m8 17 4-4 4 4"/><path d="M20.4 15.6A5 5 0 0 0 18 6.3h-1.3A7 7 0 1 0 3 11.5"/>',
             folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
@@ -6399,6 +6496,40 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
         </div>
     </div>
 
+    <!-- ===== 团长公告窗口：写本账单公告 + 管理模板；设置团长信息里只开模板管理 ===== -->
+    <div class="cert-modal notice-modal" id="noticeModal" aria-hidden="true">
+        <div class="cert-box" role="dialog" aria-modal="true" aria-labelledby="noticeTitle" tabindex="-1">
+            <div class="cert-head">
+                <h3 id="noticeTitle">编辑团长公告</h3>
+                <button type="button" class="bm-close" id="noticeClose" title="关闭" aria-label="关闭团长公告窗口"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+            </div>
+            <div class="cert-body">
+                <div id="noticeBillField">
+                    <div class="chk-field">
+                        <label for="noticeText">本账单公告<span>最多 500 字</span></label>
+                        <textarea id="noticeText" class="cert-textarea" rows="4" maxlength="500" placeholder="写给队友的话…" autocomplete="off"></textarea>
+                    </div>
+                    <button type="button" class="btn notice-save" id="noticeSave">保存公告</button>
+                </div>
+                <div class="notice-tpl-bar">
+                    <h4>公告模板</h4>
+                    <button type="button" class="cert-mini" id="noticeTplNew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>新增模板</button>
+                </div>
+                <div class="notice-tpl-list" id="noticeTplList"><div class="cert-empty">正在读模板…</div></div>
+                <div class="notice-tpl-edit" id="noticeTplEdit" hidden>
+                    <label for="noticeTplText" class="notice-tpl-label">模板内容</label>
+                    <textarea id="noticeTplText" class="cert-textarea" rows="3" maxlength="500" placeholder="输入模板内容…" autocomplete="off"></textarea>
+                    <label class="notice-tpl-def"><input type="checkbox" id="noticeTplDefault"><span>设为默认模板，下次新建账单时自动填入</span></label>
+                    <div class="notice-tpl-actions">
+                        <button type="button" class="btn" id="noticeTplSave">保存模板</button>
+                        <button type="button" class="btn btn-secondary" id="noticeTplCancel">取消</button>
+                    </div>
+                </div>
+                <p class="chk-msg" id="noticeMsg" role="alert"></p>
+            </div>
+        </div>
+    </div>
+
     <!-- ===== 粘贴分享码窗口 ===== -->
     <div class="cert-modal" id="pasteModal">
         <div class="cert-box cert-box-sm">
@@ -6537,6 +6668,6 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
         </div>
     </div>
 
-    <script src="../assets/bill-app.js?v=7"></script>
+    <script src="../assets/bill-app.js?v=8"></script>
 </body>
 </html>
