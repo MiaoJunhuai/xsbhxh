@@ -711,6 +711,11 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .auth-dot.is-off { background: #cbd5e1; }
 .auth-bar b { color: #334155; font-weight: 600; }
 .auth-bar .spacer { flex: 1 1 auto; }
+/* 登录状态这一行整体按外框居中：文字、认证胶囊、用户名都是同一级 flex 子项，
+   不能只让胶囊里的文字跟旁边文字对齐（否则胶囊外框会偏下） */
+.auth-line { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
+.auth-line .vtag { margin-left: 0 !important; flex: none; }
+.auth-line b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .auth-mini {
     font: inherit; font-size: .8rem; padding: 6px 12px; border-radius: 9px;
     border: 1px solid #d8dee9; background: #fff; color: #475569; cursor: pointer; font-weight: 600;
@@ -2173,6 +2178,153 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .lb-gold     { --tint:#ec8b04; --np: url("../assets/np-gold.png");     --ink:#3a2602; }
 .lb-tungsten { --tint:#3f464e; --np: url("../assets/np-tungsten.png"); --ink:#e8edf2; text-shadow: 0 1px 0 rgba(0,0,0,.55); }
 .lb-diamond  { --tint:#04e1f1; --np: url("../assets/np-diamond.png");  --ink:#26313c; }
+
+/* ===== 团长铭牌升级庆贺（站内信息 kind=nameplate，结构在 bill-app.js） ===== */
+.npup-mask {
+    position: fixed; inset: 0; z-index: 9800;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px; box-sizing: border-box;
+    background: rgba(31, 27, 45, .5);
+}
+.npup-mask[hidden] { display: none; }
+.npup-confetti {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 2;
+}
+.npup-card {
+    position: relative; z-index: 1; box-sizing: border-box;
+    width: 100%; max-width: 560px; max-height: calc(100vh - 40px);
+    overflow-x: hidden; overflow-y: auto;
+    padding: 34px 34px 28px;
+    background: #fffdf8; border: 1px solid #ecd9ae; border-radius: 24px;
+    box-shadow: 0 30px 80px rgba(40, 30, 10, .3), inset 0 0 0 4px #fffaf0;
+    color: #3b3327;
+    animation: npupIn .32s ease-out both;
+}
+.npup-card * { box-sizing: border-box; }
+@keyframes npupIn {
+    from { opacity: 0; transform: translateY(14px) scale(.96); }
+    to { opacity: 1; transform: none; }
+}
+.npup-x {
+    position: absolute; top: 14px; right: 14px; z-index: 4;
+    width: 36px; height: 36px; padding: 0; border: 1px solid #ecdfc5; border-radius: 50%;
+    background: #fffaf0; color: #8a7a5c; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+}
+.npup-x:hover { background: #f8eeda; color: #5c4a26; }
+.npup-x svg { width: 16px; height: 16px; display: block; }
+.npup-top { text-align: center; }
+.npup-kicker {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 12px; border-radius: 999px;
+    border: 1px solid #ecd38f; background: #fff4d6; color: #8a5a08;
+    font-size: .72rem; font-weight: 800; letter-spacing: .12em;
+}
+.npup-kicker svg { width: 13px; height: 13px; display: block; }
+.npup-title {
+    display: block; text-align: center;
+    margin: 14px 0 0; font-size: 1.7rem; line-height: 1.3;
+    font-weight: 800; letter-spacing: .02em; color: #2f2718;
+}
+.npup-sub { margin: 6px 0 0; font-size: .86rem; color: #7b6a4c; }
+.npup-sub b { color: #8a5a08; font-weight: 700; }
+.npup-hero {
+    position: relative; margin-top: 22px; padding: 28px 18px 20px;
+    border: 1px dashed #ead7ad; border-radius: 18px; background: #fff9ec;
+    display: flex; flex-direction: column; align-items: center; gap: 16px;
+}
+.npup-hero::after {
+    content: ''; position: absolute; inset: 9px; border: 1px solid #f3e6c8;
+    border-radius: 12px; pointer-events: none;
+}
+.npup-halo {
+    position: absolute; left: 50%; top: 42%; width: 62%; height: 42px;
+    transform: translate(-50%, -50%); border-radius: 30px;
+    background: #f3cf7a; filter: blur(34px); opacity: .5; pointer-events: none;
+}
+.npup-plaque {
+    height: auto !important; aspect-ratio: 474 / 134;
+    width: 100%; max-width: 420px; padding: 0 40px 0 38px !important;
+    justify-content: center; border-radius: 16px !important;
+    font-size: clamp(20px, 4.6vw, 34px); letter-spacing: .05em !important;
+    box-shadow: 0 10px 26px rgba(80, 55, 10, .28) !important;
+}
+.npup-hero-plaque.is-long { font-size: clamp(17px, 3.6vw, 26px); }
+.npup-hero-plaque.is-xlong { font-size: clamp(15px, 3.1vw, 21px); }
+.npup-hero > .npup-plaque, .npup-hero > .npup-milestone { position: relative; z-index: 1; }
+.npup-plaque .lb-clip, .npup-plaque .lb-tex { border-radius: 16px !important; }
+.npup-plaque .lb-cert {
+    width: 1em !important; height: 1em !important; margin-right: .22em !important; stroke-width: 2.2;
+}
+.npup-plaque .lb-text { max-width: 100%; padding: 0; margin: 0; }
+.npup-hero .npup-plaque { animation: npupPlaqueIn .55s cubic-bezier(.2, .9, .3, 1.25) .08s both; }
+@keyframes npupPlaqueIn {
+    from { opacity: 0; transform: scale(.86) translateY(8px); }
+    to { opacity: 1; transform: none; }
+}
+.npup-milestone {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: .8rem; font-weight: 600; color: #7b6a4c;
+}
+.npup-milestone b { font-size: 1.02rem; color: #8a5a08; font-weight: 800; font-variant-numeric: tabular-nums; }
+.npup-next {
+    margin-top: 16px; padding: 14px 16px;
+    display: flex; align-items: center; gap: 16px;
+    border: 1px solid #ece0c8; border-radius: 16px; background: #fffcf5;
+}
+.npup-next-plaque { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.npup-next-tag { font-size: .66rem; font-weight: 700; letter-spacing: .1em; color: #927c54; }
+.npup-mini {
+    width: 156px !important; max-width: 100% !important;
+    padding: 0 14px !important; border-radius: 10px !important;
+    font-size: 15px !important; letter-spacing: .03em !important;
+    box-shadow: 0 6px 14px rgba(80, 55, 10, .22) !important;
+}
+.npup-mini .lb-clip, .npup-mini .lb-tex { border-radius: 10px !important; }
+.npup-mini .lb-cert { width: 12px !important; height: 12px !important; margin-right: 3px !important; }
+.npup-next-info { flex: 1 1 auto; min-width: 0; }
+.npup-next-title {
+    display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+    font-size: .92rem; font-weight: 800; color: #3b3327;
+}
+.npup-next-req { font-size: .76rem; font-weight: 600; color: #8a7a5c; }
+.npup-progress {
+    height: 8px; margin-top: 9px; border-radius: 999px;
+    background: #f0e6d2; overflow: hidden;
+}
+.npup-progress span { display: block; height: 100%; width: 0; background: #d99a22; border-radius: 999px; }
+.npup-next-foot {
+    display: flex; justify-content: space-between; gap: 10px;
+    margin-top: 6px; font-size: .74rem; color: #8a7a5c;
+}
+.npup-next-foot b { color: #b45309; font-weight: 700; font-variant-numeric: tabular-nums; }
+.npup-next.is-max {
+    flex-direction: column; justify-content: center; gap: 6px;
+    padding: 18px 16px; text-align: center;
+}
+.npup-next.is-max svg { width: 26px; height: 26px; color: #c8962c; }
+.npup-next.is-max .npup-next-title { justify-content: center; font-size: 1rem; }
+.npup-actions { display: flex; justify-content: center; margin-top: 22px; }
+.npup-actions .btn {
+    min-width: 180px; height: 44px; padding: 0 24px;
+    border-radius: 12px; font-size: .95rem;
+    box-shadow: 0 6px 16px rgba(108, 92, 231, .25);
+}
+@media (max-width: 520px) {
+    .npup-mask { align-items: flex-start; padding: 14px; padding-top: 24px; }
+    .npup-card { padding: 26px 18px 20px; border-radius: 20px; max-height: calc(100vh - 38px); }
+    .npup-title { font-size: 1.35rem; }
+    .npup-hero { margin-top: 16px; padding: 22px 12px 16px; }
+    .npup-plaque { padding: 0 24px 0 22px !important; }
+    .npup-next { flex-direction: column; align-items: stretch; text-align: center; padding: 14px 12px; }
+    .npup-next-plaque { align-self: center; }
+    .npup-next-info { width: 100%; }
+    .npup-next-title { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .npup-card, .npup-hero .npup-plaque { animation: none; }
+}
 
 /* 星级：两行星（上 3 下 2），夹在团长名字和「认证团长」之间；评价不足 5 人时灰着 */
 .leader-stars { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; height: 20px; vertical-align: middle; margin-left: 4px; }
@@ -6668,6 +6820,6 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
         </div>
     </div>
 
-    <script src="../assets/bill-app.js?v=8"></script>
+    <script src="../assets/bill-app.js?v=9"></script>
 </body>
 </html>

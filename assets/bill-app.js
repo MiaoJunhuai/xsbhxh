@@ -280,6 +280,18 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.26-1d',
+    date: '2026-12-16',
+    groups: [
+      {
+        type: 'feature', title: '新功能',
+        items: [
+          '认证团长的铭牌升级时，会收到一封「团长铭牌升级」站内信息；点开后是升级庆贺界面：礼花、当前铭牌大图、下一级铭牌和升级条件，还能看到离下一级还差几张账单。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.25-1d',
     date: '2026-12-15',
     groups: [
@@ -668,6 +680,12 @@ function openNotice(n) {
   if (!n) return;
   const data = n.data || {};
 
+  // 团长铭牌升级：单独一个庆贺弹窗（礼花 + 大铭牌 + 下一级要求）
+  if (n.kind === 'nameplate') {
+    openNameplateUp(data);
+    return;
+  }
+
   // 锦旗通知：告诉团长谁送了什么，给一个按钮直接打开收纳柜
   if (n.kind === 'banner') {
     const giver = data.giver_name || '有人';
@@ -759,6 +777,284 @@ async function openNoticeById(id) {
     } catch (e) { /* 标记失败也让他看 */ }
     openNotice(row);
   } catch (e) { /* 读不到就算了 */ }
+}
+
+/* ============================================================
+ * 站内信息 · 团长铭牌升级庆贺（kind='nameplate'）
+ * 单独画一个庆贺界面：礼花 canvas + 大铭牌 + 下一级要求与进度。
+ * 等级只认 LEADER_LEVELS 白名单；昵称走实时 myNick（G2）；文本一律 ESC（G4）。
+ * ============================================================ */
+let nameplateUpState = null;
+
+const NPUP_STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 14.6 9l6 .9-4.3 4.2 1 6-5.3-2.8L6.7 20l1-6L3.4 9.9l6-.9L12 3.5Z"/></svg>';
+const NPUP_CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+
+function closeNameplateUp() {
+  const st = nameplateUpState;
+  if (!st) return;
+  nameplateUpState = null;
+  if (typeof st.stopConfetti === 'function') {
+    try { st.stopConfetti(); } catch (e) {}
+  }
+  document.removeEventListener('keydown', st.onKey, true);
+  if (st.mask && st.mask.parentNode) st.mask.parentNode.removeChild(st.mask);
+  document.body.style.overflow = st.prevOverflow;
+  if (st.prevFocus && document.contains(st.prevFocus) && typeof st.prevFocus.focus === 'function') {
+    try { st.prevFocus.focus(); } catch (e) {}
+  }
+}
+
+function npupNickSizeClass(nick) {
+  const n = Array.from(String(nick || '')).length;
+  if (n >= 10) return ' is-xlong';
+  if (n >= 7) return ' is-long';
+  return '';
+}
+
+/* 一枚铭牌：复用产品里现有的金属底图 + 认证盾（.leader-name / .lb-*） */
+function nameplatePlaqueHtml(lv, text, extraCls, ariaLabel) {
+  return '<span class="leader-name lb-' + lv.key + (extraCls ? ' ' + extraCls : '') +
+    '" role="img" aria-label="' + ESC(ariaLabel || (text + ' 的' + lv.label + '团长铭牌')) + '">' +
+    '<span class="lb-clip" aria-hidden="true"><span class="lb-tex"></span><span class="lb-shine"></span></span>' +
+    '<svg class="lb-cert" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 5v6c0 5-3.4 9.2-8 11-4.6-1.8-8-6-8-11V5l8-3Z"/><path d="m8.6 11.6 2.4 2.4 4.4-4.8"/></svg>' +
+    '<span class="lb-text">' + ESC(text) + '</span>' +
+  '</span>';
+}
+
+function nameplateNextHtml(lv, next, settled) {
+  if (!next) {
+    return '<div class="npup-next is-max">' +
+      NPUP_STAR +
+      '<div class="npup-next-title">已达最高等级</div>' +
+      '<div class="npup-next-req">' + ESC(lv.label) + '铭牌是团长铭牌的最高荣誉</div>' +
+    '</div>';
+  }
+  const pct = Math.max(0, Math.min(100, Math.round(settled / Math.max(1, next.min) * 100)));
+  const gap = Math.max(0, next.min - settled);
+  return '<div class="npup-next">' +
+    '<div class="npup-next-plaque">' +
+      '<span class="npup-next-tag">下一级铭牌</span>' +
+      nameplatePlaqueHtml(next, next.label, 'npup-plaque npup-mini',
+        '下一级 ' + next.label + ' 团长铭牌') +
+    '</div>' +
+    '<div class="npup-next-info">' +
+      '<div class="npup-next-title">' + ESC(next.label) + '铭牌' +
+        '<span class="npup-next-req">已结清 ' + next.min + ' 张账单解锁</span></div>' +
+      '<div class="npup-progress" role="progressbar" aria-label="距离下一级铭牌的进度" ' +
+        'aria-valuemin="0" aria-valuemax="' + next.min + '" ' +
+        'aria-valuenow="' + Math.min(settled, next.min) + '">' +
+        '<span style="width:' + pct + '%"></span></div>' +
+      '<div class="npup-next-foot"><span>当前已结清 <b>' + settled + '</b> 张</span>' +
+        (gap > 0
+          ? '<span>还差 <b>' + gap + '</b> 张</span>'
+          : '<span>已达到下一级要求</span>') +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+/* 礼花：从底部左右各喷一束、再撒一波；纯 canvas，尊重“减少动态效果” */
+function startNameplateConfetti(canvas) {
+  if (!canvas || !canvas.getContext) return function () {};
+  const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (reduce) return function () {};
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return function () {};
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let w = 0, h = 0;
+  function resize() {
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  const COLORS = ['#e3a92a', '#f2c75c', '#8b7cf0', '#22b8cf', '#f27c7c', '#4fbf8b', '#c96a9e', '#fff7e0'];
+  const pieces = [];
+  function burst(x, y, angle, spread, power, count) {
+    for (let i = 0; i < count; i++) {
+      const a = angle + (Math.random() - 0.5) * spread;
+      const sp = power * (0.45 + Math.random() * 0.75);
+      pieces.push({
+        x: x, y: y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        g: 0.11 + Math.random() * 0.06,
+        w: 5 + Math.random() * 8,
+        h: 8 + Math.random() * 10,
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 0.28,
+        color: COLORS[(Math.random() * COLORS.length) | 0],
+        shape: Math.random() < 0.28 ? 'circle' : 'rect',
+        life: 0,
+        max: 150 + Math.random() * 90
+      });
+    }
+  }
+  // 底部左右两束，再补一波往下的
+  burst(w * 0.08, h * 1.02, -Math.PI / 2 + 0.45, 0.7, 13, 46);
+  burst(w * 0.92, h * 1.02, -Math.PI / 2 - 0.45, 0.7, 13, 46);
+  burst(w * 0.5, h * 0.32, -Math.PI / 2, 2.6, 6, 26);
+
+  const started = performance.now();
+  const DURATION = 3300;
+  let raf = 0, alive = true, second = false;
+  function frame(now) {
+    if (!alive) return;
+    const elapsed = now - started;
+    if (!second && elapsed > 520) {
+      second = true;
+      burst(w * 0.18, h * 0.12, Math.PI / 2 - 0.55, 0.9, 8, 26);
+      burst(w * 0.82, h * 0.12, Math.PI / 2 + 0.55, 0.9, 8, 26);
+    }
+    ctx.clearRect(0, 0, w, h);
+    for (let i = pieces.length - 1; i >= 0; i--) {
+      const p = pieces[i];
+      p.life++;
+      p.vy += p.g;
+      p.vx *= 0.992;
+      p.vy *= 0.994;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rot += p.vr;
+      if (p.life > p.max || p.y > h + 40) { pieces.splice(i, 1); continue; }
+      const alpha = p.life > p.max - 40 ? Math.max(0, (p.max - p.life) / 40) : 1;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      if (p.shape === 'circle') {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.w / 2, p.h / 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      }
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    if (elapsed < DURATION || pieces.length) {
+      raf = requestAnimationFrame(frame);
+    } else {
+      ctx.clearRect(0, 0, w, h);
+      alive = false;
+    }
+  }
+  raf = requestAnimationFrame(frame);
+  return function stop() {
+    alive = false;
+    cancelAnimationFrame(raf);
+    window.removeEventListener('resize', resize);
+  };
+}
+
+function openNameplateUp(raw) {
+  const data = (raw && typeof raw === 'object') ? raw : {};
+  let lv = LEADER_LEVELS.find(function (l) { return l.key === String(data.level || ''); });
+  if (!lv) lv = leaderLevel(parseInt(data.settled_bills, 10) || 0);
+  const lvIdx = LEADER_LEVELS.indexOf(lv);
+  const next = lvIdx > 0 ? LEADER_LEVELS[lvIdx - 1] : null;
+  let settled = parseInt(data.settled_bills, 10);
+  if (!isFinite(settled) || settled < 0) settled = lv.min;
+  settled = Math.min(settled, 999999);
+
+  if (nameplateUpState) closeNameplateUp();
+
+  const nick = myNick || '认证团长';
+  const prevFocus = document.activeElement;
+  const prevOverflow = document.body.style.overflow;
+
+  const mask = document.createElement('div');
+  mask.className = 'npup-mask';
+  mask.id = 'nameplateUpModal';
+  mask.setAttribute('role', 'dialog');
+  mask.setAttribute('aria-modal', 'true');
+  mask.setAttribute('aria-labelledby', 'npupTitle');
+  mask.innerHTML =
+    '<canvas class="npup-confetti" aria-hidden="true"></canvas>' +
+    '<div class="npup-card">' +
+      '<button type="button" class="npup-x" aria-label="关闭" title="关闭">' + NPUP_CLOSE + '</button>' +
+      '<div class="npup-top">' +
+        '<span class="npup-kicker">' + NPUP_STAR + '铭牌升级</span>' +
+        '<h2 class="npup-title" id="npupTitle">恭喜获得全新团长铭牌</h2>' +
+        '<p class="npup-sub">你的团长铭牌升级为 <b>「' + ESC(lv.label) + '」</b></p>' +
+      '</div>' +
+      '<div class="npup-hero">' +
+        '<span class="npup-halo" aria-hidden="true"></span>' +
+        nameplatePlaqueHtml(lv, nick, 'npup-plaque npup-hero-plaque' + npupNickSizeClass(nick),
+          nick + ' 的' + lv.label + '团长铭牌') +
+        '<div class="npup-milestone">里程碑 · 已结清 <b>' + settled + '</b> 张账单</div>' +
+      '</div>' +
+      nameplateNextHtml(lv, next, settled) +
+      '<div class="npup-actions">' +
+        '<button type="button" class="btn" data-npup-close>继续远征</button>' +
+      '</div>' +
+    '</div>';
+
+  const st = {
+    mask: mask,
+    prevFocus: prevFocus,
+    prevOverflow: prevOverflow,
+    stopConfetti: null,
+    onKey: null
+  };
+  st.onKey = function (ev) {
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeNameplateUp();
+      return;
+    }
+    if (ev.key !== 'Tab') return;
+    const items = Array.prototype.slice.call(mask.querySelectorAll('button:not([disabled]), [href]'))
+      .filter(function (el) { return el.offsetParent !== null; });
+    if (!items.length) return;
+    const first = items[0], last = items[items.length - 1];
+    if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+    else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+  };
+
+  mask.addEventListener('click', function (ev) {
+    if (ev.target === mask) closeNameplateUp();
+  });
+  Array.prototype.forEach.call(mask.querySelectorAll('.npup-x, [data-npup-close]'), function (btn) {
+    btn.addEventListener('click', function () { closeNameplateUp(); });
+  });
+
+  document.body.appendChild(mask);
+  document.body.style.overflow = 'hidden';
+  document.addEventListener('keydown', st.onKey, true);
+  nameplateUpState = st;
+
+  // 昵称还没读到时补一次（G2：只显示实时资料，不写死）
+  if (!myNick && Auth.isOn()) {
+    loadMyNick(true).then(function (nick2) {
+      if (!nick2 || !nameplateUpState || nameplateUpState.mask !== mask) return;
+      const hero = mask.querySelector('.npup-hero-plaque');
+      const txt = hero && hero.querySelector('.lb-text');
+      if (txt) txt.textContent = nick2;
+      if (hero) {
+        hero.classList.remove('is-long', 'is-xlong');
+        const cls = npupNickSizeClass(nick2).trim();
+        if (cls) hero.classList.add(cls);
+        hero.setAttribute('aria-label', nick2 + ' 的' + lv.label + '团长铭牌');
+      }
+    }, function () {});
+  }
+
+  const primary = mask.querySelector('[data-npup-close].btn');
+  if (primary) { try { primary.focus(); } catch (e) {} }
+
+  requestAnimationFrame(function () {
+    if (!nameplateUpState || nameplateUpState.mask !== mask) return;
+    nameplateUpState.stopConfetti = startNameplateConfetti(mask.querySelector('.npup-confetti'));
+  });
 }
 
 /* ============================================================
@@ -2391,8 +2687,9 @@ function renderAuthBar() {
     dot.className = 'auth-dot is-on';
     const who = myNick || '—';
     const certified = !!(certState && certState.is_certified);
-    text.innerHTML = '已登录 <b>' + ESC(who) + '</b>' + certTag(certified) +
-      '<span class="auth-hint"> · 可以上传账单、生成队长分享码</span>';
+    text.innerHTML = '<span class="auth-line"><span>已登录</span>' + certTag(certified) +
+      '<b>' + ESC(who) + '</b>' +
+      '<span class="auth-hint">· 可以上传账单、生成队长分享码</span></span>';
     if (!myNick && !myNickLoading) loadMyNick().then(() => { if (Auth.isOn()) renderAuthBar(); });
     if (inBtn) inBtn.style.display = 'none';
     if (outBtn) outBtn.style.display = '';
@@ -7054,7 +7351,7 @@ window.BillApp = {
   loadCertList, saveContact, flashMemberRow,
   openCheckinModal, closeCheckinModal,
   openNoticeModal, closeNoticeModal, loadNoticeTemplates,
-  openNotice, openNoticeById, openBugReport, openBanner,
+  openNotice, openNoticeById, openNameplateUp, closeNameplateUp, openBugReport, openBanner,
   openWall, loadBannerWall, refreshWall,
   state: ST, Store,
   // 测试钩子：headless 里没法弹系统选文件夹对话框，直接注入数据测渲染
