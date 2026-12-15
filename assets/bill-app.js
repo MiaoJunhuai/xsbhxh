@@ -280,6 +280,18 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.28-1d',
+    date: '2026-12-16',
+    groups: [
+      {
+        type: 'bug', title: 'Bug 修复',
+        items: [
+          '修复账号没有昵称资料（或昵称读取失败）时，登录后页面一直反复加载昵称、卡住不动的问题。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.27-1d',
     date: '2026-12-16',
     groups: [
@@ -2689,15 +2701,20 @@ async function loadMyNick(force) {
   if (!uid) { myNick = ''; myNickFor = ''; return ''; }
   if (!force && myNickFor === uid) return myNick;
   if (myNickLoading) return myNick;
+  // 先把 uid 记成「已查过」：没有 profile 或请求失败时也不反复自动重试，
+  // 否则 renderAuthBar 的 .then 会再次调进来，页面会卡死（2026-12-16 踩过）
+  if (myNickFor !== uid) myNick = '';
+  myNickFor = uid;
   myNickLoading = true;
   try {
     const rows = await SB.rpc('my_profile', {});
+    // 请求期间换了账号：丢弃旧结果，别把上一个账号的昵称显示给现在这个账号
+    if (Auth.uid() !== uid) return myNick;
     const row = (Array.isArray(rows) && rows.length) ? rows[0] : null;
     myNick = (row && row.nickname) ? String(row.nickname) : '';
-    myNickFor = uid;
   } catch (e) {
     console.warn('[my_profile]', e);
-    myNick = '';
+    if (Auth.uid() === uid) myNick = '';
   } finally {
     myNickLoading = false;
   }
@@ -2711,12 +2728,12 @@ function renderAuthBar() {
   const st = window.XSB_AUTH ? XSB_AUTH.state() : 'off';
   if (st === 'on') {
     dot.className = 'auth-dot is-on';
-    const who = myNick || '—';
+    const who = (myNickFor === Auth.uid() ? myNick : '') || '—';
     const certified = !!(certState && certState.is_certified);
     text.innerHTML = '<span class="auth-line"><span>已登录</span>' + certTag(certified) +
       '<b>' + ESC(who) + '</b>' +
       '<span class="auth-hint">· 可以上传账单、生成队长分享码</span></span>';
-    if (!myNick && !myNickLoading) loadMyNick().then(() => { if (Auth.isOn()) renderAuthBar(); });
+    if (myNickFor !== Auth.uid() && !myNickLoading) loadMyNick().then(() => { if (Auth.isOn()) renderAuthBar(); });
     if (inBtn) inBtn.style.display = 'none';
     if (outBtn) outBtn.style.display = '';
   } else if (st === 'expired') {
