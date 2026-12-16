@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>2026 年 11 月月度荣誉 · 新手保护联盟</title>
-<meta name="description" content="新手保护联盟 2026 年 11 月月度荣誉：最佳团长、最佳奶妈、最佳打卡搭子三项投票结果，查看得票排行和大家的评选理由。" />
+<meta name="description" content="新手保护联盟 2026 年 11 月月度荣誉：最佳团长、最佳奶妈、最佳打卡搭子投票结果，查看得票排行和大家的评选理由。" />
 <meta name="theme-color" content="#fbf4e3" />
 <link rel="icon" href="../assets/favicon.ico" sizes="any" />
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png" />
@@ -63,6 +63,79 @@
     margin: 0 auto;
     padding: 24px 0 10px;
   }
+
+  /* ================= 月份时间线 ================= */
+  .honor-timeline {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto 16px;
+  }
+  .timeline-year {
+    font-family: var(--num);
+    font-size: 12px;
+    line-height: 1;
+    letter-spacing: .2em;
+    color: var(--ink-3);
+  }
+  .timeline-list {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: clamp(30px, 6vw, 58px);
+    margin: 0;
+    padding: 0 6px;
+    list-style: none;
+  }
+  .timeline-list::before {
+    content: "";
+    position: absolute;
+    top: 4px;
+    left: 16px;
+    right: 16px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(154, 108, 28, .34) 16%, rgba(154, 108, 28, .34) 84%, transparent);
+  }
+  .timeline-month {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 0 2px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ink-2);
+    font-family: var(--serif);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: .08em;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color .18s ease;
+  }
+  .timeline-dot {
+    width: 7px;
+    height: 7px;
+    background: rgba(154, 108, 28, .36);
+    transform: rotate(45deg);
+    transition: background .18s ease, box-shadow .18s ease;
+  }
+  a.timeline-month:hover { color: var(--green-d); }
+  a.timeline-month:hover .timeline-dot { background: rgba(154, 108, 28, .7); }
+  .timeline-month.is-current { color: var(--green-d); font-weight: 700; }
+  .timeline-month.is-current .timeline-dot {
+    background: var(--amber);
+    box-shadow: 0 0 0 4px rgba(184, 134, 30, .12);
+  }
+  a.timeline-month:focus-visible { outline: 2px solid rgba(184, 134, 30, .72); outline-offset: 3px; }
 
   /* ================= 分类标签页 ================= */
   .honor-tabs {
@@ -593,6 +666,10 @@
 
   @media (max-width: 600px) {
     .honor-main { width: calc(100% - 24px); padding-top: 14px; }
+    .honor-timeline { margin-bottom: 12px; }
+    .timeline-year { font-size: 11px; }
+    .timeline-list { gap: clamp(24px, 8vw, 36px); }
+    .timeline-month { font-size: 14px; }
     .honor-tabs { --tab-gap: clamp(18px, 7vw, 32px); margin-bottom: 14px; padding-bottom: 9px; }
     .honor-tab { padding: 3px 0 5px; font-size: 14px; letter-spacing: .06em; }
     .word-award { margin-top: 6px; font-size: 10px; letter-spacing: .12em; }
@@ -623,6 +700,8 @@
   }
 
   @media (max-width: 360px) {
+    .timeline-list { gap: 20px; }
+    .timeline-month { font-size: 13px; }
     .honor-tabs { --tab-gap: 14px; }
     .honor-tab { font-size: 13px; letter-spacing: .02em; }
     .showcase-runners { margin-top: 8px; gap: 8px; }
@@ -647,6 +726,14 @@
 <script src="../assets/site-nav.js?v=6"></script>
 
 <main class="honor-main">
+<nav class="honor-timeline" aria-label="按月份查看月度荣誉">
+    <span class="timeline-year" aria-hidden="true">2026 年</span>
+    <ol class="timeline-list">
+      <li><span class="timeline-month is-current" aria-current="page"><span class="timeline-dot" aria-hidden="true"></span>11 月</span></li>
+      <li><a class="timeline-month" href="2026-10.html" data-base="2026-10.html" data-tabs="leader,healer,buddy"><span class="timeline-dot" aria-hidden="true"></span>10 月</a></li>
+      <li><a class="timeline-month" href="2026-09.html" data-base="2026-09.html" data-tabs="healer,buddy"><span class="timeline-dot" aria-hidden="true"></span>9 月</a></li>
+    </ol>
+  </nav>
 <div class="honor-tabs" role="tablist" aria-label="按类别查看月度荣誉">
     <button type="button" class="honor-tab" id="tab-leader" role="tab" aria-selected="true" aria-controls="panel-leader" tabindex="0" data-key="leader">最佳团长</button>
     <button type="button" class="honor-tab" id="tab-healer" role="tab" aria-selected="false" aria-controls="panel-healer" tabindex="-1" data-key="healer">最佳奶妈</button>
@@ -878,13 +965,13 @@
         <div class="result-grid">
           <figure class="donut-card">
             <div class="donut">
-              <svg viewBox="0 0 360 360" role="img" aria-label="最佳奶妈投票结果环形图（按得票数从高到低排列）：半瓶水 13 票，占 36.1%；嘤转禽 10 票，占 27.8%；Lingt辰 6 票，占 16.7%；呆呆（呆呆没烦恼） 4 票，占 11.1%；大虾米 2 票，占 5.6%；空白 1 票，占 2.8%。共 23 位伙伴参与，36 票次。">
+              <svg viewBox="0 0 360 360" role="img" aria-label="最佳奶妈投票结果环形图（按得票数从高到低排列）：半瓶水 13 票，占 36.1%；嘤转禽 10 票，占 27.8%；Lingt辰 6 票，占 16.7%；呆呆没烦恼 4 票，占 11.1%；大虾米 2 票，占 5.6%；空白 1 票，占 2.8%。共 23 位伙伴参与，36 票次。">
                 <circle cx="180" cy="180" r="150" fill="none" stroke="rgba(184, 134, 30, .22)" stroke-width="1" />
                 <circle cx="180" cy="180" r="122" fill="none" stroke="#f1e5cf" stroke-width="42" />
                 <circle class="seg" data-key="0" cx="180" cy="180" r="122" transform="rotate(-90 180 180)" fill="none" stroke="#b8861e" stroke-width="42" stroke-linecap="butt" stroke-dasharray="274.41 492.14" stroke-dashoffset="-0.00"><title>半瓶水：13 票，占比 36.1%</title></circle>
               <circle class="seg" data-key="1" cx="180" cy="180" r="122" transform="rotate(-90 180 180)" fill="none" stroke="#2f7d4f" stroke-width="42" stroke-linecap="butt" stroke-dasharray="210.53 556.02" stroke-dashoffset="-276.81"><title>嘤转禽：10 票，占比 27.8%</title></circle>
               <circle class="seg" data-key="2" cx="180" cy="180" r="122" transform="rotate(-90 180 180)" fill="none" stroke="#c5683f" stroke-width="42" stroke-linecap="butt" stroke-dasharray="125.36 641.19" stroke-dashoffset="-489.74"><title>Lingt辰：6 票，占比 16.7%</title></circle>
-              <circle class="seg" data-key="3" cx="180" cy="180" r="122" transform="rotate(-90 180 180)" fill="none" stroke="#3e8fc1" stroke-width="42" stroke-linecap="butt" stroke-dasharray="82.77 683.78" stroke-dashoffset="-617.50"><title>呆呆（呆呆没烦恼）：4 票，占比 11.1%</title></circle>
+              <circle class="seg" data-key="3" cx="180" cy="180" r="122" transform="rotate(-90 180 180)" fill="none" stroke="#3e8fc1" stroke-width="42" stroke-linecap="butt" stroke-dasharray="82.77 683.78" stroke-dashoffset="-617.50"><title>呆呆没烦恼：4 票，占比 11.1%</title></circle>
               <circle class="seg" data-key="4" cx="180" cy="180" r="122" transform="rotate(-90 180 180)" fill="none" stroke="#8b7aa8" stroke-width="42" stroke-linecap="butt" stroke-dasharray="40.19 726.36" stroke-dashoffset="-702.67"><title>大虾米：2 票，占比 5.6%</title></circle>
               <circle class="seg" data-key="5" cx="180" cy="180" r="122" transform="rotate(-90 180 180)" fill="none" stroke="#c49a45" stroke-width="42" stroke-linecap="butt" stroke-dasharray="18.89 747.66" stroke-dashoffset="-745.26"><title>空白：1 票，占比 2.8%</title></circle>
                 <circle cx="180" cy="180" r="97" fill="none" stroke="rgba(184, 134, 30, .2)" stroke-width="1" />
@@ -919,9 +1006,9 @@
             <span class="rank-pct">16.7%</span>
             <span class="rank-bar" aria-hidden="true"><i style="width:46.2%;background:#c5683f"></i></span>
           </li>
-          <li class="rank-item" data-key="3" data-name="呆呆（呆呆没烦恼）" data-votes="4" data-pct="11.1" tabindex="0" style="--c:#3e8fc1">
+          <li class="rank-item" data-key="3" data-name="呆呆没烦恼" data-votes="4" data-pct="11.1" tabindex="0" style="--c:#3e8fc1">
             <span class="rank-no">04</span>
-            <span class="rank-name"><i class="dot" aria-hidden="true"></i>呆呆（呆呆没烦恼）</span>
+            <span class="rank-name"><i class="dot" aria-hidden="true"></i>呆呆没烦恼</span>
             <span class="rank-votes">4<small>票</small></span>
             <span class="rank-pct">11.1%</span>
             <span class="rank-bar" aria-hidden="true"><i style="width:30.8%;background:#3e8fc1"></i></span>
@@ -992,7 +1079,7 @@
       <article class="word-card" style="--c:#3e8fc1">
         <div class="word-side">
           <span class="word-rank">04</span>
-          <h3 class="word-name is-long">呆呆（呆呆没烦恼）</h3>
+          <h3 class="word-name">呆呆没烦恼</h3>
           <div class="word-meta"><span class="word-votes"><b>4</b> 票</span></div>
         </div>
         <div class="word-body">
@@ -1200,6 +1287,15 @@
   var tabs = Array.prototype.slice.call(document.querySelectorAll('.honor-tab'));
   var panels = Array.prototype.slice.call(document.querySelectorAll('.honor-panel'));
   var tablist = document.querySelector('.honor-tabs');
+  var monthLinks = Array.prototype.slice.call(document.querySelectorAll('a.timeline-month[data-base]'));
+
+  /* 切分类时，把月份链接带上当前分类；目标月份没有这个分类就不带。 */
+  function syncMonthLinks(key) {
+    monthLinks.forEach(function (link) {
+      var keys = (link.getAttribute('data-tabs') || '').split(',');
+      link.setAttribute('href', link.getAttribute('data-base') + (keys.indexOf(key) !== -1 ? '#' + key : ''));
+    });
+  }
 
   function findPanel(key) {
     for (var i = 0; i < panels.length; i++) {
@@ -1233,6 +1329,7 @@
     if (options.updateHash && history.replaceState) {
       history.replaceState(null, '', '#' + key);
     }
+    syncMonthLinks(key);
     return true;
   }
 
@@ -1241,7 +1338,7 @@
   }
 
   function activateFromHash() {
-    if (!activateTab(hashKey(), {})) activateTab('leader', {});
+    if (!activateTab(hashKey(), {})) activateTab(tabs[0].getAttribute('data-key'), {});
   }
 
   if (tabs.length && panels.length) {
