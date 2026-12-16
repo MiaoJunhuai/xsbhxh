@@ -436,33 +436,195 @@
 
   .card-feature:hover .feature-go { gap: 12px; filter: brightness(1.06); }
 
-  /* 关于我们的月度荣誉入口：沿用 feature 卡片布局，换成金 / 琥珀色 */
-  .about-honor { margin-top: 20px; --accent: #b8861e; --accent-soft: #fbf2dd; }
+  /* 关于我们的荣誉榜入口：历届获奖成员角色自动横向滚动（从右往左） */
+  .about-honor {
+    margin-top: 20px;
+    --honor-unit: clamp(.78px, .08vw, 1.05px);
+    --honor-gap: clamp(22px, 3vw, 40px);
+  }
 
-  .about-honor .card-feature {
+  .honor-entry {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    padding: clamp(18px, 2.6vw, 26px) clamp(16px, 3vw, 30px) clamp(16px, 2.2vw, 22px);
+    border: 1px solid rgba(184, 134, 30, .46);
+    border-radius: 24px;
     background:
-      radial-gradient(120% 150% at 96% 0%, rgba(184, 134, 30, .12) 0%, transparent 58%),
-      linear-gradient(180deg, #fffefb 0%, #fbf6ea 100%);
+      radial-gradient(90% 130% at 50% -16%, rgba(236, 204, 137, .24), transparent 58%),
+      radial-gradient(70% 90% at 90% 100%, rgba(184, 134, 30, .2), transparent 60%),
+      linear-gradient(150deg, #24563b 0%, #1c4631 48%, #153625 100%);
+    box-shadow: 0 26px 50px -32px rgba(40, 44, 20, .85), inset 0 1px 0 rgba(255, 255, 255, .16);
+    color: #f3e1bd;
+    text-decoration: none;
+    transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
   }
 
-  .about-honor .feature-icon {
-    background: linear-gradient(150deg, #fdf6e6, #f7ead0);
-    border-color: rgba(184, 134, 30, .24);
-    color: #a8730f;
+  .honor-entry::before {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    border: 1px solid rgba(232, 197, 130, .22);
+    border-radius: 18px;
+    pointer-events: none;
   }
 
-  .about-honor .card-feature:hover .feature-icon {
-    background: #a8730f;
-    border-color: #a8730f;
-    color: #fff;
+  .honor-entry:hover,
+  .honor-entry:focus-visible {
+    transform: translateY(-2px);
+    border-color: rgba(226, 190, 114, .72);
+    box-shadow: 0 30px 56px -30px rgba(40, 44, 20, .9), inset 0 1px 0 rgba(255, 255, 255, .2);
   }
 
-  .about-honor .feature-go {
-    background: linear-gradient(135deg, #b8861e, #9a6d12);
-    box-shadow: 0 12px 24px -14px rgba(184, 134, 30, .95), inset 0 1px 0 rgba(255, 255, 255, .25);
+  .honor-entry:focus-visible {
+    outline: 2px solid #c49a45;
+    outline-offset: 3px;
   }
 
-  .about-honor .card-feature:hover .feature-go { filter: brightness(1.05); }
+  .honor-head {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .honor-crest {
+    flex: none;
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid rgba(232, 197, 130, .4);
+    background: radial-gradient(circle at 50% 30%, rgba(232, 197, 130, .22), rgba(232, 197, 130, .04) 70%);
+    color: #e6c380;
+  }
+
+  .honor-crest svg { width: 23px; height: 23px; display: block; }
+
+  .honor-title {
+    margin: 0;
+    min-width: 0;
+    font-family: "STZhongsong", "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", "SimSun", serif;
+    font-size: clamp(20px, 2.2vw, 25px);
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: .12em;
+    color: #f4ddac;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .25);
+    white-space: nowrap;
+  }
+
+  .honor-go {
+    margin-left: auto;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    color: #e4c98e;
+    white-space: nowrap;
+    transition: color .2s ease, gap .2s ease;
+  }
+
+  .honor-go svg { width: 16px; height: 16px; display: block; }
+
+  .honor-entry:hover .honor-go,
+  .honor-entry:focus-visible .honor-go { color: #fff1d2; gap: 10px; }
+
+  .honor-window {
+    position: relative;
+    z-index: 1;
+    margin-top: clamp(10px, 1.5vw, 14px);
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 5%, #000 95%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 5%, #000 95%, transparent 100%);
+  }
+
+  .honor-track {
+    display: flex;
+    width: max-content;
+    animation: honor-marquee var(--marquee-duration, 46s) linear infinite;
+    will-change: transform;
+  }
+
+  .honor-group {
+    flex: none;
+    display: flex;
+    align-items: flex-end;
+    gap: var(--honor-gap);
+    padding-right: var(--honor-gap);
+  }
+
+  .honor-entry:hover .honor-track,
+  .honor-entry:focus .honor-track { animation-play-state: paused; }
+
+  .honor-member {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 96px;
+  }
+
+  .honor-member img {
+    display: block;
+    flex: none;
+    width: calc(var(--iw, 1) * var(--honor-unit));
+    height: calc(var(--ih, 1) * var(--honor-unit));
+    max-width: none;
+    max-height: none;
+    image-rendering: pixelated;
+    user-select: none;
+  }
+
+  .honor-member-name {
+    display: block;
+    margin-top: 6px;
+    font-size: clamp(11.5px, 1vw, 13px);
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: .03em;
+    color: rgba(246, 228, 190, .9);
+    white-space: nowrap;
+  }
+
+  .honor-member-honor {
+    display: block;
+    margin-top: 1px;
+    font-family: "STZhongsong", "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", "SimSun", serif;
+    font-size: clamp(10.5px, .9vw, 11.5px);
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: .03em;
+    color: rgba(226, 197, 139, .8);
+    white-space: nowrap;
+  }
+
+  @keyframes honor-marquee {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-50%, 0, 0); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .honor-track { animation: none; }
+    .honor-window {
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      touch-action: pan-x pan-y;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(232, 197, 130, .35) transparent;
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+    .honor-group[aria-hidden="true"] { display: none; }
+    .honor-group { padding-right: 0; }
+  }
 
   /* ================= 关于我们 ================= */
   .about-panel {
@@ -883,17 +1045,106 @@
     </div>
 
     <div class="about-honor">
-      <a class="card card-feature" href="honor/2026-11.html">
-        <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8v6a4 4 0 0 1-8 0V3Z"/><path d="M8 5H5v2a3 3 0 0 0 3 3M16 5h3v2a3 3 0 0 1-3 3"/><path d="M12 13v4M9 20h6M10 17h4v3h-4Z"/></svg></span>
-        <h3 class="feature-title">月度荣誉</h3>
-        <div class="feature-body">
-          <p>最佳团长、最佳奶妈、最佳打卡搭子，每月投票结果都在这里。页顶时间线可切换往期月份，查看得票排行、饼图与大家写下的每一句话。</p>
-          <div class="feature-meta">
-            <span class="chip">月度荣誉</span>
-            <span class="chip">往期可切换</span>
-          </div>
+      <a class="honor-entry" href="honor/2026-11.html">
+        <div class="honor-head">
+          <span class="honor-crest" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8v6a4 4 0 0 1-8 0V3Z"/><path d="M8 5H5v2a3 3 0 0 0 3 3M16 5h3v2a3 3 0 0 1-3 3"/><path d="M12 13v4M9 20h6M10 17h4v3h-4Z"/></svg></span>
+          <h3 class="honor-title">荣誉榜</h3>
+          <span class="honor-go">查看全部 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span>
         </div>
-        <span class="feature-go">查看荣誉榜 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span>
+        <div class="honor-window" aria-hidden="true">
+          <!-- honor-winners:start -->
+          <div class="honor-track" style="--marquee-duration:92s">
+            <div class="honor-group">
+              <div class="honor-member" style="--iw:98;--ih:71"><img src="assets/honor/2026-11/guixi.png" alt="" width="98" height="71" draggable="false"><span class="honor-member-name">鬼泣</span><span class="honor-member-honor">最佳团长</span></div>
+              <div class="honor-member" style="--iw:98;--ih:76"><img src="assets/honor/2026-11/jeff.png" alt="" width="98" height="76" draggable="false"><span class="honor-member-name">你不要叫Jeff</span><span class="honor-member-honor">最佳打卡搭子</span></div>
+              <div class="honor-member" style="--iw:89;--ih:86"><img src="assets/honor/2026-11/daidai.png" alt="" width="89" height="86" draggable="false"><span class="honor-member-name">呆呆没烦恼</span><span class="honor-member-honor">最佳奶妈</span></div>
+              <div class="honor-member" style="--iw:159;--ih:93"><img src="assets/honor/2026-11/banpingshui.png" alt="" width="159" height="93" draggable="false"><span class="honor-member-name">半瓶水</span><span class="honor-member-honor">最佳奶妈</span></div>
+              <div class="honor-member" style="--iw:119;--ih:104"><img src="assets/honor/2026-11/yingzhuanqin.png" alt="" width="119" height="104" draggable="false"><span class="honor-member-name">嘤转禽</span><span class="honor-member-honor">人气奶妈</span></div>
+              <div class="honor-member" style="--iw:171;--ih:98"><img src="assets/honor/2026-11/lingtchen.png" alt="" width="171" height="98" draggable="false"><span class="honor-member-name">Lingt辰</span><span class="honor-member-honor">人气奶妈</span></div>
+              <div class="honor-member" style="--iw:68;--ih:109"><img src="assets/honor/2026-11/cunweihui.png" alt="" width="68" height="109" draggable="false"><span class="honor-member-name">村委会主任</span><span class="honor-member-honor">打卡搭子</span></div>
+              <div class="honor-member" style="--iw:61;--ih:72"><img src="assets/honor/2026-11/edwardc.png" alt="" width="61" height="72" draggable="false"><span class="honor-member-name">EdwardC</span><span class="honor-member-honor">最佳打卡搭子</span></div>
+              <div class="honor-member" style="--iw:92;--ih:82"><img src="assets/honor/2026-10/daxia.png" alt="" width="92" height="82" draggable="false"><span class="honor-member-name">大虾米</span><span class="honor-member-honor">人气奶妈</span></div>
+              <div class="honor-member" style="--iw:145;--ih:93"><img src="assets/honor/2026-10/yefeng.png" alt="" width="145" height="93" draggable="false"><span class="honor-member-name">叶枫</span><span class="honor-member-honor">打卡搭子</span></div>
+              <div class="honor-member" style="--iw:144;--ih:105"><img src="assets/honor/2026-10/sandao.png" alt="" width="144" height="105" draggable="false"><span class="honor-member-name">三刀见祖宗</span><span class="honor-member-honor">打卡搭子</span></div>
+              <div class="honor-member" style="--iw:121;--ih:93"><img src="assets/honor/2026-09/sanjin.png" alt="" width="121" height="93" draggable="false"><span class="honor-member-name">chemal三金</span><span class="honor-member-honor">最佳奶妈</span></div>
+              <div class="honor-member" style="--iw:149;--ih:95"><img src="assets/honor/2026-09/zhoushuren.png" alt="" width="149" height="95" draggable="false"><span class="honor-member-name">周树仁</span><span class="honor-member-honor">人气奶妈</span></div>
+              <div class="honor-member" style="--iw:105;--ih:169"><img src="assets/honor/2026-09/helanzhu.png" alt="" width="105" height="169" draggable="false"><span class="honor-member-name">翱翔的荷兰猪</span><span class="honor-member-honor">最佳打卡搭子</span></div>
+              <div class="honor-member" style="--iw:205;--ih:132"><img src="assets/honor/2026-09/huoguo.png" alt="" width="205" height="132" draggable="false"><span class="honor-member-name">爆炸火锅头</span><span class="honor-member-honor">打卡搭子</span></div>
+              <div class="honor-member" style="--iw:178;--ih:144"><img src="assets/honor/extra/tiandoujiang.png" alt="" width="178" height="144" draggable="false"><span class="honor-member-name">甜豆浆</span><span class="honor-member-honor">最大股东</span></div>
+              <div class="honor-member" style="--iw:117;--ih:105"><img src="assets/honor/extra/daogedao.png" alt="" width="117" height="105" draggable="false"><span class="honor-member-name">刀个刀</span><span class="honor-member-honor">大股东</span></div>
+              <div class="honor-member" style="--iw:81;--ih:96"><img src="assets/honor/extra/jiedongnuanniao.png" alt="" width="81" height="96" draggable="false"><span class="honor-member-name">借洞暖暖鸟</span><span class="honor-member-honor">纳税冠军</span></div>
+              <div class="honor-member" style="--iw:59;--ih:78"><img src="assets/honor/extra/vertwo.png" alt="" width="59" height="78" draggable="false"><span class="honor-member-name">VerTwo</span><span class="honor-member-honor">纳税大户</span></div>
+              <div class="honor-member" style="--iw:144;--ih:96"><img src="assets/honor/extra/mumugong.png" alt="" width="144" height="96" draggable="false"><span class="honor-member-name">沐沐弓</span><span class="honor-member-honor">纳税大户</span></div>
+            </div>
+            <div class="honor-group" aria-hidden="true">
+              <div class="honor-member" style="--iw:98;--ih:71"><img src="assets/honor/2026-11/guixi.png" alt="" width="98" height="71" draggable="false"><span class="honor-member-name">鬼泣</span><span class="honor-member-honor">最佳团长</span></div>
+              <div class="honor-member" style="--iw:98;--ih:76"><img src="assets/honor/2026-11/jeff.png" alt="" width="98" height="76" draggable="false"><span class="honor-member-name">你不要叫Jeff</span><span class="honor-member-honor">人气团长</span></div>
+              <div class="honor-member" style="--iw:89;--ih:86"><img src="assets/honor/2026-11/daidai.png" alt="" width="89" height="86" draggable="false"><span class="honor-member-name">呆呆没烦恼</span><span class="honor-member-honor">人气团长</span></div>
+              <div class="honor-member" style="--iw:159;--ih:93"><img src="assets/honor/2026-11/banpingshui.png" alt="" width="159" height="93" draggable="false"><span class="honor-member-name">半瓶水</span><span class="honor-member-honor">最佳奶妈</span></div>
+              <div class="honor-member" style="--iw:119;--ih:104"><img src="assets/honor/2026-11/yingzhuanqin.png" alt="" width="119" height="104" draggable="false"><span class="honor-member-name">嘤转禽</span><span class="honor-member-honor">人气奶妈</span></div>
+              <div class="honor-member" style="--iw:171;--ih:98"><img src="assets/honor/2026-11/lingtchen.png" alt="" width="171" height="98" draggable="false"><span class="honor-member-name">Lingt辰</span><span class="honor-member-honor">人气奶妈</span></div>
+              <div class="honor-member" style="--iw:68;--ih:109"><img src="assets/honor/2026-11/cunweihui.png" alt="" width="68" height="109" draggable="false"><span class="honor-member-name">村委会主任</span><span class="honor-member-honor">打卡搭子</span></div>
+              <div class="honor-member" style="--iw:61;--ih:72"><img src="assets/honor/2026-11/edwardc.png" alt="" width="61" height="72" draggable="false"><span class="honor-member-name">EdwardC</span><span class="honor-member-honor">最佳打卡搭子</span></div>
+              <div class="honor-member" style="--iw:92;--ih:82"><img src="assets/honor/2026-10/daxia.png" alt="" width="92" height="82" draggable="false"><span class="honor-member-name">大虾米</span><span class="honor-member-honor">人气奶妈</span></div>
+              <div class="honor-member" style="--iw:145;--ih:93"><img src="assets/honor/2026-10/yefeng.png" alt="" width="145" height="93" draggable="false"><span class="honor-member-name">叶枫</span><span class="honor-member-honor">打卡搭子</span></div>
+              <div class="honor-member" style="--iw:144;--ih:105"><img src="assets/honor/2026-10/sandao.png" alt="" width="144" height="105" draggable="false"><span class="honor-member-name">三刀见祖宗</span><span class="honor-member-honor">打卡搭子</span></div>
+              <div class="honor-member" style="--iw:121;--ih:93"><img src="assets/honor/2026-09/sanjin.png" alt="" width="121" height="93" draggable="false"><span class="honor-member-name">chemal三金</span><span class="honor-member-honor">最佳奶妈</span></div>
+              <div class="honor-member" style="--iw:149;--ih:95"><img src="assets/honor/2026-09/zhoushuren.png" alt="" width="149" height="95" draggable="false"><span class="honor-member-name">周树仁</span><span class="honor-member-honor">人气奶妈</span></div>
+              <div class="honor-member" style="--iw:105;--ih:169"><img src="assets/honor/2026-09/helanzhu.png" alt="" width="105" height="169" draggable="false"><span class="honor-member-name">翱翔的荷兰猪</span><span class="honor-member-honor">最佳打卡搭子</span></div>
+              <div class="honor-member" style="--iw:205;--ih:132"><img src="assets/honor/2026-09/huoguo.png" alt="" width="205" height="132" draggable="false"><span class="honor-member-name">爆炸火锅头</span><span class="honor-member-honor">打卡搭子</span></div>
+              <div class="honor-member" style="--iw:178;--ih:144"><img src="assets/honor/extra/tiandoujiang.png" alt="" width="178" height="144" draggable="false"><span class="honor-member-name">甜豆浆</span><span class="honor-member-honor">最大股东</span></div>
+              <div class="honor-member" style="--iw:117;--ih:105"><img src="assets/honor/extra/daogedao.png" alt="" width="117" height="105" draggable="false"><span class="honor-member-name">刀个刀</span><span class="honor-member-honor">大股东</span></div>
+              <div class="honor-member" style="--iw:81;--ih:96"><img src="assets/honor/extra/jiedongnuanniao.png" alt="" width="81" height="96" draggable="false"><span class="honor-member-name">借洞暖暖鸟</span><span class="honor-member-honor">纳税冠军</span></div>
+              <div class="honor-member" style="--iw:59;--ih:78"><img src="assets/honor/extra/vertwo.png" alt="" width="59" height="78" draggable="false"><span class="honor-member-name">VerTwo</span><span class="honor-member-honor">纳税大户</span></div>
+              <div class="honor-member" style="--iw:144;--ih:96"><img src="assets/honor/extra/mumugong.png" alt="" width="144" height="96" draggable="false"><span class="honor-member-name">沐沐弓</span><span class="honor-member-honor">纳税大户</span></div>
+            </div>
+            <div class="honor-group" aria-hidden="true">
+              <div class="honor-member" style="--iw:98;--ih:71"><img src="assets/honor/2026-11/guixi.png" alt="" width="98" height="71" draggable="false"><span class="honor-member-name">鬼泣</span><span class="honor-member-honor">最佳团长</span></div>
+              <div class="honor-member" style="--iw:98;--ih:76"><img src="assets/honor/2026-11/jeff.png" alt="" width="98" height="76" draggable="false"><span class="honor-member-name">你不要叫Jeff</span><span class="honor-member-honor">最佳打卡搭子</span></div>
+              <div class="honor-member" style="--iw:89;--ih:86"><img src="assets/honor/2026-11/daidai.png" alt="" width="89" height="86" draggable="false"><span class="honor-member-name">呆呆没烦恼</span><span class="honor-member-honor">最佳奶妈</span></div>
+              <div class="honor-member" style="--iw:159;--ih:93"><img src="assets/honor/2026-11/banpingshui.png" alt="" width="159" height="93" draggable="false"><span class="honor-member-name">半瓶水</span><span class="honor-member-honor">最佳奶妈</span></div>
+              <div class="honor-member" style="--iw:119;--ih:104"><img src="assets/honor/2026-11/yingzhuanqin.png" alt="" width="119" height="104" draggable="false"><span class="honor-member-name">嘤转禽</span><span class="honor-member-honor">人气奶妈</span></div>
+              <div class="honor-member" style="--iw:171;--ih:98"><img src="assets/honor/2026-11/lingtchen.png" alt="" width="171" height="98" draggable="false"><span class="honor-member-name">Lingt辰</span><span class="honor-member-honor">人气奶妈</span></div>
+              <div class="honor-member" style="--iw:68;--ih:109"><img src="assets/honor/2026-11/cunweihui.png" alt="" width="68" height="109" draggable="false"><span class="honor-member-name">村委会主任</span><span class="honor-member-honor">打卡搭子</span></div>
+              <div class="honor-member" style="--iw:61;--ih:72"><img src="assets/honor/2026-11/edwardc.png" alt="" width="61" height="72" draggable="false"><span class="honor-member-name">EdwardC</span><span class="honor-member-honor">最佳打卡搭子</span></div>
+              <div class="honor-member" style="--iw:92;--ih:82"><img src="assets/honor/2026-10/daxia.png" alt="" width="92" height="82" draggable="false"><span class="honor-member-name">大虾米</span><span class="honor-member-honor">人气奶妈</span></div>
+              <div class="honor-member" style="--iw:145;--ih:93"><img src="assets/honor/2026-10/yefeng.png" alt="" width="145" height="93" draggable="false"><span class="honor-member-name">叶枫</span><span class="honor-member-honor">打卡搭子</span></div>
+              <div class="honor-member" style="--iw:144;--ih:105"><img src="assets/honor/2026-10/sandao.png" alt="" width="144" height="105" draggable="false"><span class="honor-member-name">三刀见祖宗</span><span class="honor-member-honor">打卡搭子</span></div>
+              <div class="honor-member" style="--iw:121;--ih:93"><img src="assets/honor/2026-09/sanjin.png" alt="" width="121" height="93" draggable="false"><span class="honor-member-name">chemal三金</span><span class="honor-member-honor">最佳奶妈</span></div>
+              <div class="honor-member" style="--iw:149;--ih:95"><img src="assets/honor/2026-09/zhoushuren.png" alt="" width="149" height="95" draggable="false"><span class="honor-member-name">周树仁</span><span class="honor-member-honor">人气奶妈</span></div>
+              <div class="honor-member" style="--iw:105;--ih:169"><img src="assets/honor/2026-09/helanzhu.png" alt="" width="105" height="169" draggable="false"><span class="honor-member-name">翱翔的荷兰猪</span><span class="honor-member-honor">最佳打卡搭子</span></div>
+              <div class="honor-member" style="--iw:205;--ih:132"><img src="assets/honor/2026-09/huoguo.png" alt="" width="205" height="132" draggable="false"><span class="honor-member-name">爆炸火锅头</span><span class="honor-member-honor">打卡搭子</span></div>
+              <div class="honor-member" style="--iw:178;--ih:144"><img src="assets/honor/extra/tiandoujiang.png" alt="" width="178" height="144" draggable="false"><span class="honor-member-name">甜豆浆</span><span class="honor-member-honor">最大股东</span></div>
+              <div class="honor-member" style="--iw:117;--ih:105"><img src="assets/honor/extra/daogedao.png" alt="" width="117" height="105" draggable="false"><span class="honor-member-name">刀个刀</span><span class="honor-member-honor">大股东</span></div>
+              <div class="honor-member" style="--iw:81;--ih:96"><img src="assets/honor/extra/jiedongnuanniao.png" alt="" width="81" height="96" draggable="false"><span class="honor-member-name">借洞暖暖鸟</span><span class="honor-member-honor">纳税冠军</span></div>
+              <div class="honor-member" style="--iw:59;--ih:78"><img src="assets/honor/extra/vertwo.png" alt="" width="59" height="78" draggable="false"><span class="honor-member-name">VerTwo</span><span class="honor-member-honor">纳税大户</span></div>
+              <div class="honor-member" style="--iw:144;--ih:96"><img src="assets/honor/extra/mumugong.png" alt="" width="144" height="96" draggable="false"><span class="honor-member-name">沐沐弓</span><span class="honor-member-honor">纳税大户</span></div>
+            </div>
+            <div class="honor-group" aria-hidden="true">
+              <div class="honor-member" style="--iw:98;--ih:71"><img src="assets/honor/2026-11/guixi.png" alt="" width="98" height="71" draggable="false"><span class="honor-member-name">鬼泣</span><span class="honor-member-honor">最佳团长</span></div>
+              <div class="honor-member" style="--iw:98;--ih:76"><img src="assets/honor/2026-11/jeff.png" alt="" width="98" height="76" draggable="false"><span class="honor-member-name">你不要叫Jeff</span><span class="honor-member-honor">人气团长</span></div>
+              <div class="honor-member" style="--iw:89;--ih:86"><img src="assets/honor/2026-11/daidai.png" alt="" width="89" height="86" draggable="false"><span class="honor-member-name">呆呆没烦恼</span><span class="honor-member-honor">人气团长</span></div>
+              <div class="honor-member" style="--iw:159;--ih:93"><img src="assets/honor/2026-11/banpingshui.png" alt="" width="159" height="93" draggable="false"><span class="honor-member-name">半瓶水</span><span class="honor-member-honor">最佳奶妈</span></div>
+              <div class="honor-member" style="--iw:119;--ih:104"><img src="assets/honor/2026-11/yingzhuanqin.png" alt="" width="119" height="104" draggable="false"><span class="honor-member-name">嘤转禽</span><span class="honor-member-honor">人气奶妈</span></div>
+              <div class="honor-member" style="--iw:171;--ih:98"><img src="assets/honor/2026-11/lingtchen.png" alt="" width="171" height="98" draggable="false"><span class="honor-member-name">Lingt辰</span><span class="honor-member-honor">人气奶妈</span></div>
+              <div class="honor-member" style="--iw:68;--ih:109"><img src="assets/honor/2026-11/cunweihui.png" alt="" width="68" height="109" draggable="false"><span class="honor-member-name">村委会主任</span><span class="honor-member-honor">打卡搭子</span></div>
+              <div class="honor-member" style="--iw:61;--ih:72"><img src="assets/honor/2026-11/edwardc.png" alt="" width="61" height="72" draggable="false"><span class="honor-member-name">EdwardC</span><span class="honor-member-honor">最佳打卡搭子</span></div>
+              <div class="honor-member" style="--iw:92;--ih:82"><img src="assets/honor/2026-10/daxia.png" alt="" width="92" height="82" draggable="false"><span class="honor-member-name">大虾米</span><span class="honor-member-honor">人气奶妈</span></div>
+              <div class="honor-member" style="--iw:145;--ih:93"><img src="assets/honor/2026-10/yefeng.png" alt="" width="145" height="93" draggable="false"><span class="honor-member-name">叶枫</span><span class="honor-member-honor">打卡搭子</span></div>
+              <div class="honor-member" style="--iw:144;--ih:105"><img src="assets/honor/2026-10/sandao.png" alt="" width="144" height="105" draggable="false"><span class="honor-member-name">三刀见祖宗</span><span class="honor-member-honor">打卡搭子</span></div>
+              <div class="honor-member" style="--iw:121;--ih:93"><img src="assets/honor/2026-09/sanjin.png" alt="" width="121" height="93" draggable="false"><span class="honor-member-name">chemal三金</span><span class="honor-member-honor">最佳奶妈</span></div>
+              <div class="honor-member" style="--iw:149;--ih:95"><img src="assets/honor/2026-09/zhoushuren.png" alt="" width="149" height="95" draggable="false"><span class="honor-member-name">周树仁</span><span class="honor-member-honor">人气奶妈</span></div>
+              <div class="honor-member" style="--iw:105;--ih:169"><img src="assets/honor/2026-09/helanzhu.png" alt="" width="105" height="169" draggable="false"><span class="honor-member-name">翱翔的荷兰猪</span><span class="honor-member-honor">最佳打卡搭子</span></div>
+              <div class="honor-member" style="--iw:205;--ih:132"><img src="assets/honor/2026-09/huoguo.png" alt="" width="205" height="132" draggable="false"><span class="honor-member-name">爆炸火锅头</span><span class="honor-member-honor">打卡搭子</span></div>
+              <div class="honor-member" style="--iw:178;--ih:144"><img src="assets/honor/extra/tiandoujiang.png" alt="" width="178" height="144" draggable="false"><span class="honor-member-name">甜豆浆</span><span class="honor-member-honor">最大股东</span></div>
+              <div class="honor-member" style="--iw:117;--ih:105"><img src="assets/honor/extra/daogedao.png" alt="" width="117" height="105" draggable="false"><span class="honor-member-name">刀个刀</span><span class="honor-member-honor">大股东</span></div>
+              <div class="honor-member" style="--iw:81;--ih:96"><img src="assets/honor/extra/jiedongnuanniao.png" alt="" width="81" height="96" draggable="false"><span class="honor-member-name">借洞暖暖鸟</span><span class="honor-member-honor">纳税冠军</span></div>
+              <div class="honor-member" style="--iw:59;--ih:78"><img src="assets/honor/extra/vertwo.png" alt="" width="59" height="78" draggable="false"><span class="honor-member-name">VerTwo</span><span class="honor-member-honor">纳税大户</span></div>
+              <div class="honor-member" style="--iw:144;--ih:96"><img src="assets/honor/extra/mumugong.png" alt="" width="144" height="96" draggable="false"><span class="honor-member-name">沐沐弓</span><span class="honor-member-honor">纳税大户</span></div>
+            </div>
+          </div>
+          <!-- honor-winners:end -->
+        </div>
       </a>
     </div>
   </section>
