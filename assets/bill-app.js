@@ -24,6 +24,50 @@ const ESC = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
 ));
 const num = (v) => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+
+/* html2canvas 只在「复制账单截图 / 导出锦旗」时用，首屏不加载（head 里同步加载会阻塞整页解析）。
+ * 路径跟着 bill-app.js 自己所在目录走：本地 assets/、线上 assets/ 都对。 */
+const HTML2CANVAS_SRC = (function () {
+  try {
+    const self = document.currentScript;
+    if (self && self.src) return new URL('html2canvas.min.js', self.src).href;
+  } catch (e) {}
+  return (location.pathname.indexOf('/tools/') >= 0 ? '../assets/' : 'assets/') + 'html2canvas.min.js';
+})();
+let html2canvasLoading = null;
+function ensureHtml2Canvas() {
+  if (typeof window.html2canvas === 'function') return Promise.resolve(window.html2canvas);
+  if (!html2canvasLoading) {
+    html2canvasLoading = new Promise(function (resolve, reject) {
+      const sc = document.createElement('script');
+      sc.src = HTML2CANVAS_SRC;
+      sc.onload = function () {
+        if (typeof window.html2canvas === 'function') resolve(window.html2canvas);
+        else { html2canvasLoading = null; reject(new Error('截图组件加载失败')); }
+      };
+      sc.onerror = function () { html2canvasLoading = null; reject(new Error('截图组件加载失败')); };
+      document.head.appendChild(sc);
+    });
+  }
+  return html2canvasLoading;
+}
+
+/* 铭牌底图 5 张共约 140KB：等 bill-app.js 自己下载执行完再抢占式预加载。
+ * 放在 HTML head 的 preload 会和关键脚本抢带宽，慢网下反而拖慢首屏；这里在脚本执行时立刻发起，
+ * 赶在卡片渲染前尽量下完，又不挡脚本本身。 */
+const NAMEPLATE_BG = ['np-bronze.png', 'np-silver.png', 'np-gold.png', 'np-tungsten.png', 'np-diamond.png'];
+let nameplatePreloaded = false;
+function preloadNameplateArt() {
+  if (nameplatePreloaded) return;
+  nameplatePreloaded = true;
+  NAMEPLATE_BG.forEach(function (name) {
+    const l = document.createElement('link');
+    l.rel = 'preload';
+    l.as = 'image';
+    l.href = new URL(name, HTML2CANVAS_SRC).href;
+    document.head.appendChild(l);
+  });
+}
 const fmtG = (v) => { const n = num(v); return n > 0.004 ? n.toFixed(2) : '—'; };
 const fmtR = (v) => { const n = num(v); return n > 0.004 ? '¥' + n.toFixed(2) : '—'; };
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -279,6 +323,18 @@ function openBugReport() {
  * 新的一版加在数组最前面（弹窗从最上面往下排），版本号和发布 commit 说明一致
  * ============================================================ */
 const CHANGELOG = [
+  {
+    version: 'v0.6.30-1d',
+    date: '2026-12-17',
+    groups: [
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '页面打开更快：账单列表先显示，团长铭牌 / 星级随后补上；从分享链接打开账单时直接进详情（不再先拉查询列表）；截图组件改成用到时才加载，不再拖慢首屏。'
+        ]
+      }
+    ]
+  },
   {
     version: 'v0.6.29-1d',
     date: '2026-12-16',
@@ -1519,15 +1575,12 @@ async function saveBanner(btn) {
 async function exportBanner(btn) {
   const flag = $('bannerFlag');
   if (!flag) return;
-  if (typeof window.html2canvas !== 'function') {
-    toast('截图库没加载出来，刷新页面再试', 'err');
-    return;
-  }
   busy(btn, true, '生成中…');
   const canvasEl = $('bannerCanvas');
   if (canvasEl) canvasEl.classList.add('is-exporting');
   try {
-    const canvas = await window.html2canvas(flag, { scale: 2, backgroundColor: null, useCORS: true });
+    const html2canvas = await ensureHtml2Canvas();
+    const canvas = await html2canvas(flag, { scale: 2, backgroundColor: null, useCORS: true });
     const a = document.createElement('a');
     a.download = '锦旗_' + (bannerState.ownerName || '团长') + '_' + today() + '.png';
     a.href = canvas.toDataURL('image/png');
@@ -2556,6 +2609,19 @@ const SB = (function () {
   }
 
   async function rpc(name, body) {
+    // 首屏预取（index.html head 里已经发出）：请求名和参数完全一致就直接用；
+    // 取不到 / 对不上就去掉它，照常重新请求，不能让首屏空白或显示错数据。
+    // bill_detail 的返回跟登录账号有关（是否本人 / 我的评价），登录了就不能用游客预取。
+    const pre = window.__XSB_RPC_PREFETCH__;
+    const signedIn = !!(window.XSB_AUTH && typeof XSB_AUTH.state === 'function' && XSB_AUTH.state() === 'on');
+    if (pre && pre.name === name && !(name === 'bill_detail' && signedIn) &&
+        JSON.stringify(pre.body) === JSON.stringify(body || {})) {
+      window.__XSB_RPC_PREFETCH__ = null;
+      try {
+        const d = await pre.promise;
+        if (d !== null && d !== undefined) return d;
+      } catch (e) { /* 预取失败，照常请求 */ }
+    }
     let res;
     try {
       res = await fetch(url + '/rest/v1/rpc/' + name, {
@@ -3910,11 +3976,18 @@ async function openBill(id, opt) {
   try {
     const d = await SB.rpc('bill_detail', { p_bill_id: id });
     ST.bill = d;
-    if (d.owner_uid) await loadLeaderCards([d.owner_uid]);
     ST.sessCode = opt.code ? { billId: d.id, team: Number(opt.team), code: opt.code } : null;
     if (opt.code) rememberMyTeam(d, opt.team, opt.code, opt.codeAt);
+    // 先出详情，不等团长铭牌 / 星级：那一段回来后再只补抬头里的团长徽章
     renderBillDetail(d);
     if (opt.highlight) flashMemberRow(opt.highlight);
+    if (d.owner_uid) {
+      loadLeaderCards([d.owner_uid]).then(function () {
+        if (!ST.bill || String(ST.bill.id) !== String(d.id)) return; // 已关 / 已换别的账单
+        const host = document.querySelector('#bmSub .bm-owner-name');
+        if (host) host.innerHTML = leaderBadgeHtml(d.owner_uid, d.owner_name, d.owner_certified, ST.leaderCards[d.owner_uid]);
+      });
+    }
   } catch (e) {
     console.error('[bill_detail]', e);
     $('bmBody').innerHTML = '<div class="q-empty">' + ESC(e.message || '账单打不开') + '</div>';
@@ -3927,6 +4000,12 @@ function closeBill() {
   ST.bill = null;
   ST.sessCode = null;   // 队长模式只在这一次有效
   detailCheckinState = null;
+  // 分享链接直达时首屏列表是延后的：关掉详情后把列表补上（切到查询页就能看到）
+  const q = $('qResult');
+  if (q && !q.dataset.loaded) {
+    q.dataset.loaded = '1';
+    loadCloud(1);
+  }
 }
 
 /* 历史版本：列出这张账单被覆盖过几次，可以挑一版导回编辑页 */
@@ -3998,12 +4077,13 @@ function billLink(id) {
 /* 复制截图：把整张账单截成 PNG 写进剪贴板 */
 async function copyBillImage(btn) {
   const box = document.querySelector('#billModal .bill-modal-box');
-  if (!box || typeof html2canvas !== 'function') { showAnchorTip(btn, '截图组件没加载出来，刷新一下', 'err'); return; }
+  if (!box) return;
 
   // 手机上复制按钮只剩 36px 图标，忙碌时别塞进「生成中…」把按钮撑破
   busy(btn, true, window.matchMedia('(max-width: 620px)').matches ? '…' : '生成中…');
   const clone = box.cloneNode(true);
   try {
+    const html2canvas = await ensureHtml2Canvas();
     clone.style.maxHeight = 'none';
     clone.style.height = 'auto';
     clone.style.overflow = 'visible';
@@ -5055,6 +5135,8 @@ const IS_DEV_HOST = (function () {
     /\.local$/.test(h);
 })();
 
+let cloudPaintSeq = 0;
+
 async function loadCloud(page) {
   if (ST.query.loading) return;
   ST.query.loading = true;
@@ -5077,28 +5159,39 @@ async function loadCloud(page) {
     const fn = ST.query.view === 'bill' ? 'bill_search' : 'bill_lines';
     const res = await SB.rpc(fn, { p: p });
     const rows = (res && res.rows) || [];
-
-    if (rows.length) await loadLeaderCards(rows.map(r => r.owner_uid));
+    const view = ST.query.view;
+    const paintSeq = ++cloudPaintSeq;
 
     ST.query.total = (res && res.total) || 0;
     ST.query.page = page;
 
-    if (!rows.length) {
-      box.innerHTML = '<div class="q-empty">' + (page > 1
-        ? '这一页没有内容了，回上一页看看。'
-        : (anyFilterOn() ? '没有符合条件的账单，换个条件或放宽日期试试。' : '云端还没有账单。'))
-        + '</div>';
-    } else {
-      box.innerHTML = (ST.query.view === 'bill' ? rows.map(billCardHtml) : rows.map(lineCardHtml)).join('');
-      bindOpenBtns(box);
-      bindWallLinks(box);
-    }
-    renderPager(ST.query.total, page);
+    const paint = function () {
+      if (!rows.length) {
+        box.innerHTML = '<div class="q-empty">' + (page > 1
+          ? '这一页没有内容了，回上一页看看。'
+          : (anyFilterOn() ? '没有符合条件的账单，换个条件或放宽日期试试。' : '云端还没有账单。'))
+          + '</div>';
+      } else {
+        box.innerHTML = (view === 'bill' ? rows.map(billCardHtml) : rows.map(lineCardHtml)).join('');
+        bindOpenBtns(box);
+        bindWallLinks(box);
+      }
+      renderPager(ST.query.total, page);
 
-    const cnt = $('qCount');
-    if (cnt) cnt.textContent = ST.query.total
-      ? ('共 ' + ST.query.total + (ST.query.view === 'line' ? ' 人' : ' 张'))
-      : '';
+      const cnt = $('qCount');
+      if (cnt) cnt.textContent = ST.query.total
+        ? ('共 ' + ST.query.total + (view === 'line' ? ' 人' : ' 张'))
+        : '';
+    };
+    paint();
+
+    // 团长铭牌 / 星级 / 累计好评率是第二段数据，不再挡首屏：
+    // 先出账单卡片，leader_cards 回来后补一次；期间用户换了页 / 重新筛选就不动。
+    if (rows.length) {
+      loadLeaderCards(rows.map(r => r.owner_uid)).then(function () {
+        if (paintSeq === cloudPaintSeq && ST.query.page === page) paint();
+      });
+    }
   } catch (e) {
     console.error('[loadCloud]', e);
     if (box) box.innerHTML = '<div class="q-empty">' + ESC(e.message || '加载失败') + '</div>';
@@ -6242,7 +6335,7 @@ async function useCode(raw) {
 /* ============================================================
  * 13. 页面切换
  * ============================================================ */
-function switchPane(pane) {
+function switchPane(pane, opt) {
   $$('.page-tab').forEach(b => b.classList.toggle('is-active', b.dataset.pane === pane));
   const e = $('paneEdit'), q = $('paneQuery');
   if (e) e.style.display = pane === 'edit' ? '' : 'none';
@@ -6251,7 +6344,8 @@ function switchPane(pane) {
   $$('.combo-panel').forEach(el => el.classList.remove('show'));
   if (pane === 'query') {
     renderAuthBar();
-    if (!$('qResult').dataset.loaded) {
+    // opt.skipLoad：?bill= 分享链接直达详情时先不拉列表，关闭详情后再补
+    if (!(opt && opt.skipLoad) && !$('qResult').dataset.loaded) {
       $('qResult').dataset.loaded = '1';
       loadCloud(1);
     }
@@ -7387,13 +7481,22 @@ function bindEvents() {
 }
 
 async function boot() {
+  // 脚本已经下载完，立刻抢占式预加载铭牌底图（不会再跟首屏脚本抢带宽）
+  preloadNameplateArt();
   // 令牌过期时先静默续期一次，再开始拉数据 —— 否则首屏 RPC 会带着过期 token 报 JWT expired。
   // site-nav 也会调 refresh，XSB_AUTH.refresh 内部是单例，不会重复请求。
   if (window.XSB_AUTH && XSB_AUTH.state() === 'expired') {
     try { await Auth.refresh(); } catch (e) { /* 续不上就按游客走 */ }
   }
   renderAuthBar();
-  switchPane('query');
+  // URL 参数提前解析：?bill= 分享链接直达详情，先不拉查询列表（省下带宽/请求给详情）
+  const sp = new URLSearchParams(location.search);
+  const urlCode = sp.get('code');
+  const urlBill = sp.get('bill');
+  const urlNotice = sp.get('notice');
+  const urlCert = sp.get('cert');
+  const urlPaste = sp.get('paste');
+  switchPane('query', { skipLoad: !!(urlBill && !urlCode) });
   bindEvents();
   initFolderExport();
   if (Auth.isOn()) {
@@ -7409,17 +7512,10 @@ async function boot() {
   }
 
   // URL 参数优先处理：分享链接 / 分享码要能直接打开
-  const sp = new URLSearchParams(location.search);
-  const urlCode = sp.get('code');
-  const urlBill = sp.get('bill');
-  const urlNotice = sp.get('notice');
-  const urlCert = sp.get('cert');
-  const urlPaste = sp.get('paste');
   if (urlCode) {
     setTimeout(() => useCode(urlCode), 300);
   } else if (urlBill) {
-    switchPane('query');
-    setTimeout(() => openBill(urlBill), 300);
+    openBill(urlBill);
   } else if (urlCert) {
     // 认证码链接：直接开兑换窗口。没登录就先引导登录，登录成功后自动再弹一次。
     pendingCertRedeem = !Auth.isOn();
