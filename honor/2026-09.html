@@ -14,6 +14,15 @@
 <link rel="preconnect" href="https://xjyovpninpfztldqoddj.supabase.co" crossorigin />
 <link rel="stylesheet" href="../assets/site-nav.css?v=6" />
 <style>
+  /* 首页、荣誉页的展示大标题在系统没有中文宋体时（典型为 iOS Safari）用的宋体子集。
+     只覆盖「最佳 / 人气」标题和「荣誉榜」，其余宋体文字仍走平台字体。 */
+  @font-face {
+    font-family: "XSB Honor Serif";
+    src: url("../assets/fonts/honor-title-serif-bold.woff2") format("woff2");
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+  }
   :root {
     --paper: #fbf4e3;
     --paper-2: #f6ead2;
@@ -31,6 +40,7 @@
     --radius: 22px;
     --shadow: 0 18px 40px -26px rgba(90, 66, 30, .45);
     --serif: "STZhongsong", "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", "SimSun", serif;
+    --serif-title: "STZhongsong", "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", "SimSun", "XSB Honor Serif", serif;
     --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
     --num: "Times New Roman", Georgia, serif;
   }
@@ -272,7 +282,7 @@
 
   .hero-title {
     margin: 4px 0 0;
-    font-family: var(--serif);
+    font-family: var(--serif-title);
     font-weight: 700;
     font-size: clamp(56px, 9vw, 104px);
     line-height: 1.18;
@@ -363,7 +373,7 @@
 
   .showcase-runner-label {
     margin: 0;
-    font-family: var(--serif);
+    font-family: var(--serif-title);
     font-size: clamp(24px, 2.8vw, 38px);
     font-weight: 700;
     line-height: 1.25;

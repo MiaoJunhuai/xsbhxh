@@ -41,6 +41,14 @@
   })();
 </script>
 <style>
+  /* 荣誉榜大标题在系统没有中文宋体时（典型为 iOS Safari）用的宋体子集。 */
+  @font-face {
+    font-family: "XSB Honor Serif";
+    src: url("assets/fonts/honor-title-serif-bold.woff2") format("woff2");
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+  }
   :root {
     --paper: #fbf4e3;
     --paper-2: #f6ead2;
@@ -532,7 +540,7 @@
   .honor-title {
     margin: 0;
     min-width: 0;
-    font-family: "STZhongsong", "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", "SimSun", serif;
+    font-family: "STZhongsong", "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", "SimSun", "XSB Honor Serif", serif;
     font-size: clamp(20px, 2.2vw, 25px);
     font-weight: 700;
     line-height: 1.3;

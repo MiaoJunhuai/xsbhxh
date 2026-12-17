@@ -44,6 +44,7 @@
 | `assets/honor/2026-10/` | 10 月荣誉榜角色图 | 10 月入选角色的完整原图（不裁切、不预处理；由荣誉页直接引用） |
 | `assets/honor/2026-09/` | 9 月荣誉榜角色图 | 9 月入选角色的完整原图（不裁切、不预处理；由荣誉页直接引用） |
 | `assets/honor/extra/` | 首页荣誉榜额外角色图 | 只在首页荣誉榜滚动带展示、暂不进月度结果页的 5 位角色原图（甜豆浆 / 刀个刀 / 借洞暖暖鸟 / VerTwo / 沐沐弓） |
+| `assets/fonts/` | 荣誉榜大标题宋体回退 | `honor-title-serif-bold.woff2`（思源宋体 SC Bold 的标题子集，约 23KB，内部字体名 `XSB Honor Serif`；附 `OFL-SourceHanSerif.txt` 和来源说明）；只在 iOS 等没有系统中文宋体的设备上，给 `honor/` 的「最佳 / 人气」大标题和首页「荣誉榜」标题作回退，其它宋体文字仍用系统字体 |
 | `apply/index.html` | 入会申请面试 | v1.0.25，随机 20 题，80 分合格 |
 | `account/index.html` | 账号 | v1.2.15，**全站通用账号**（以后结账、留言等功能都会用到它），邮箱当用户名 + 密码，**不发验证邮件**；登录后自动把当前设备的成绩合并到账号；忘记密码由群主在 Supabase 里改（一行 SQL，见手册 6.7）；昵称只显示 `my_profile` 实时值，不再往 localStorage 写长期缓存（G2） |
 | `tools/leader-checklist.html` | 实习团长检查清单 | v1.0.3，9 个阶段 31 项检查点 |
