@@ -407,6 +407,18 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.36-1d',
+    date: '2026-12-19',
+    groups: [
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '查询账单和打开账单详情时，加载过程中改为显示和真实内容同形的骨架屏：云端 / 本地账单列表、按角色名查明细、账单详情和评价区都覆盖；请求很快时不会闪一下，数据回来后自动替换。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.35-1d',
     date: '2026-12-19',
     groups: [
@@ -4138,11 +4150,14 @@ function sessCodeOf(billId) {
 }
 
 /* 手机上详情面板整体滚动，关闭按钮固定在右上角；桌面抬头常驻，按钮随抬头 */
+let detailOpenSeq = 0;
+
 async function openBill(id, opt) {
   opt = opt || {};
   const modal = $('billModal');
   if (!modal) return;
-  $('bmBody').innerHTML = '<div class="q-empty">正在打开账单…</div>';
+  const seq = ++detailOpenSeq;
+  $('bmBody').innerHTML = '';
   $('bmBar').innerHTML = '';
   detailCheckinState = null;
   $('bmTitle').textContent = '账单';
@@ -4156,8 +4171,16 @@ async function openBill(id, opt) {
   const closeB = $('bmClose');
   if (closeB) closeB.classList.remove('is-hidden');
 
+  // 请求超过 200ms 还没回来才画骨架，避免快请求闪一下
+  const cancelSkel = skelDelay(function () {
+    if (seq !== detailOpenSeq || !modal.classList.contains('is-open')) return;
+    paintDetailSkeleton();
+  });
+
   try {
     const d = await SB.rpc('bill_detail', { p_bill_id: id });
+    cancelSkel();
+    if (seq !== detailOpenSeq) return; // 等待期间已关了或换了别的账单
     ST.bill = d;
     ST.sessCode = opt.code ? { billId: d.id, team: Number(opt.team), code: opt.code } : null;
     if (opt.code) rememberMyTeam(d, opt.team, opt.code, opt.codeAt);
@@ -4172,12 +4195,21 @@ async function openBill(id, opt) {
       });
     }
   } catch (e) {
+    cancelSkel();
+    if (seq !== detailOpenSeq) return;
     console.error('[bill_detail]', e);
+    // 骨架可能已经画上抬头了，失败时把抬头清干净，只留错误提示
+    $('bmDate').textContent = '';
+    $('bmTitle').textContent = '账单';
+    $('bmSub').textContent = '';
+    $('bmUploaded').textContent = '';
+    $('bmBar').innerHTML = '';
     $('bmBody').innerHTML = '<div class="q-empty">' + ESC(e.message || '账单打不开') + '</div>';
   }
 }
 
 function closeBill() {
+  detailOpenSeq++;
   const modal = $('billModal');
   if (modal) modal.classList.remove('is-open');
   ST.bill = null;
@@ -5251,6 +5283,131 @@ const PAGE_SIZE = 20;
 let dirHandle = null;          // 当前选中的文件夹（File System Access）
 let dirReady = false;          // 本次会话是否已确认过权限
 
+/* ---------- 骨架屏（查询列表 / 账单详情） ----------
+ * 请求超过 200ms 才显示占位，避免快请求闪一下；回来 / 失败时清掉。
+ * 骨架结构复用真实卡片的布局类，视觉在 index.html 的 .sk* 样式里。 */
+const SKEL_DELAY = 200;
+
+/* 延迟显示：返回 cancel 函数；cancel 后即使计时器还在跑也不会再显示 */
+function skelDelay(show) {
+  let done = false;
+  const timer = setTimeout(function () { if (!done) show(); }, SKEL_DELAY);
+  return function () { done = true; clearTimeout(timer); };
+}
+
+function skSrHtml() {
+  return '<span class="sk-sr" role="status">正在加载…</span>';
+}
+
+function billCardSkeletonHtml() {
+  return '<div class="q-bill sk-card" aria-hidden="true">' +
+    '<div class="q-bill-date-cell">' +
+      '<span class="sk sk-date"></span><span class="sk sk-date-sub"></span>' +
+    '</div>' +
+    '<div class="q-bill-main">' +
+      '<div class="q-bill-top"><span class="sk sk-pill"></span></div>' +
+      '<span class="q-bill-leader"><span class="sk sk-avatar"></span><span class="sk sk-leader"></span></span>' +
+    '</div>' +
+    '<div class="q-bill-right">' +
+      '<div class="q-bill-figures">' +
+        '<span class="q-bill-rate"><span class="sk sk-rate"></span></span>' +
+        '<div class="q-bill-actions"><span><span class="sk sk-fig"></span></span><span><span class="sk sk-fig sk-fig2"></span></span></div>' +
+      '</div>' +
+      '<span class="sk sk-open"></span>' +
+    '</div>' +
+    '<div class="q-bill-status-wrap"><span class="q-bill-status sk sk-status"></span></div>' +
+  '</div>';
+}
+
+function lineCardSkeletonHtml() {
+  return '<div class="q-line sk-card" aria-hidden="true">' +
+    '<div class="q-line-main">' +
+      '<div class="q-line-top"><span class="sk sk-name"></span><span class="sk sk-tag"></span></div>' +
+      '<div class="q-line-sub"><span class="sk sk-sub"></span></div>' +
+    '</div>' +
+    '<div class="q-line-amt"><span class="sk sk-amt"></span><span class="sk sk-amt2"></span></div>' +
+    '<span class="sk sk-open sk-line-open"></span>' +
+  '</div>';
+}
+
+function localCardSkeletonHtml() {
+  return '<div class="q-bill q-bill--local sk-card sk-local" aria-hidden="true">' +
+    '<div class="q-bill-main">' +
+      '<div class="q-bill-top"><span class="sk sk-date"></span><span class="sk sk-pill"></span><span class="sk sk-state"></span></div>' +
+      '<div class="q-bill-meta"><span class="sk sk-meta"></span><span class="sk sk-meta"></span><span class="sk sk-meta"></span></div>' +
+    '</div>' +
+    '<div class="q-bill-right"><span class="sk sk-btn"></span><span class="sk sk-btn"></span></div>' +
+  '</div>';
+}
+
+function querySkeletonHtml(kind) {
+  const one = kind === 'line' ? lineCardSkeletonHtml : (kind === 'local' ? localCardSkeletonHtml : billCardSkeletonHtml);
+  const n = kind === 'line' ? 6 : (kind === 'local' ? 4 : 5);
+  let h = skSrHtml();
+  for (let i = 0; i < n; i++) h += one();
+  return h;
+}
+
+function skHeadRowHtml(widths) {
+  return '<div class="sk-tr sk-thead">' + widths.map(function (w) {
+    return '<span class="sk" style="width:' + w + '%"></span>';
+  }).join('') + '</div>';
+}
+
+function skRowHtml(widths) {
+  return '<div class="sk-tr">' + widths.map(function (w) {
+    return '<span class="sk sk-cell" style="width:' + w + '%"></span>';
+  }).join('') + '</div>';
+}
+
+function detailBodySkeletonHtml() {
+  const itemHead = [22, 8, 13, 14, 9];
+  const itemRow = [24, 7, 12, 13, 10];
+  const memHead = [7, 20, 14, 14, 10, 10];
+  const memRow = [7, 22, 13, 13, 9, 9];
+  let h = '<div class="sk-detail" aria-hidden="true">';
+  h += '<div class="sk-sec"><span class="sk sk-sec-title"></span><div class="sk-table">' +
+    skHeadRowHtml(itemHead) + skRowHtml(itemRow) + skRowHtml(itemRow) + skRowHtml(itemRow) +
+    '</div></div>';
+  h += '<div class="sk-sec"><span class="sk sk-sec-title"></span><div class="sk-table">' +
+    skHeadRowHtml(memHead) + skRowHtml(memRow) + skRowHtml(memRow) + skRowHtml(memRow) + skRowHtml(memRow) +
+    '</div></div>';
+  h += '<div class="sk-sec"><span class="sk sk-sec-title"></span>' +
+    '<div class="sk-rv"><span class="sk sk-rv-line" style="width:34%"></span><span class="sk sk-rv-line" style="width:82%"></span></div>' +
+    '<div class="sk-rv"><span class="sk sk-rv-line" style="width:28%"></span><span class="sk sk-rv-line" style="width:66%"></span></div>' +
+    '</div>';
+  h += '</div>';
+  return h;
+}
+
+/* 详情弹层打开时的整块骨架：头部日期 / 标题 / 团长行 / 操作条 / 主体 */
+function paintDetailSkeleton() {
+  $('bmDate').innerHTML = '<span class="sk sk-d-date" aria-hidden="true"></span><span class="sk sk-d-date-sub" aria-hidden="true"></span>';
+  $('bmTitle').innerHTML = '<span class="sk sk-d-title" aria-hidden="true"></span>';
+  $('bmSub').innerHTML = '<span class="sk sk-d-sub" aria-hidden="true"></span>';
+  $('bmUploaded').innerHTML = '<span class="sk sk-d-up" aria-hidden="true"></span>';
+  const chip = '<span class="sk sk-chip"></span>';
+  const tool = '<span class="sk sk-tool"></span>';
+  $('bmBar').innerHTML =
+    '<div class="bm-facts" aria-hidden="true">' + chip + chip + chip + chip + '</div>' +
+    '<div class="bm-tools" aria-hidden="true">' +
+      '<div class="bm-acts">' + tool + tool + '</div>' +
+      '<div class="bm-tools-share">' + tool + tool + '</div>' +
+    '</div>';
+  $('bmBody').innerHTML = skSrHtml() + detailBodySkeletonHtml();
+}
+
+function reviewSkeletonHtml() {
+  let h = skSrHtml();
+  for (let i = 0; i < 2; i++) {
+    h += '<div class="bm-review-row" aria-hidden="true">' +
+      '<div class="rv-top"><span class="sk sk-rev-top"></span></div>' +
+      '<div class="rv-text"><span class="sk sk-rev-line"></span></div>' +
+    '</div>';
+  }
+  return h;
+}
+
 /* ---------- 过滤面板 ---------- */
 function currentFilters() {
   return {
@@ -5324,15 +5481,25 @@ const IS_DEV_HOST = (function () {
 })();
 
 let cloudPaintSeq = 0;
+let cloudReqSeq = 0;
 
 async function loadCloud(page) {
   if (ST.query.loading) return;
   ST.query.loading = true;
+  const reqSeq = ++cloudReqSeq;
 
   const box = $('qResult');
   const rbtn = $('qRefreshBtn');
-  if (box && !box.children.length) box.innerHTML = '<div class="q-empty">加载中…</div>';
   busy(rbtn, true, '刷新中…');
+  // 请求超过 200ms 还没回来才显示骨架；先保留旧列表，避免快请求闪一下
+  const cancelSkel = skelDelay(function () {
+    if (!box || !ST.query.loading) return;
+    box.innerHTML = querySkeletonHtml(ST.query.view === 'line' ? 'line' : 'bill');
+    const pg = $('qPager');
+    if (pg) pg.innerHTML = '';
+    const cnt = $('qCount');
+    if (cnt) cnt.textContent = '';
+  });
 
   try {
     const f = currentFilters();
@@ -5377,6 +5544,9 @@ async function loadCloud(page) {
     // 先出账单卡片，leader_cards 回来后补一次；期间用户换了页 / 重新筛选就不动。
     if (rows.length) {
       loadLeaderCards(rows.map(r => r.owner_uid)).then(function () {
+        // 这期间又发起了新的查询（比如切到按角色名查明细）就别用旧结果重画，
+        // 否则会把新查询的骨架 / 新结果盖回旧列表
+        if (reqSeq !== cloudReqSeq) return;
         if (paintSeq === cloudPaintSeq && ST.query.page === page) paint();
       });
     }
@@ -5384,6 +5554,7 @@ async function loadCloud(page) {
     console.error('[loadCloud]', e);
     if (box) box.innerHTML = '<div class="q-empty">' + ESC(e.message || '加载失败') + '</div>';
   } finally {
+    cancelSkel();
     ST.query.loading = false;
     busy(rbtn, false);
   }
@@ -5519,11 +5690,20 @@ async function fetchCloudVersions(ids) {
   }
 }
 
+let localLoadSeq = 0;
+
 async function loadLocal() {
   const box = $('qLocalResult');
   const rbtn = $('qLocalRefreshBtn');
-  if (box) box.innerHTML = '<div class="q-empty">正在读文件夹…</div>';
+  const seq = ++localLoadSeq;
   busy(rbtn, true, '读取中…');
+  // 读文件夹超过 200ms 还没结果才显示骨架
+  const cancelSkel = skelDelay(function () {
+    if (seq !== localLoadSeq || !box) return;
+    box.innerHTML = querySkeletonHtml('local');
+    const cnt = $('qCount');
+    if (cnt) cnt.textContent = '';
+  });
 
   try {
     const list = await readLocalBills();
@@ -5542,6 +5722,7 @@ async function loadLocal() {
     console.error('[loadLocal]', e);
     if (box) box.innerHTML = '<div class="q-empty">' + ESC(e.message || '读取失败') + '</div>';
   } finally {
+    cancelSkel();
     busy(rbtn, false);
   }
 }
@@ -5880,7 +6061,7 @@ function reviewSectionHtml(d, settled) {
       '<span class="bm-bar-push"></span>' +
       '<div class="bm-review-actions" id="bmReviewActions"></div>' +
     '</div>' +
-    '<div class="bm-review-list" id="bmReviewList"><div class="bm-review-empty">正在读评价…</div></div>' +
+    '<div class="bm-review-list" id="bmReviewList"></div>' +
   '</div>';
 }
 
@@ -6143,12 +6324,22 @@ function reviewRowTime(r) {
   return shortTime(r.created_at);
 }
 
+let reviewLoadSeq = 0;
+
 async function loadBillReviews(d) {
   paintReviewActions(d);
   const box = $('bmReviewList');
   if (!box) return;
+  const seq = ++reviewLoadSeq;
+  // 评价是详情里的第二段数据：超过 200ms 还没回来才显示评价列表骨架
+  const cancelSkel = skelDelay(function () {
+    if (seq !== reviewLoadSeq || !box.isConnected) return;
+    box.innerHTML = reviewSkeletonHtml();
+  });
   try {
     const res = await SB.rpc('bill_reviews', { p_bill_id: d.id });
+    cancelSkel();
+    if (seq !== reviewLoadSeq || !box.isConnected) return; // 已换别的账单 / 详情重画过
     const rows = (res && res.rows) || [];
     const withText = rows.filter(r => String(r.comment || '').trim());
     if (!withText.length) {
@@ -6170,6 +6361,8 @@ async function loadBillReviews(d) {
     }).join('') +
     (withText.length > 30 ? '<div class="bm-review-empty">还有 ' + (withText.length - 30) + ' 条…</div>' : '');
   } catch (e) {
+    cancelSkel();
+    if (seq !== reviewLoadSeq || !box.isConnected) return;
     box.innerHTML = '<div class="bm-review-empty">评价读不到，稍后再试</div>';
   }
 }
