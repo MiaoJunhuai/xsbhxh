@@ -162,7 +162,8 @@ html.has-site-nav body { padding-top: 60px !important; overflow-x: hidden; }
     transition: max-width .3s cubic-bezier(.4, 0, .2, 1), opacity .3s ease-in;
   }
   .xsb-auth-txt { display: none; }
-  .xsb-auth { margin-left: 4px; padding: 0 8px; }
+  .xsb-auth { margin-left: 0; padding: 0 8px; }
+  .xsb-theme { width: 28px; height: 26px; }
 }
 
 /* ===== 导航选中胶囊：单独一个元素在各项之间滑动，不再整块淡入淡出 ===== */
@@ -205,8 +206,20 @@ html.has-site-nav body { padding-top: 60px !important; overflow-x: hidden; }
 
 
 /* ===== 右上角：登录浮窗 / 站内信息（结构在 site-nav.js，全站共用） ===== */
-.xsb-auth-wrap { position: relative; flex: none; margin-left: 8px; }
+.xsb-auth-wrap { position: relative; flex: none; margin-left: 8px; display: flex; align-items: center; gap: 4px; }
 .xsb-auth { margin-left: 0 !important; cursor: pointer; font-family: inherit; position: relative; }
+/* 夜间模式切换：登录图标左边，一个单独的小圆按钮 */
+.xsb-theme {
+  flex: none; width: 30px; height: 26px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--nav-auth-fg); background: rgba(128, 128, 128, .16);
+  border: 1px solid rgba(128, 128, 128, .26); border-radius: 999px;
+  cursor: pointer; font-family: inherit;
+  transition: background .18s ease, border-color .18s ease, color .18s ease;
+}
+.xsb-theme:hover { background: rgba(128, 128, 128, .26); border-color: rgba(128, 128, 128, .4); }
+.xsb-theme:focus-visible { outline: 2px solid #8b7cf0; outline-offset: 2px; }
+.xsb-theme svg { width: 15px; height: 15px; display: block; }
 .xsb-auth-dot { position: absolute; top: -5px; right: -5px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 999px; background: #ef4444; color: #fff; font-size: 9.5px; font-weight: 700; line-height: 15px; text-align: center; box-shadow: 0 0 0 2px rgba(255,255,255,.92); }
 .xsb-auth-dot[hidden] { display: none; }
 .xsb-auth-pop, .xsb-notice-pop { position: absolute; right: 0; top: calc(100% + 10px); width: min(320px, calc(100vw - 24px)); background: #fff; border: 1px solid rgba(120,98,64,.16); border-radius: 14px; box-shadow: 0 18px 44px rgba(40,32,20,.18); padding: 12px; z-index: 950; color: #3b3327; }
@@ -247,7 +260,7 @@ html.has-site-nav body { padding-top: 60px !important; overflow-x: hidden; }
 .xsb-notice-body { grid-column: 1 / -1; font-size: 11.5px; color: #6f6353; line-height: 1.5; }
 .xsb-empty { font-size: 12px; color: #9a8f80; text-align: center; padding: 18px 0; }
 @media (max-width: 760px) {
-  .xsb-auth-wrap { margin-left: 4px; }
+  .xsb-auth-wrap { margin-left: 4px; gap: 3px; }
   .xsb-auth-pop, .xsb-notice-pop { right: -4px; }
 }
 
@@ -403,6 +416,193 @@ html.has-site-nav body { padding-top: 60px !important; overflow-x: hidden; }
 }
 .xsb-cap-loading { font-size: 12px; color: #8a7f70; }
 .xsb-cap-links { display: flex; justify-content: flex-end; gap: 14px; margin-top: 8px; }
+
+/* 偏窄手机：给两侧多留一点空间，让主题按钮加进来后导航仍有边距 */
+@media (max-width: 430px) {
+  .xsb-nav-inner { width: calc(100% - 16px); }
+}
+
+/* ===== 超窄手机（≤380px）：加上主题按钮后收紧间距，避免导航挤出屏幕 ===== */
+@media (max-width: 380px) {
+  .xsb-nav-inner { width: calc(100% - 16px); gap: 6px; }
+  .xsb-brand { font-size: 11.5px; gap: 4px; }
+  .xsb-links a { padding: 4px 3px; font-size: 11px; }
+  .xsb-auth-wrap { margin-left: 0; gap: 2px; }
+  .xsb-theme { width: 24px; height: 24px; }
+  .xsb-theme svg { width: 14px; height: 14px; }
+  .xsb-auth { height: 24px; padding: 0 5px; }
+  .xsb-auth-ico svg { width: 14px; height: 14px; }
+}
+
+/* ===== 夜间模式（html[data-theme="dark"]） ===== */
+html[data-theme="dark"] .xsb-nav {
+  --nav-bg: rgba(20, 17, 12, .72);
+  --nav-border: rgba(255, 236, 200, .12);
+  --nav-brand: #f2e8d7;
+  --nav-link: #c8bca8;
+  --nav-link-hover: #fff7e8;
+  --nav-hover-bg: rgba(255, 240, 210, .08);
+  --nav-active-fg: #fff8ea;
+  --nav-active-bg: rgba(255, 241, 214, .16);
+  --nav-pill-bg: rgba(255, 241, 214, .18);
+  --nav-auth-fg: #f2e8d7;
+}
+html[data-theme="dark"] .xsb-nav.nav-theme-tribute {
+  --nav-bg: rgba(24, 20, 14, .78);
+  --nav-border: rgba(210, 180, 120, .22);
+  --nav-brand: #f1e2c4;
+  --nav-link: #cdbb9b;
+  --nav-link-hover: #fff3dc;
+  --nav-hover-bg: rgba(210, 180, 120, .13);
+  --nav-active-fg: #ffe9c0;
+  --nav-active-bg: rgba(184, 134, 30, .26);
+  --nav-pill-bg: rgba(184, 134, 30, .32);
+  --nav-auth-fg: #f1e2c4;
+}
+html[data-theme="dark"] .xsb-theme,
+html[data-theme="dark"] .xsb-auth {
+  background: rgba(255, 240, 210, .08);
+  border-color: rgba(255, 240, 210, .16);
+}
+html[data-theme="dark"] .xsb-theme:hover,
+html[data-theme="dark"] .xsb-auth:hover {
+  background: rgba(255, 240, 210, .15);
+  border-color: rgba(255, 240, 210, .28);
+}
+html[data-theme="dark"] .xsb-auth.is-on {
+  background: rgba(74, 160, 110, .22);
+  border-color: rgba(120, 200, 150, .42);
+}
+html[data-theme="dark"] .xsb-auth-dot { box-shadow: 0 0 0 2px #1d1914; }
+
+/* 登录浮窗 / 站内信息 */
+html[data-theme="dark"] .xsb-auth-pop,
+html[data-theme="dark"] .xsb-notice-pop {
+  background: #1d1914;
+  border-color: rgba(255, 235, 200, .14);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .55);
+  color: #f0e7d6;
+}
+html[data-theme="dark"] .xsb-pop-brand {
+  background: linear-gradient(135deg, #2a2319, #221c14);
+  border-bottom-color: rgba(255, 235, 200, .1);
+}
+html[data-theme="dark"] .xsb-pop-brand .xsb-pop-logo {
+  background: #2f271d;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .4);
+}
+html[data-theme="dark"] .xsb-pop-titles b { color: #f4ecdc; }
+html[data-theme="dark"] .xsb-pop-titles span,
+html[data-theme="dark"] .xsb-pop-x,
+html[data-theme="dark"] .xsb-auth-hint,
+html[data-theme="dark"] .xsb-auth-foot,
+html[data-theme="dark"] .xsb-user-info span,
+html[data-theme="dark"] .xsb-user-mail,
+html[data-theme="dark"] .xsb-empty { color: #a39784; }
+html[data-theme="dark"] .xsb-pop-x:hover { background: rgba(255, 240, 210, .08); }
+html[data-theme="dark"] .xsb-auth-tabs {
+  background: rgba(255, 240, 210, .07);
+}
+html[data-theme="dark"] .xsb-auth-tabs button { color: #c9bca7; }
+html[data-theme="dark"] .xsb-auth-tabs button.is-on {
+  background: #2f271e;
+  color: #f6eddc;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .3);
+}
+html[data-theme="dark"] .xsb-input,
+html[data-theme="dark"] .xsb-field .xsb-input {
+  background: #15120e;
+  border-color: #3a3227;
+  color: #f1e8d8;
+}
+html[data-theme="dark"] .xsb-input:focus,
+html[data-theme="dark"] .xsb-field .xsb-input:focus {
+  border-color: #9b8cf0;
+  box-shadow: 0 0 0 3px rgba(155, 140, 240, .18);
+}
+html[data-theme="dark"] .xsb-field .xsb-field-ico,
+html[data-theme="dark"] .xsb-eye { color: #9c8f7c; }
+html[data-theme="dark"] .xsb-eye:hover {
+  background: rgba(255, 240, 210, .08);
+  color: #d8cdb9;
+}
+html[data-theme="dark"] .xsb-eye.is-on { color: #b3a6f7; }
+html[data-theme="dark"] .xsb-auth-msg { color: #f87171; }
+html[data-theme="dark"] .xsb-auth-msg:not(:empty) {
+  background: #3a1d1d;
+  border-color: #5c2d2d;
+}
+html[data-theme="dark"] .xsb-auth-msg.is-ok {
+  background: #173324;
+  border-color: #2a5a3c;
+  color: #86efac;
+}
+html[data-theme="dark"] .xsb-code-btn {
+  background: #241f18;
+  border-color: #3a3227;
+  color: #c9bca7;
+}
+html[data-theme="dark"] .xsb-code-btn:hover { border-color: #9b8cf0; color: #b3a6f7; }
+html[data-theme="dark"] .xsb-foot-link { color: #b3a6f7; }
+html[data-theme="dark"] .xsb-user-card { border-bottom-color: rgba(255, 235, 200, .16); }
+html[data-theme="dark"] .xsb-user-info b { color: #f4ecdc; }
+html[data-theme="dark"] .xsb-avatar {
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .12), 0 2px 6px rgba(0, 0, 0, .4);
+}
+html[data-theme="dark"] .xsb-notice-entry {
+  background: linear-gradient(135deg, #272119, #211b14);
+  border-color: #3a3227;
+  color: #f0e7d6;
+}
+html[data-theme="dark"] .xsb-notice-entry:hover { background: #2b241c; }
+html[data-theme="dark"] .xsb-pop-link { color: #c9bca7; }
+html[data-theme="dark"] .xsb-pop-link:hover { background: rgba(255, 240, 210, .07); }
+html[data-theme="dark"] .xsb-pop-link.danger { color: #f87171; }
+html[data-theme="dark"] .xsb-notice-row {
+  background: #1f1a15;
+  border-color: #3a3227;
+}
+html[data-theme="dark"] .xsb-notice-row.is-unread {
+  background: #2a2116;
+  border-color: #4a3a22;
+}
+html[data-theme="dark"] .xsb-notice-title { color: #f0e7d6; }
+html[data-theme="dark"] .xsb-notice-time { color: #9a8d79; }
+html[data-theme="dark"] .xsb-notice-body { color: #c9bca7; }
+
+/* 邮箱验证 / 人机验证弹窗 */
+html[data-theme="dark"] .xsb-verify-mask,
+html[data-theme="dark"] .xsb-cap-mask { background: rgba(0, 0, 0, .62); }
+html[data-theme="dark"] .xsb-verify-card {
+  background: #1d1914;
+  border-color: rgba(255, 235, 200, .16);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .55);
+  color: #f0e7d6;
+}
+html[data-theme="dark"] .xsb-verify-title { color: #f4ecdc; }
+html[data-theme="dark"] .xsb-verify-sub,
+html[data-theme="dark"] .xsb-verify-label { color: #c0b3a0; }
+html[data-theme="dark"] .xsb-verify-sub b { color: #f4ecdc; }
+html[data-theme="dark"] .xsb-verify-input {
+  background: #15120e;
+  border-color: #3a3227;
+  color: #f1e8d8;
+}
+html[data-theme="dark"] .xsb-verify-input:focus {
+  border-color: #9b8cf0;
+  box-shadow: 0 0 0 3px rgba(155, 140, 240, .18);
+}
+html[data-theme="dark"] .xsb-verify-msg { color: #f87171; }
+html[data-theme="dark"] .xsb-verify-msg.is-ok { color: #86efac; }
+html[data-theme="dark"] .xsb-verify-link { color: #b3a6f7; }
+html[data-theme="dark"] .xsb-verify-link:disabled { color: #6b628f; }
+html[data-theme="dark"] .xsb-verify-hint { color: #9a8d79; }
+html[data-theme="dark"] .xsb-verify-x { color: #a39784; }
+html[data-theme="dark"] .xsb-verify-x:hover {
+  background: rgba(255, 240, 210, .07);
+  color: #f4ecdc;
+}
+html[data-theme="dark"] .xsb-cap-loading { color: #b8ab98; }
 
 /* hidden 属性必须真的隐藏（.xsb-field 等 display 规则会盖掉 UA 默认值） */
 [hidden] { display: none !important; }

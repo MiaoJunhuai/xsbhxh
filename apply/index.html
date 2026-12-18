@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script src="../assets/theme.js?v=1"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=1">
 <title>新手保护协会 · 入会申请面试</title>
 <link rel="icon" href="../assets/favicon.ico" sizes="any" />
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png" />
@@ -18,9 +20,11 @@
     padding: 0;
     min-height: 100%;
     font-family: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-    background: linear-gradient(135deg, #e8fff7 0%, #f4fbff 45%, #fff8e8 100%);
     color: #17352c;
   }
+  /* 渐变只画在根元素上：body 再画一遍会在 body 底部出现一道横向断层 */
+  html { background: linear-gradient(135deg, #e8fff7 0%, #f4fbff 45%, #fff8e8 100%); }
+  body { background: transparent; }
 
   body { position: relative; overflow-x: hidden; }
 
@@ -593,13 +597,32 @@
     .archetype-desc { font-size: 13px; }
   }
 </style>
-  <link rel="stylesheet" href="../assets/site-nav.css?v=6">
+  <link rel="stylesheet" href="../assets/site-nav.css?v=7">
+  <style data-xsb-dark id="xsbDark">html[data-theme="dark"],html[data-theme="dark"] body{color:#d8eee7}html[data-theme="dark"]{background:linear-gradient(135deg,#0e3125 0%,#0d222e 45%,#31260e 100%)}html[data-theme="dark"] .watermark{color:#b8f8e6}html[data-theme="dark"] .brand h1{color:#c5f9eb;text-shadow:0 2px 0 rgba(0,0,0,0.44)}html[data-theme="dark"] .brand p{color:#c5d8d2}html[data-theme="dark"] .bank-date{color:#c1cdc9}html[data-theme="dark"] .version-tag{color:#c5d8d2}html[data-theme="dark"] .card{background:rgba(28,28,28,0.92);border:1px solid rgba(42,111,91,0.18)}html[data-theme="dark"] .start-box h2{color:#c5f9eb}html[data-theme="dark"] .start-box .tip{color:#c4d3cd}html[data-theme="dark"] .nickname-input{border:2px solid #346553;background:#0d2d1d}html[data-theme="dark"] .nickname-input:focus{border-color:#2a6f59}html[data-theme="dark"] .btn-secondary{color:#c5f9eb;background:#0e3124;border:1px solid #346553}html[data-theme="dark"] .quiz-header{background:rgba(28,28,28,0.86);border:1px solid rgba(42,111,91,0.14)}html[data-theme="dark"] .quiz-header .who{color:#c5f9eb}html[data-theme="dark"] .quiz-header .count{color:#c4d3cd}html[data-theme="dark"] .question-card{background:rgba(28,28,28,0.94);border:1px solid rgba(42,111,91,0.14)}html[data-theme="dark"] .question-title{color:#d3f2ea}html[data-theme="dark"] .q-index{background:#0e3225;color:#b8f8e6}html[data-theme="dark"] .option-label{border:1.5px solid #376252;background:#0d2d1d}html[data-theme="dark"] .option-label:hover{border-color:#326755;background:#0e2f22}html[data-theme="dark"] .option-label:has(input:checked){border-color:#2a6f59;background:#0e3125}html[data-theme="dark"] .submit-bar{background:linear-gradient(180deg,rgba(28,28,28,0.75),rgba(28,28,28,0.96));border:1px solid rgba(42,111,91,0.12)}html[data-theme="dark"] #resultCapture{background-color:#1c1c1c;border:1px solid rgba(42,111,91,0.14)}html[data-theme="dark"] .cap-header{border-bottom:1px dashed rgba(42,111,91,0.22);background:#1c1c1c}html[data-theme="dark"] .cap-header-title{color:#c5f9eb}html[data-theme="dark"] .cap-header-sub{color:#c5d8d2}html[data-theme="dark"] #captureContent{background:#1c1c1c}html[data-theme="dark"] .cap-footer{border-top:1px dashed rgba(42,111,91,0.22);color:#c4d3cd;background:#1c1c1c}html[data-theme="dark"] .cap-footer-brand{color:#b8f8e6}html[data-theme="dark"] .result-card.pass{background:linear-gradient(135deg,#0e3023,#0d2e21);border:2px solid #2e6b56}html[data-theme="dark"] .result-card.fail{background:linear-gradient(135deg,#2f0e0e,#2d0d0d);border:2px solid #6f2a2a}html[data-theme="dark"] .result-card.pass h2{color:#b8f8e6}html[data-theme="dark"] .result-card.fail h2{color:#e4a2a2}html[data-theme="dark"] .result-card .nick{color:#c9ded8}html[data-theme="dark"] .result-card.pass .score{color:#aef7df}html[data-theme="dark"] .result-card.fail .score{color:#e79c9c}html[data-theme="dark"] .result-card .sub{color:#c1cdc9}html[data-theme="dark"] .archetype-card{background:linear-gradient(135deg,#0e1d2f,#0d182d);border:1px solid #2e4d6b}html[data-theme="dark"] .archetype-label{color:#c1cdc9}html[data-theme="dark"] .arch-name{color:#c3d4e8}html[data-theme="dark"] .arch-plus{color:#9fb5cd}html[data-theme="dark"] .archetype-desc{color:#c1d2df}html[data-theme="dark"] .inline-actions{background:linear-gradient(135deg,#0d2e22,#0d2d22);border:1px dashed rgba(42,111,91,0.3)}html[data-theme="dark"] .inline-actions .share-tip{color:#c9ded8}html[data-theme="dark"] .inline-actions .share-tip strong{color:#b8f8e6}html[data-theme="dark"] .wrong-title{color:#e7b7b7}html[data-theme="dark"] .wrong-item{background:linear-gradient(135deg,#2e0d0d,#2d0d0d);border:1px solid #6c2d2d}html[data-theme="dark"] .wrong-item.all-correct{background:linear-gradient(135deg,#0e2f1f,#0d2d22);border-color:#336655}html[data-theme="dark"] .wrong-item.all-correct .wrong-question{color:#caeae0}html[data-theme="dark"] .wrong-question{color:#ead1d1}html[data-theme="dark"] .wrong-option{border:1px solid #633636;background:#1c1c1c;color:#d8cfcf}html[data-theme="dark"] .wrong-option.selected{border:2px solid #6f2a2a;background:#300e0e;color:#e9aeae}html[data-theme="dark"] .footnote{color:#bbc9c5}html[data-theme="dark"] .cap-loading-inner{background:#1c1c1c;color:#c5f9eb}html[data-theme="dark"] .capture-modal-inner{background:#1c1c1c}html[data-theme="dark"] .capture-modal-header{border-bottom:1px solid #43564b;color:#c5f9eb}html[data-theme="dark"] .capture-modal-body{background:#18241f}html[data-theme="dark"] .capture-modal-body img{background:#1c1c1c}html[data-theme="dark"] .capture-modal-tip{color:#c5d8d2}html[data-theme="dark"] .capture-modal-actions{border-top:1px solid #43564b}</style>
+<style data-xsb-dark-manual id="xsbDarkManual">
+/* 入会申请页：题目选项默认用中性深灰，只有选中的一项才用主题绿 */
+html[data-theme="dark"] .option-label {
+  border-color: #39465a;
+  background: #1b2028;
+  color: #e6ebef;
+}
+html[data-theme="dark"] .option-label:hover {
+  border-color: #52617a;
+  background: #222934;
+}
+html[data-theme="dark"] .option-label:has(input:checked) {
+  border-color: #2f9473;
+  background: #103127;
+  color: #f2fff9;
+  box-shadow: 0 0 0 3px rgba(8, 165, 114, .14);
+}
+</style>
 </head>
 <body>
 <!-- ===== 全站导航：结构 / 样式 / 登录态都在 assets/site-nav.*，页面只留挂载点（G1） ===== -->
 <div id="site-nav" data-page="apply"></div>
 <script src="../assets/auth-state.js?v=6"></script>
-<script src="../assets/site-nav.js?v=6"></script>
+<script src="../assets/site-nav.js?v=7"></script>
 
   <div class="watermark" id="watermark" aria-hidden="true"></div>
 

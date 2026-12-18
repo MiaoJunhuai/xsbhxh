@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <script src="../assets/theme.js?v=1"></script>
+  <link rel="stylesheet" href="../assets/theme.css?v=1">
   <title>贤者贡品 · 四象祭坛</title>
   <link rel="icon" href="../assets/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
@@ -1435,13 +1437,54 @@
       .rank-btn { width: 100%; padding: .55rem .9rem; }
     }
   </style>
-  <link rel="stylesheet" href="../assets/site-nav.css?v=6">
+  <link rel="stylesheet" href="../assets/site-nav.css?v=7">
+  <style data-xsb-dark id="xsbDark">html[data-theme="dark"] .game-container{background:#2f2713;background-image:radial-gradient(circle at 20% 20%,rgba(54,41,16,0.7) 0%,rgba(58,49,28,0.5) 100%);border:8px double #575042;box-shadow:0 20px 40px rgba(0,0,0,0.6),inset 0 2px 8px rgba(255,255,255,0.08)}html[data-theme="dark"] h1{color:#e6dcd1;text-shadow:1px 1px 0 rgba(0,0,0,0.55)}html[data-theme="dark"] .producer{color:#e1d8c7;text-shadow:1px 1px 0 rgba(0,0,0,0.55)}html[data-theme="dark"] .statue{background:linear-gradient(180deg,#36301f 0%,#b7a483 100%);border:2px solid #5b513e;color:#ebe5db}html[data-theme="dark"] .item-btn{background:radial-gradient(circle at 30% 30%,#31270e,#c9a87b);border:3px solid #5d4e3c;color:#f0e9da}html[data-theme="dark"] .slot{border:3px dashed #584f41;background:#332918}html[data-theme="dark"] .hotkey-hint{color:#cec7b8}html[data-theme="dark"] .hotkey-hint kbd{color:#d8cfc3;background:rgba(47,36,14,0.9);border:1px solid rgba(98,82,55,0.4)}html[data-theme="dark"] .btn{color:#ebe7dc;border:1px solid #6f552a}html[data-theme="dark"] .feedback-box{background:#31260e;border:2px solid #5d503c;color:#ede4d6}html[data-theme="dark"] .history-title{color:#e1d8c7}html[data-theme="dark"] .history-item{border-bottom:1px dashed #625237}html[data-theme="dark"] .history-fold{color:#d8cfc3;border:1px dashed rgba(98,82,55,0.45)}html[data-theme="dark"] .history-fold:hover{color:#f5dbbb;border-color:rgba(111,89,42,0.6)}html[data-theme="dark"] .hint-line{color:#ebdfcf}html[data-theme="dark"] .hint-satisfied{color:#c3eed5}html[data-theme="dark"] .hint-satisfied .hint-num{color:#c3eed5}html[data-theme="dark"] .hint-dissatisfied{color:#f7d7b0}html[data-theme="dark"] .hint-dissatisfied .hint-num{color:#f7d7b0}html[data-theme="dark"] .hint-unrecognized{color:#e9b9b2}html[data-theme="dark"] .hint-unrecognized .hint-num{color:#e9b9b2}html[data-theme="dark"] .mode-switch{border:1px solid rgba(91,81,62,0.28)}html[data-theme="dark"] .mode-btn{color:#e1d8c7}html[data-theme="dark"] .mode-btn:hover{color:#e6dcd1}html[data-theme="dark"] .mode-btn.active{color:#e6dcd1}html[data-theme="dark"] .auto-reset,html[data-theme="dark"] .reset-pill{border:1px solid rgba(111,52,42,0.35)}html[data-theme="dark"] .reset-pill.is-armed{box-shadow:0 0 0 3px rgba(255,255,255,0.042)}html[data-theme="dark"] .reset-warn{color:#f3c0b6;border:1px dashed rgba(108,51,45,0.5)}html[data-theme="dark"] .auto-guess-label{color:#e1d8c7}html[data-theme="dark"] .auto-guess-tip{color:#d2cbbe}html[data-theme="dark"] .auto-slot{background:linear-gradient(180deg,#31270e,#382f1e);border:3px solid #5b513e}html[data-theme="dark"] .auto-input-title{color:#e1d8c7}html[data-theme="dark"] .auto-input-sub{color:#d2cbbe}html[data-theme="dark"] .type-btn{border:2px solid rgba(91,81,62,0.35);background:rgba(46,39,13,0.7);color:#e2d9cc}html[data-theme="dark"] .type-cells i{color:rgba(223,215,198,0.46);border-right:1px dashed rgba(91,81,62,0.38)}html[data-theme="dark"] .type-btn.has-value .type-cells i{color:rgba(228,219,204,0.55)}html[data-theme="dark"] .type-note{color:#d2cbbe}html[data-theme="dark"] .type-num{color:#cac2b3}html[data-theme="dark"] .type-btn.has-value[data-type="bulls"]{background:#1a281c;border-color:#2f6a48;color:#c3eed5}html[data-theme="dark"] .type-btn.has-value[data-type="bulls"] .type-num{color:#c3eed5}html[data-theme="dark"] .type-btn.has-value[data-type="cows"]{background:#312512;border-color:#6f502a;color:#f7d7b0}html[data-theme="dark"] .type-btn.has-value[data-type="cows"] .type-num{color:#f7d7b0}html[data-theme="dark"] .type-btn.has-value[data-type="wrong"]{background:#2e1612;border-color:#6a362f;color:#e9b9b2}html[data-theme="dark"] .type-btn.has-value[data-type="wrong"] .type-num{color:#e9b9b2}html[data-theme="dark"] .pick-sum{color:#e1d8c7}html[data-theme="dark"] .pick-sum.bad{color:#e9b1ab}html[data-theme="dark"] .pick-sum.ok{color:#c3eed5}html[data-theme="dark"] .auto-result{background:rgba(49,38,14,0.9);border:2px solid #5d503c;color:#ede4d6}html[data-theme="dark"] .auto-result.is-warn{border-color:#6c332d;color:#edbdb6}html[data-theme="dark"] .auto-item{border-bottom:1px dashed #625237}html[data-theme="dark"] .auto-item-head{color:#e6dcd1}html[data-theme="dark"] .auto-item-hints{color:#e1d8c7}html[data-theme="dark"] .auto-item-hints b{color:#ede4d6}html[data-theme="dark"] .auto-item-left{color:#d2cbbe}html[data-theme="dark"] .rank-panel{border-top:2px dashed rgba(98,82,55,0.4)}html[data-theme="dark"] .rank-title{color:#e1d8c7}html[data-theme="dark"] .rank-refresh{color:#d8cfbd;background:rgba(47,36,14,0.72);border:1px solid rgba(98,82,55,0.4)}html[data-theme="dark"] .rank-refresh:hover{color:#f5dbbb;border-color:#6f5b2a}html[data-theme="dark"] .rank-sub{color:#cec7b8}html[data-theme="dark"] .rank-row{border-bottom:1px dashed rgba(98,82,55,0.55);color:#ebdfcf}html[data-theme="dark"] .rank-no{color:#d8cfbd}html[data-theme="dark"] .rank-row.is-top1 .rank-no{color:#f6dfa7}html[data-theme="dark"] .rank-row.is-top2 .rank-no{color:#c0c0c0}html[data-theme="dark"] .rank-row.is-top3 .rank-no{color:#dcc2b0}html[data-theme="dark"] .rank-row.is-me .rank-name{color:#f5dbbb}html[data-theme="dark"] .rank-score{color:#f5dcb5}html[data-theme="dark"] .rank-score small{color:#d2c8b5}html[data-theme="dark"] .rank-meta{color:#e1d8c7}html[data-theme="dark"] .rank-meta b{color:#f5dcb5}html[data-theme="dark"] .rank-this-score{color:#e1d8c7}html[data-theme="dark"] .rank-this-score b{color:#f5dcb5}html[data-theme="dark"] .rank-best{color:#cec7b8}html[data-theme="dark"] .rank-info{color:#d8cfbd}html[data-theme="dark"] .rank-info:hover,html[data-theme="dark"] .rank-info.is-on{color:#f5dbbb}html[data-theme="dark"] .rank-help{color:#e4dbcc;border:1px dashed rgba(98,82,55,0.42)}html[data-theme="dark"] .rank-help b{color:#f5dbbb}html[data-theme="dark"] .rank-help strong{color:#f5dbbb}html[data-theme="dark"] .rank-empty,html[data-theme="dark"] .rank-loading{color:#cec7b8}html[data-theme="dark"] .rank-submit{border:1px solid rgba(111,89,42,0.4)}html[data-theme="dark"] .rank-tab{color:#d8cfc3;border:1px solid rgba(98,82,55,0.25)}html[data-theme="dark"] .rank-subline{color:#cec7b8}html[data-theme="dark"] .rate-btn:hover{color:#f7e1b2}html[data-theme="dark"] .rate-detail{color:#d8cfc3}html[data-theme="dark"] .rate-detail b{color:#ebdfcf}html[data-theme="dark"] .help-btn{color:#efdfb7;border:1px solid rgba(111,89,42,0.42)}html[data-theme="dark"] .help-pop{background:#2f240e;border:1px solid rgba(98,82,55,0.45)}html[data-theme="dark"] .help-pop-title{color:#ebdfcf}html[data-theme="dark"] .help-sec + .help-sec{border-top:1px dashed rgba(98,82,55,0.38)}html[data-theme="dark"] .help-sec-title{color:#efdfb7}html[data-theme="dark"] .help-pop-list{color:#e4dbcc}html[data-theme="dark"] .help-pop-list b{color:#f3c0b6}html[data-theme="dark"] .page-ver{color:#d1c8b8}html[data-theme="dark"] .rank-badge-me{color:#efdfb7;border:1px solid rgba(111,89,42,0.3)}html[data-theme="dark"] .rank-row.is-mine .rank-no{color:#f7e1b2}html[data-theme="dark"] .rank-badge-guest{color:#d3cbbe;border:1px solid rgba(98,82,55,0.2)}html[data-theme="dark"] .auth-bar{color:#d8cfc3}html[data-theme="dark"] .auth-toggle{color:#f7e1b2;border:1px solid rgba(111,89,42,0.35)}html[data-theme="dark"] .auth-out{color:#f3c0b6;border-color:rgba(108,51,45,0.3)}html[data-theme="dark"] .auth-form{border:1px dashed rgba(98,82,55,0.35)}html[data-theme="dark"] .auth-mode{color:#d8cfc3;border:1px solid rgba(98,82,55,0.3)}html[data-theme="dark"] .auth-input{color:#ebdfcf;background:#2f240e;border:1px solid rgba(98,82,55,0.45)}html[data-theme="dark"] .auth-input:focus{border-color:#6f5b2a}html[data-theme="dark"] .auth-code-btn{color:#f7e1b2;background:#2c2311;border:1px solid rgba(98,82,55,0.45)}html[data-theme="dark"] .auth-code-btn:hover{border-color:#6f5b2a;color:#f8e4bc}html[data-theme="dark"] .auth-msg{color:#d8cfc3}html[data-theme="dark"] .auth-msg.is-err{color:#f0b5a9}html[data-theme="dark"] .auth-msg.is-ok{color:#c5e6d2}html[data-theme="dark"] .auth-note{color:#cec7b8}html[data-theme="dark"] .auth-forgot{color:#f7e1b2}html[data-theme="dark"] .rank-result{color:#ebdfcf}html[data-theme="dark"] .rank-result b{color:#f0b5a9}html[data-theme="dark"] .rank-nick{color:#ebdfcf;background:#2f240e;border:1px solid rgba(98,82,55,0.45)}html[data-theme="dark"] .rank-nick:focus{border-color:#6f5b2a}html[data-theme="dark"] .rank-locked{border:1px dashed rgba(111,89,42,0.5)}html[data-theme="dark"] .rank-locked-tag{color:#efdfb7}html[data-theme="dark"] .rank-locked-head b{color:#ebdfcf}html[data-theme="dark"] .rank-locked-tip{color:#d8cfc3}html[data-theme="dark"] .rank-locked-tip b{color:#f0b6ac}html[data-theme="dark"] .rank-msg{color:#d8cfc3}html[data-theme="dark"] .rank-msg.is-err{color:#f0b5a9}html[data-theme="dark"] .rank-msg.is-ok{color:#c5e6d2}html[data-theme="dark"] .rank-confirm{border:1px dashed rgba(108,51,45,0.45)}html[data-theme="dark"] .rank-confirm p{color:#e8c6bf}html[data-theme="dark"] .rank-confirm b{color:#f0b5a9}html[data-theme="dark"] .rank-confirm-no{color:#d8cfc3;background:rgba(47,36,14,0.9);border:1px solid rgba(98,82,55,0.45)}html[data-theme="dark"] .rank-est{color:#e1d8c7}html[data-theme="dark"] .rank-est b{color:#f5dcb5}</style>
+<style data-xsb-dark-manual id="xsbDarkManual">
+/* 贡品小游戏：金色按钮/石像/物品格自成一类，保留金色但压暗 */
+html[data-theme="dark"] .btn {
+  background: linear-gradient(180deg, #8f6f2f 0%, #5f4820 100%);
+  color: #f4e4ba;
+  border-color: #a7833c;
+  box-shadow: 0 5px 0 #3a2c14, 0 6px 12px rgba(0, 0, 0, .6);
+}
+html[data-theme="dark"] .btn:active {
+  box-shadow: 0 2px 0 #33260f, 0 4px 8px rgba(0, 0, 0, .6);
+}
+html[data-theme="dark"] .clear-btn {
+  background: linear-gradient(180deg, #6e5d3a 0%, #4a3e26 100%);
+  color: #efe2c0;
+}
+html[data-theme="dark"] .mode-btn.active {
+  background: linear-gradient(180deg, #b58a3a, #8a6528);
+  color: #fff5dc;
+  box-shadow: 0 2px 0 #60481c, 0 3px 8px rgba(0, 0, 0, .4);
+}
+html[data-theme="dark"] .statue {
+  background: linear-gradient(180deg, #6b5a38 0%, #3e3220 100%);
+  color: #f0e2c0;
+  border-color: #8a7448;
+}
+html[data-theme="dark"] .item-btn {
+  background: radial-gradient(circle at 30% 30%, #6b5430, #3a2b17);
+  border-color: #8a7448;
+  color: #f4e8cc;
+}
+/* 顶部「点击图标」提示是内联深色字，深色下要提亮；注册引导链接同理 */
+html[data-theme="dark"] .hint-row > div[style*="color:#4b3a1e"] {
+  color: #e6dcc7 !important;
+}
+html[data-theme="dark"] #msgRegister { color: #f0b35a !important; }
+/* 深色下保留一点点金色光晕，但别让容器底变亮 */
+html[data-theme="dark"] .game-container {
+  background-image: radial-gradient(circle at 20% 20%, rgba(80, 64, 30, .55) 0%, rgba(42, 30, 12, .35) 100%);
+}
+</style>
 </head>
 <body>
 <!-- ===== 全站导航：结构 / 样式 / 登录态都在 assets/site-nav.*，页面只留挂载点（G1） ===== -->
 <div id="site-nav" data-page="tools" data-theme="tribute"></div>
 <script src="../assets/auth-state.js?v=6"></script>
-<script src="../assets/site-nav.js?v=6"></script>
+<script src="../assets/site-nav.js?v=7"></script>
 
 <div class="game-container">
   <h1><span class="h1-emoji">🗿</span> 贤者贡品 · 四象祭坛 <span class="h1-emoji">🗿</span></h1>

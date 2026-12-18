@@ -1,0 +1,11 @@
+/* ===== 全站主题：深浅切换的基础样式 =====
+ *
+ * 深色配色主要在「每页自己的深色覆盖」和 site-nav.css 里；
+ * 这里只放全站都成立的兜底规则，以及供页面共用的深色基础变量。
+ */
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  background-color: #14110d;
+  scrollbar-color: #4c4539 #191511;
+}

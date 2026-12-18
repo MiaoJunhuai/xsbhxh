@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="../assets/theme.js?v=1"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=1">
 <title>数字格式化 · 千分位 + 中文单位</title>
 <link rel="icon" href="../assets/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
@@ -311,13 +313,27 @@
     #copyBtn { flex: 1 1 100%; height: 48px; min-width: 0; }
   }
 </style>
-  <link rel="stylesheet" href="../assets/site-nav.css?v=6">
+  <link rel="stylesheet" href="../assets/site-nav.css?v=7">
+  <style data-xsb-dark id="xsbDark">html[data-theme="dark"] body{background:linear-gradient(135deg,#0e162f 0%,#171e24 45%,#0e2e30 100%);color:#dae1f2}html[data-theme="dark"] .app{background:#1c1c1c}html[data-theme="dark"] .sub{color:#a9b5c6}html[data-theme="dark"] .mode-switch{background:#181f26}html[data-theme="dark"] .mode-btn{color:#bec5d0}html[data-theme="dark"] .mode-btn:hover{color:#cfd7e2}html[data-theme="dark"] .mode-btn.active{background:#1c1c1c;color:#918bef}html[data-theme="dark"] .result-card{background:#171e24;border:1px solid #394a60}html[data-theme="dark"] .tag-label{color:#a9b5c6}html[data-theme="dark"] .hint{color:#a9b5c6}html[data-theme="dark"] .mini-label{color:#c9d0db}html[data-theme="dark"] .mini-label .hint{color:#a9b5c6}html[data-theme="dark"] #numInput,html[data-theme="dark"] #tailInput{color:#dae1f2;border:2px solid #3b4a5e;background:#171e24}html[data-theme="dark"] #numInput:focus,html[data-theme="dark"] #tailInput:focus{background:#1c1c1c;border-color:#2a2c6f}html[data-theme="dark"] #numInput.over-limit,html[data-theme="dark"] #tailInput.over-limit{border-color:#6f5c2a;background:#30290e}html[data-theme="dark"] #numInput.over-limit:focus,html[data-theme="dark"] #tailInput.over-limit:focus{border-color:#6f552a}html[data-theme="dark"] .limit-warning{background:#30290e;border:1px solid #6f612a;color:#f6caa9}</style>
+<style data-xsb-dark-manual id="xsbDarkManual">
+/* 数字格式化：深色下模式切换外框 / 选中项 */
+html[data-theme="dark"] .mode-switch {
+  background: #222833;
+  box-shadow: inset 0 0 0 1px #3d485c;
+}
+html[data-theme="dark"] .mode-btn { color: #b9c2d0; }
+html[data-theme="dark"] .mode-btn.active {
+  background: #333a4c;
+  color: #d4ccff;
+  box-shadow: inset 0 0 0 1px #4d5875, 0 1px 2px rgba(0, 0, 0, .35);
+}
+</style>
 </head>
 <body>
 <!-- ===== 全站导航：结构 / 样式 / 登录态都在 assets/site-nav.*，页面只留挂载点（G1） ===== -->
 <div id="site-nav" data-page="tools"></div>
 <script src="../assets/auth-state.js?v=6"></script>
-<script src="../assets/site-nav.js?v=6"></script>
+<script src="../assets/site-nav.js?v=7"></script>
 
 <div class="app">
   <h1>数字格式化</h1>

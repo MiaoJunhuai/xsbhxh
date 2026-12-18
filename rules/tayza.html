@@ -4,6 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="../assets/theme.js?v=1"></script>
+    <link rel="stylesheet" href="../assets/theme.css?v=1">
     <title>新手保护联盟 · 泰扎副本规则</title>
     <link rel="icon" href="../assets/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
@@ -357,14 +359,32 @@
             }
         }
     </style>
-  <link rel="stylesheet" href="../assets/site-nav.css?v=6">
+  <link rel="stylesheet" href="../assets/site-nav.css?v=7">
+  <style data-xsb-dark id="xsbDark">html[data-theme="dark"] body{background:#2c2618}html[data-theme="dark"] #screenshot-area{background-image:linear-gradient(to bottom,#2e250d,#2f240e)}html[data-theme="dark"] .clan-badge{background:#302910;border:1px solid #6c572d;color:#e9d0b8}html[data-theme="dark"] .main-title{color:#eed9c7}html[data-theme="dark"] .description-box{background:#2c2311;border:1px dashed #6e5a2b;color:#eed9c7}html[data-theme="dark"] .description-box strong{color:#e9c3b1}html[data-theme="dark"] .divider-simple{border-top:1px dashed #635236}html[data-theme="dark"] .rule-card{background:#2e240d;border:1px solid #695530;border-left:4px solid #6d572c}html[data-theme="dark"] .rule-card:hover{border-left-color:#6f592a;background:#2d280d}html[data-theme="dark"] .rule-icon{color:#e9d0b8;background:#2d2516}html[data-theme="dark"] .rule-title{color:#eed9c7}html[data-theme="dark"] .rule-body .highlight{color:#e9c3b1}html[data-theme="dark"] .rule-body .warning{color:#ebaba5}html[data-theme="dark"] .inline-list li{border-bottom:1px dotted rgba(98,81,55,0.2)}html[data-theme="dark"] .inline-list li::before{color:#f1d8a6}html[data-theme="dark"] .tag{background:#2c2618;color:#e9d0b8;border:1px solid #665533}html[data-theme="dark"] .footer-note{color:#cebda7}html[data-theme="dark"] .btn-copy{background:#1c1c1c;color:#eed9c7;border:1.5px solid #6e5a2b}html[data-theme="dark"] .btn-copy:hover{background:#302910;border-color:#6f592a}html[data-theme="dark"] .toast{border:1px solid #6f592a}html[data-theme="dark"] .toast.success{border-color:#346536}</style>
+<style data-xsb-dark-manual id="xsbDarkManual">
+/* 规则页（一条龙 / 泰扎）：根变量 + 二维码保持白底 */
+html[data-theme="dark"] {
+  --bg: #14110d;
+  --card-bg: #1d1914;
+  --text: #efe7d8;
+  --text-soft: #c2b5a1;
+  --gold: #dcb35e;
+  --gold-light: #e7c578;
+  --accent: #d29c6c;
+  --highlight: #e3a57c;
+  --border-soft: #3a3328;
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, .4);
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, .35);
+}
+html[data-theme="dark"] .voice-qr img { background: #fff; }
+</style>
 </head>
 
 <body>
 <!-- ===== 全站导航：结构 / 样式 / 登录态都在 assets/site-nav.*，页面只留挂载点（G1） ===== -->
 <div id="site-nav" data-page="rules"></div>
 <script src="../assets/auth-state.js?v=6"></script>
-<script src="../assets/site-nav.js?v=6"></script>
+<script src="../assets/site-nav.js?v=7"></script>
 
     <div class="toast" id="toast"></div>
 

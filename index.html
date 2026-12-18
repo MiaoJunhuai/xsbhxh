@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script src="assets/theme.js?v=1"></script>
+<link rel="stylesheet" href="assets/theme.css?v=1">
 <title>新手保护联盟 · 家族官网</title>
 <meta name="description" content="新手保护联盟家族官网：家族介绍、入会申请面试、带队工具与远征规则。" />
 <meta property="og:title" content="新手保护联盟 · 家族官网" />
@@ -879,13 +881,36 @@
   }
 
 </style>
-  <link rel="stylesheet" href="assets/site-nav.css?v=6">
+  <link rel="stylesheet" href="assets/site-nav.css?v=7">
+  <style data-xsb-dark id="xsbDark">html[data-theme="dark"] .hero-media{border:1px solid rgba(97,83,56,0.22);box-shadow:0 26px 60px -30px rgba(90,66,30,.55),inset 0 0 0 5px rgba(255,255,255,0.06)}html[data-theme="dark"] .hero-copy h1{text-shadow:0 1px 0 rgba(0,0,0,0.55)}html[data-theme="dark"] .hero-badges .hero-badge{background:rgba(45,36,13,0.78)}html[data-theme="dark"] .hero-badges .hero-badge:hover{background:#2d240d;border-color:rgba(52,101,72,0.38)}html[data-theme="dark"] .group-icon{border:1px solid rgba(93,80,60,0.12);box-shadow:inset 0 1px 0 rgba(255,255,255,0.08),0 10px 20px -18px rgba(90,66,30,.6)}html[data-theme="dark"] .card{background:linear-gradient(180deg,#2d250d 0%,#2c2312 100%);border:1px solid rgba(93,80,60,0.13);box-shadow:0 16px 34px -28px rgba(90,66,30,.6),inset 0 1px 0 rgba(255,255,255,0.08)}html[data-theme="dark"] .card:hover{box-shadow:0 28px 46px -30px rgba(90,66,30,.66),inset 0 1px 0 rgba(255,255,255,0.08)}html[data-theme="dark"] .card-icon{border:1px solid rgba(93,80,60,0.1);box-shadow:inset 0 1px 0 rgba(255,255,255,0.08)}html[data-theme="dark"] .card-tag{border:1px solid rgba(93,80,60,0.1)}html[data-theme="dark"] .beta-badge{background:#352a0f;border:1px solid #6f592a;color:#f7dcab}html[data-theme="dark"] .card-feature{background:radial-gradient(120% 150% at 96% 0%,rgba(47,125,79,.10) 0%,transparent 58%),linear-gradient(180deg,#2d250d 0%,#2b2514 100%)}html[data-theme="dark"] .feature-icon{background:linear-gradient(150deg,#1e2a18,#1f2e1d);border:1px solid rgba(52,101,72,0.22);box-shadow:inset 0 1px 0 rgba(255,255,255,0.08)}html[data-theme="dark"] .chip{border:1px solid rgba(93,80,60,0.1)}html[data-theme="dark"] .feature-go{box-shadow:0 12px 24px -14px rgba(47,125,79,.95),inset 0 1px 0 rgba(255,255,255,0.025)}html[data-theme="dark"] .honor-entry{border:1px solid rgba(111,89,42,0.46);box-shadow:0 26px 50px -32px rgba(40,44,20,.85),inset 0 1px 0 rgba(255,255,255,0.016)}html[data-theme="dark"] .honor-entry::before{border:1px solid rgba(111,87,42,0.22)}html[data-theme="dark"] .honor-entry:hover,html[data-theme="dark"] .honor-entry:focus-visible{border-color:rgba(111,89,42,0.72);box-shadow:0 30px 56px -30px rgba(40,44,20,.9),inset 0 1px 0 rgba(255,255,255,0.02)}html[data-theme="dark"] .honor-entry:focus-visible{outline:2px solid #e2cda3}html[data-theme="dark"] .honor-crest{border:1px solid rgba(111,87,42,0.4)}html[data-theme="dark"] .honor-member-honor{color:rgba(224,194,133,0.8)}html[data-theme="dark"] .about-panel{background:linear-gradient(180deg,#2d250d 0%,#2c2312 100%);border:1px solid rgba(93,80,60,0.13);box-shadow:0 16px 34px -28px rgba(90,66,30,.6),inset 0 1px 0 rgba(255,255,255,0.08)}html[data-theme="dark"] .about-photos figure{background:#2d220d;border:1px solid rgba(93,80,60,0.14)}html[data-theme="dark"] .about-photos img{background:#2d2619}html[data-theme="dark"] .photo-link img{background:#2d2619}html[data-theme="dark"] .lightbox img{background:#1c1c1c}html[data-theme="dark"] .lightbox-close{background:rgba(28,28,28,0.16)}html[data-theme="dark"] .lightbox-close:hover{background:rgba(28,28,28,0.3)}</style>
+<style data-xsb-dark-manual id="xsbDarkManual">
+/* 首页 / home.html：根变量 + 卡片内联主题色 + 少量修补 */
+html[data-theme="dark"] {
+  --paper: #13110d;
+  --paper-2: #1b1712;
+  --ink: #f2e9d8;
+  --ink-2: #c7baa4;
+  --ink-3: #9b8e7a;
+  --line: rgba(255, 235, 205, .14);
+  --card: #1f1b15;
+  --green: #62c089;
+  --green-d: #8ad6a5;
+  --blue: #6fb8de;
+  --amber: #dcaf5b;
+  --shadow: 0 18px 40px -26px rgba(0, 0, 0, .7);
+}
+/* 卡片上内联的 --accent / --accent-soft（标签、图标底色） */
+html[data-theme="dark"] [style*="--accent:#2f7d4f"] { --accent: #7fd49e !important; --accent-soft: #1a3326 !important; }
+html[data-theme="dark"] [style*="--accent:#3e8fc1"] { --accent: #7cc2e6 !important; --accent-soft: #172a38 !important; }
+html[data-theme="dark"] [style*="--accent:#b8861e"] { --accent: #e0b054 !important; --accent-soft: #322811 !important; }
+html[data-theme="dark"] .hero-copy h1 { text-shadow: 0 1px 0 rgba(0, 0, 0, .5); }
+</style>
 </head>
 <body>
 <!-- ===== 全站导航：结构 / 样式 / 登录态都在 assets/site-nav.*，页面只留挂载点（G1） ===== -->
 <div id="site-nav" data-page="home"></div>
 <script src="assets/auth-state.js?v=6"></script>
-<script src="assets/site-nav.js?v=6"></script>
+<script src="assets/site-nav.js?v=7"></script>
 
 <main id="top">
 
@@ -953,7 +978,7 @@
       <a class="card" href="tools/leader-dividend.html" style="--accent:#3e8fc1;--accent-soft:#e9f3fb">
         <div class="card-top">
           <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/></svg></span>
-          <span class="card-tag">v0.6.32-1d</span>
+          <span class="card-tag">v0.6.33-1d</span>
         </div>
         <h3>团长结账工具 <span class="beta-badge">Beta · 测试中</span></h3>
         <p>按权重和队伍分配远征收益：金币 / 人民币双货币、摆摊税与奶补、团长转队长或一人付所有，支持一键粘贴人员、分队和截图发给队员。</p>

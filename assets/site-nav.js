@@ -46,8 +46,17 @@
     mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
     lock: '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
     code: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/>',
-    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>'
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+    // 夜间模式切换按钮：浅色时显示月亮（点它进夜间），夜间时显示太阳（点它回浅色）
+    moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M17.66 17.66l1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="M6.34 17.66l-1.41 1.41"/><path d="M19.07 4.93l-1.41 1.41"/>'
   };
+
+  // 主题脚本在每页 <head> 里同步加载（theme.js）；这里只按当前主题画按钮
+  var themeApi = window.XSB_THEME || null;
+  var initialTheme = themeApi ? themeApi.resolved()
+    : (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+  var themeLabel = initialTheme === 'dark' ? '切换到浅色模式' : '切换到夜间模式';
 
   // 加 / 删 / 改导航项只改这里，所有页面一起生效
   var ITEMS = [
@@ -82,6 +91,9 @@
           ITEMS.map(itemHtml).join('') +
         '</nav>' +
         '<div class="xsb-auth-wrap">' +
+          '<button type="button" class="xsb-theme" id="xsbThemeBtn" aria-label="' + themeLabel + '" title="' + themeLabel + '" aria-pressed="' + (initialTheme === 'dark' ? 'true' : 'false') + '">' +
+            svg(initialTheme === 'dark' ? ICONS.sun : ICONS.moon) +
+          '</button>' +
           '<button type="button" class="xsb-auth" id="xsbAuthBtn" aria-label="账号" aria-expanded="false">' +
             '<span class="xsb-auth-ico" aria-hidden="true">' + svg(ICONS.account) + '</span>' +
             '<span class="xsb-auth-txt">登录</span>' +
@@ -156,6 +168,28 @@
   var navEl = document.getElementById('xsbNav');
   var linksEl = navEl.querySelector('.xsb-links');
   var navLinks = Array.prototype.slice.call(linksEl.querySelectorAll('a'));
+
+  /* ===== 夜间模式切换按钮（登录图标左侧；一直显示，手机也一样） ===== */
+  (function initThemeToggle() {
+    var btn = navEl.querySelector('#xsbThemeBtn');
+    if (!btn) return;
+    var T = window.XSB_THEME;
+    if (!T) { btn.hidden = true; return; }
+    function paintThemeToggle() {
+      var dark = T.resolved() === 'dark';
+      btn.innerHTML = svg(dark ? ICONS.sun : ICONS.moon);
+      var label = dark ? '切换到浅色模式' : '切换到夜间模式';
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', label);
+      btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
+    }
+    btn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      T.toggle();
+    });
+    if (typeof T.onChange === 'function') T.onChange(paintThemeToggle);
+    paintThemeToggle();
+  })();
 
   /* ===== 右上角：登录浮窗 + 站内信息（全站唯一一份） ===== */
   var authBound = false;
@@ -1272,7 +1306,7 @@
           widgetId = window.turnstile.render(boxEl, {
             sitekey: SITEKEY,
             action: act.action,
-            theme: 'light',
+            theme: (window.XSB_THEME && window.XSB_THEME.resolved() === 'dark') ? 'dark' : 'light',
             size: window.innerWidth < 360 ? 'compact' : 'flexible',
             'response-field': false,
             callback: function (token) {

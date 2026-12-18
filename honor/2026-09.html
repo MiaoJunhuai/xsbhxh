@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script src="../assets/theme.js?v=1"></script>
+<link rel="stylesheet" href="../assets/theme.css?v=1">
 <title>2026 年 9 月荣誉榜 · 新手保护联盟</title>
 <meta name="description" content="新手保护联盟 2026 年 9 月荣誉榜：最佳奶妈、最佳打卡搭子投票结果，查看得票排行和大家的评选理由。" />
 <meta name="theme-color" content="#fbf4e3" />
@@ -12,7 +14,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png" />
 <link rel="manifest" href="../site.webmanifest" />
 <link rel="preconnect" href="https://xjyovpninpfztldqoddj.supabase.co" crossorigin />
-<link rel="stylesheet" href="../assets/site-nav.css?v=6" />
+<link rel="stylesheet" href="../assets/site-nav.css?v=7" />
 <style>
   /* 首页、荣誉页的展示大标题在系统没有中文宋体时（典型为 iOS Safari）用的宋体子集。
      只覆盖「最佳 / 人气」标题和「荣誉榜」，其余宋体文字仍走平台字体。 */
@@ -728,12 +730,42 @@
     * { transition: none !important; }
   }
 </style>
+  <style data-xsb-dark id="xsbDark">html[data-theme="dark"] a.timeline-month:focus-visible{outline:2px solid rgba(241,216,166,0.72)}html[data-theme="dark"] .honor-tab:focus-visible{outline:2px solid rgba(241,216,166,0.72)}html[data-theme="dark"] .honor-hero{border:1px solid rgba(111,89,42,0.45);box-shadow:0 28px 60px -32px rgba(90,66,30,.6),inset 0 1px 0 rgba(255,255,255,0.016)}html[data-theme="dark"] .honor-hero::before{border:1px solid rgba(111,87,42,0.22)}html[data-theme="dark"] .hero-crest{border:1px solid rgba(111,87,42,0.4)}html[data-theme="dark"] .hero-eyebrow{color:#e1c284}html[data-theme="dark"] .winner-label{color:#dbc18d}html[data-theme="dark"] .result-card{background:linear-gradient(180deg,#2d250d 0%,#2c2312 100%);border:1px solid rgba(93,80,60,0.13)}html[data-theme="dark"] .word-card{background:linear-gradient(180deg,#2d250d 0%,#2c2312 100%);border:1px solid rgba(93,80,60,0.13)}html[data-theme="dark"] .word-meta-dot{color:rgba(223,211,194,0.45)}html[data-theme="dark"] .word-votes{color:#f3e0b6}html[data-theme="dark"] .word-award{color:#f1d9b1}html[data-theme="dark"] .word-award.is-top{color:#f8deb6}html[data-theme="dark"] .quotes li{background:#2c2514;border:1px solid rgba(93,80,60,0.08)}html[data-theme="dark"] .closing{background:linear-gradient(180deg,rgba(45,36,13,0.5),rgba(45,36,13,0.15))}</style>
+<style data-xsb-dark-manual id="xsbDarkManual">
+/* 月度荣誉页：根变量 + 内联 --c 名次色 */
+html[data-theme="dark"] {
+  --paper: #13110d;
+  --paper-2: #1b1712;
+  --ink: #f2e9d8;
+  --ink-2: #c7baa4;
+  --ink-3: #9b8e7a;
+  --line: rgba(255, 235, 205, .14);
+  --line-soft: rgba(255, 235, 205, .08);
+  --card: #1f1b15;
+  --green: #62c089;
+  --green-d: #8ad6a5;
+  --blue: #6fb8de;
+  --amber: #dcaf5b;
+  --gold: #d9b25c;
+  --shadow: 0 18px 40px -26px rgba(0, 0, 0, .7);
+}
+html[data-theme="dark"] [style*="--c:#b8861e"] { --c: #e0b054 !important; }
+html[data-theme="dark"] [style*="--c:#2f7d4f"] { --c: #6fc48d !important; }
+html[data-theme="dark"] [style*="--c:#c5683f"] { --c: #e58a63 !important; }
+html[data-theme="dark"] [style*="--c:#3e8fc1"] { --c: #74b9e4 !important; }
+html[data-theme="dark"] [style*="--c:#8b7aa8"] { --c: #b2a1d6 !important; }
+html[data-theme="dark"] [style*="--c:#c49a45"] { --c: #e0ba6a !important; }
+html[data-theme="dark"] [style*="--c:#5d8f7a"] { --c: #7fc4a8 !important; }
+html[data-theme="dark"] [style*="--c:#a3653c"] { --c: #dd9671 !important; }
+html[data-theme="dark"] [style*="--c:#6886a8"] { --c: #91b0d6 !important; }
+html[data-theme="dark"] [style*="--c:#9a7b9e"] { --c: #c4a4c9 !important; }
+</style>
 </head>
 <body>
 <!-- ===== 全站导航：结构 / 样式 / 登录态都在 assets/site-nav.*，页面只留挂载点（G1） ===== -->
 <div id="site-nav" data-page="about"></div>
 <script src="../assets/auth-state.js?v=6"></script>
-<script src="../assets/site-nav.js?v=6"></script>
+<script src="../assets/site-nav.js?v=7"></script>
 
 <main class="honor-main">
 <nav class="honor-timeline" aria-label="按月份查看荣誉榜">
