@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <script src="../assets/theme.js?v=1"></script>
+    <script src="../assets/theme.js?v=2"></script>
     <link rel="stylesheet" href="../assets/theme.css?v=1">
     <title>团长结账工具</title>
     <!-- 首屏关键资源提前并行下载：HTML 本身大时不用等解析到页面中部才发起请求；defer 不阻塞解析 -->
@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="../assets/site-nav.css?v=7">
     <script defer src="../assets/auth-state.js?v=6"></script>
     <script defer src="../assets/site-nav.js?v=7"></script>
-    <script defer src="../assets/bill-app.js?v=14"></script>
+    <script defer src="../assets/bill-app.js?v=15"></script>
     <!-- 首屏预取：bill-app.js 还在下载时就把第一个要用的请求发出去，脚本下载完直接用结果。
          ?bill= 直达详情就只预取详情（不预取查询列表）；?code= 预取查码；其他情况预取默认账单列表。
          参数必须和 bill-app.js 首次调用一致（列表：默认筛选 + limit 20 + 按主机决定 include_test）；
