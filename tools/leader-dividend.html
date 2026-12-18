@@ -35,6 +35,7 @@
             var p = {
               name: '', item: '', date_from: '', date_to: '', raid_type: '', owner: '',
               only_claim: false, hide_settled: false, unpaid_only: false, certified_only: false, mine: false,
+              followed: false,
               limit: 20, offset: 0, include_test: dev
             };
             req = { name: 'bill_search', body: { p: p } };
@@ -60,6 +61,14 @@
     <link rel="manifest" href="../site.webmanifest">
     <!-- 铭牌底图改为 bill-app.js 启动后立即预加载（preloadNameplateArt）：不跟关键脚本抢下载带宽 -->
     <style>
+        /* 锦旗文字：iOS 没有系统楷体时用自带子集兜底（Windows / macOS 仍优先用系统楷体） */
+        @font-face {
+            font-family: "XSB Banner Kai";
+            src: url("../assets/fonts/XSB-BannerKai-Regular.woff2") format("woff2");
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }
         :root {
             --bg: #f5f7fb;
             --card-bg: #ffffff;
@@ -829,6 +838,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     transition: background .15s, border-color .15s, color .15s;
 }
 .qf-group > .qf-chip { margin-top: 10px; }
+.qf-group > .qf-owner-chips { margin-top: 10px; }
 .qf-chip:hover { border-color: #c7d2fe; background: #f5f3ff; }
 .qf-chip input { width: 14px; height: 14px; margin: 0; accent-color: #6c5ce7; cursor: pointer; }
 .qf-chip.is-on { background: #eef2ff; border-color: #c7d2fe; color: #4f46e5; font-weight: 600; }
@@ -1799,14 +1809,16 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 
 /* ===== 团长铭牌（认证团长专属，按威望值升级：每张已结清账单基础 5 分 + 每名成员 1 分） ===== */
 .leader-name[data-tip] { cursor: help; }
-.leader-name[data-tip]:hover::after,
-.leader-name[data-tip]:focus::after {
-    content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 7px); transform: translateX(-50%);
-    background: #1f2937; color: #fff; font-size: .72rem; font-weight: 500; line-height: 1.4;
-    padding: 4px 8px; border-radius: 6px; white-space: nowrap; z-index: 80; pointer-events: none;
+.leader-name[data-tip]:focus { outline: none; }
+/* 铭牌气泡：真实 DOM（bill-app.js 的 showLeaderTip 负责摆位置并夹在视口内）。
+   data-tip 里用换行分成两行，pre-line 保证固定两行；宽度跟文字走，不再被铭牌宽度挤成碎行。 */
+.leader-tip {
+    position: fixed; z-index: 9800; pointer-events: none;
+    max-width: min(320px, calc(100vw - 16px));
+    background: #1f2937; color: #fff; font-size: .72rem; font-weight: 500; line-height: 1.45;
+    padding: 5px 9px; border-radius: 6px; white-space: pre-line; text-align: center;
     box-shadow: 0 6px 16px rgba(15,23,42,.18);
 }
-.leader-name[data-tip]:focus { outline: none; }
 
 /* ===== 团长星级（SVG，紧凑 5 星；样式在下面铭牌区块统一维护） ===== */
 .leader-rate-txt { font-size: .72rem; color: #b45309; margin-left: 4px; white-space: nowrap; }
@@ -1862,7 +1874,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .banner-main { display: flex; gap: 24px; padding: 18px 20px 20px; overflow: auto; }
 .banner-stage { flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: center; background: repeating-linear-gradient(45deg,#f8fafc,#f8fafc 10px,#f1f5f9 10px,#f1f5f9 20px); border-radius: 14px; padding: 26px 20px; min-width: 320px; }
 .banner-scale { transform-origin: top center; }
-.banner-flag { --flag-w: 320px; width: var(--flag-w); display: flex; flex-direction: column; align-items: center; filter: drop-shadow(0 16px 22px rgba(15,23,42,.24)); position: relative; transition: width .2s ease; }
+.banner-flag { --flag-w: 320px; width: var(--flag-w); display: flex; flex-direction: column; align-items: center; filter: drop-shadow(0 16px 22px rgba(15,23,42,.24)); position: relative; transition: width .2s ease; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .banner-flag.shape-wide { --flag-w: 430px; }
 .banner-rod { width: calc(100% + 34px); height: 13px; border-radius: 7px; background: linear-gradient(180deg,#fef3c7,#fbbf24 45%,#b45309); box-shadow: 0 2px 5px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.7); margin-bottom: -2px; z-index: 3; position: relative; }
 .banner-rod::before, .banner-rod::after { content: ''; position: absolute; top: -3px; width: 10px; height: 19px; border-radius: 5px; background: linear-gradient(180deg,#fde68a,#b45309); }
@@ -1938,7 +1950,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .bs-icon.bs-shield { height: 20px; clip-path: polygon(0 0, 100% 0, 100% 74%, 50% 100%, 0 74%); }
 .bs-icon.bs-scroll { border-radius: 3px; position: relative; }
 
-.banner-el { position: absolute; transform-origin: center center; cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; line-height: 1.15; font-family: "STKaiti","KaiTi","Noto Serif SC",serif; font-weight: 800; text-align: center; padding: 2px 3px; border-radius: 3px; }
+.banner-el { position: absolute; transform-origin: center center; cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; line-height: 1.15; font-family: "STKaiti","KaiTi","Kaiti SC","XSB Banner Kai","Noto Serif SC",serif; font-weight: 800; text-align: center; padding: 2px 3px; border-radius: 3px; }
 .banner-el.is-selected { outline: 1.5px dashed rgba(255,255,255,.92); outline-offset: 4px; }
 .banner-el-content { display: block; white-space: pre-wrap; word-break: break-word; max-width: 250px; text-shadow: 0 2px 4px rgba(0,0,0,.4); pointer-events: none; }
 .banner-el .banner-el-handle, .banner-el .banner-el-rotate { position: absolute; width: 13px; height: 13px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); z-index: 5; }
@@ -2661,12 +2673,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     }
     .q-bar .q-team-zone .q-tool svg { width: 13px; height: 13px; flex: none; }
 
-    /* --- 铭牌气泡：手机上贴铭牌左边展开、限宽换行，别跑到屏幕外 --- */
-    .leader-name[data-tip]:hover::after,
-    .leader-name[data-tip]:focus::after {
-        left: 0; transform: none; max-width: calc(100vw - 32px);
-        white-space: normal; text-align: left;
-    }
+    /* 铭牌气泡已改成真实 DOM（.leader-tip），位置由 JS 夹在视口内，这里不再用伪元素规则 */
 
     /* --- 查询页账单卡：日期 / 好评 / 状态一行，类型和团长各占一行，金额 + 按钮一行 --- */
     .q-bill {
@@ -3397,7 +3404,10 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
                         <div class="qf-fields">
                             <label class="qf-field"><span>创建人</span><input type="text" id="qOwner" placeholder="不限" autocomplete="off"></label>
                         </div>
-                        <label class="qf-chip" id="qMineWrap"><input type="checkbox" id="qMine"><span>只看我发布的</span></label>
+                        <div class="qf-chips qf-owner-chips">
+                            <label class="qf-chip" id="qMineWrap"><input type="checkbox" id="qMine"><span>只看我发布的</span></label>
+                            <label class="qf-chip" id="qFollowedWrap"><input type="checkbox" id="qFollowed"><span>只看我关注的</span></label>
+                        </div>
                     </div>
                     <div class="qf-group qf-group-wide">
                         <div class="qf-title">状态</div>

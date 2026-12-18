@@ -198,6 +198,89 @@ function hideAnchorTip() {
   setTimeout(function () { tip.remove(); }, 220);
 }
 
+/* 铭牌气泡：用真实 DOM 而不是 ::after。
+ * 这样文字能固定成两行（data-tip 里的换行），宽度只跟文字有关、不再被铭牌宽度挤成奇怪的换行；
+ * 同时按铭牌位置把气泡夹在视口内（G6），靠左 / 靠右都不会跑出屏幕。 */
+let leaderTipEl = null;
+let leaderTipAnchor = null;
+let leaderTipShownAt = 0;
+function hideLeaderTip() {
+  if (!leaderTipEl) return;
+  leaderTipEl.remove();
+  leaderTipEl = null;
+  leaderTipAnchor = null;
+}
+function showLeaderTip(anchor) {
+  if (!anchor) return;
+  const text = anchor.getAttribute('data-tip') || '';
+  if (!text) { hideLeaderTip(); return; }
+  if (leaderTipAnchor === anchor && leaderTipEl) return;
+  hideLeaderTip();
+  const tip = document.createElement('div');
+  tip.className = 'leader-tip';
+  tip.setAttribute('role', 'tooltip');
+  tip.textContent = text;
+  document.body.appendChild(tip);
+  const r = anchor.getBoundingClientRect();
+  const tr = tip.getBoundingClientRect();
+  const vw = window.innerWidth || document.documentElement.clientWidth;
+  const vh = window.innerHeight || document.documentElement.clientHeight;
+  let left = r.left + r.width / 2 - tr.width / 2;
+  left = Math.max(8, Math.min(vw - tr.width - 8, left));
+  let top = r.top - tr.height - 7;
+  if (top < 8) top = r.bottom + 7;
+  top = Math.max(8, Math.min(vh - tr.height - 8, top));
+  tip.style.left = Math.round(left) + 'px';
+  tip.style.top = Math.round(top) + 'px';
+  leaderTipEl = tip;
+  leaderTipAnchor = anchor;
+  leaderTipShownAt = Date.now();
+}
+function bindLeaderTips() {
+  if (bindLeaderTips._bound) return;
+  bindLeaderTips._bound = true;
+  const hit = function (ev) {
+    const t = ev.target;
+    return t && t.closest ? t.closest('.leader-name[data-tip]') : null;
+  };
+  document.addEventListener('mouseover', function (ev) {
+    const a = hit(ev);
+    if (a) showLeaderTip(a);
+  });
+  document.addEventListener('mouseout', function (ev) {
+    // 触屏设备不靠 mouseout 收气泡：点一下之后浏览器还会补一个合成的 mouseout，
+    // 会把刚弹出的气泡立刻收掉（iPhone / 触屏模拟都会）。触屏改用点别处 / 滚动 / 再点铭牌收起。
+    if (window.matchMedia && window.matchMedia('(hover: none)').matches) return;
+    const a = hit(ev);
+    if (!a || leaderTipAnchor !== a) return;
+    const to = ev.relatedTarget;
+    if (to && a.contains(to)) return;
+    hideLeaderTip();
+  });
+  document.addEventListener('focusin', function (ev) {
+    const a = hit(ev);
+    if (a) showLeaderTip(a);
+  });
+  document.addEventListener('focusout', function (ev) {
+    const a = hit(ev);
+    if (a && leaderTipAnchor === a) hideLeaderTip();
+  });
+  // iPhone Safari 的 hover 不可靠：触屏点一下铭牌也能看 / 收起气泡
+  document.addEventListener('click', function (ev) {
+    const a = hit(ev);
+    if (!a) { hideLeaderTip(); return; }
+    if (window.matchMedia && window.matchMedia('(hover: none)').matches) {
+      if (leaderTipAnchor === a && Date.now() - leaderTipShownAt > 500) hideLeaderTip();
+      else showLeaderTip(a);
+    }
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') hideLeaderTip();
+  });
+  window.addEventListener('scroll', hideLeaderTip, true);
+  window.addEventListener('resize', hideLeaderTip);
+}
+
 function busy(btn, on, label) {
   if (!btn) return;
   if (on) {
@@ -323,6 +406,31 @@ function openBugReport() {
  * 新的一版加在数组最前面（弹窗从最上面往下排），版本号和发布 commit 说明一致
  * ============================================================ */
 const CHANGELOG = [
+  {
+    version: 'v0.6.31-1d',
+    date: '2026-12-18',
+    groups: [
+      {
+        type: 'bug', title: 'Bug 修复',
+        items: [
+          '手机上点团长铭牌弹出的气泡不再跟铭牌一样窄、被挤成很多行；现在和电脑端一样显示两行，气泡还会自动留在屏幕内。',
+          '修复锦旗上的文字在 iPhone Safari 上排版和自己电脑上不一样：手机缺少楷体时会用自带楷体兜底，导出锦旗图片也会等字体加载完。'
+        ]
+      },
+      {
+        type: 'feature', title: '新功能',
+        items: [
+          '账单查询的过滤条件新增「只看我关注的」（登录后可用）；勾选后只显示你关注的账单。'
+        ]
+      },
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '电脑端团长铭牌的气泡改成两行显示：第一行是铭牌和威望值，第二行是已结清账单和带团人次。'
+        ]
+      }
+    ]
+  },
   {
     version: 'v0.6.30-1d',
     date: '2026-12-17',
@@ -1579,6 +1687,8 @@ async function exportBanner(btn) {
   const canvasEl = $('bannerCanvas');
   if (canvasEl) canvasEl.classList.add('is-exporting');
   try {
+    // 等锦旗楷体（iOS 兜底 Web 字体）加载完再导出，避免导出的字和屏幕上的两套
+    if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) {} }
     const html2canvas = await ensureHtml2Canvas();
     const canvas = await html2canvas(flag, { scale: 2, backgroundColor: null, useCORS: true });
     const a = document.createElement('a');
@@ -5081,14 +5191,16 @@ function currentFilters() {
     hide_settled: $('qHideSettled').checked,
     unpaid_only: $('qUnpaidOnly').checked,
     certified_only: $('qCertified') ? $('qCertified').checked : false,
-    mine: $('qMine') ? $('qMine').checked : false
+    mine: $('qMine') ? $('qMine').checked : false,
+    followed: $('qFollowed') ? $('qFollowed').checked : false
   };
 }
 
 function anyFilterOn() {
   const f = currentFilters();
   return !!(f.name || f.item || f.date_from || f.date_to || f.raid_type || f.owner ||
-            f.only_claim || f.hide_settled || f.unpaid_only || f.certified_only || f.mine);
+            f.only_claim || f.hide_settled || f.unpaid_only || f.certified_only || f.mine ||
+            f.followed);
 }
 
 function toggleFilters(force) {
@@ -5100,25 +5212,28 @@ function toggleFilters(force) {
   if (btn) btn.classList.toggle('is-active', open);
 }
 
-/* 过滤窗：chip 选中态跟着勾选框走；「只看我发布的」未登录时禁用 */
+/* 过滤窗：chip 选中态跟着勾选框走；「只看我发布的 / 只看我关注的」未登录时禁用 */
 function syncFilterChips() {
   $$('.qf-chip').forEach(chip => {
     const input = chip.querySelector('input');
     if (input) chip.classList.toggle('is-on', !!input.checked);
   });
-  const mineWrap = $('qMineWrap');
-  const mine = $('qMine');
-  if (mineWrap && mine) {
-    const on = Auth.isOn();
-    mine.disabled = !on;
-    mineWrap.classList.toggle('is-disabled', !on);
-    mineWrap.title = on ? '只看当前账号发布的账单' : '登录后才能按发布者筛选';
-  }
+  const on = Auth.isOn();
+  const setAuthChip = function (wrapId, inputId, onTitle, offTitle) {
+    const wrap = $(wrapId);
+    const input = $(inputId);
+    if (!wrap || !input) return;
+    input.disabled = !on;
+    wrap.classList.toggle('is-disabled', !on);
+    wrap.title = on ? onTitle : offTitle;
+  };
+  setAuthChip('qMineWrap', 'qMine', '只看当前账号发布的账单', '登录后才能按发布者筛选');
+  setAuthChip('qFollowedWrap', 'qFollowed', '只看我关注的账单', '登录后才能按关注筛选');
   const hint = $('qFilterHint');
   if (hint) {
     const f = currentFilters();
     const n = [f.date_from, f.date_to, f.raid_type, f.item, f.owner,
-      f.only_claim, f.hide_settled, f.unpaid_only, f.certified_only, f.mine].filter(Boolean).length;
+      f.only_claim, f.hide_settled, f.unpaid_only, f.certified_only, f.mine, f.followed].filter(Boolean).length;
     hint.textContent = n ? ('已启用 ' + n + ' 个筛选条件') : '按时间、内容、发布者、状态筛账单';
   }
 }
@@ -5398,6 +5513,8 @@ function renderLocalRows() {
       const myUid = Auth.uid();
       if (myUid && b.owner_uid && String(b.owner_uid) !== String(myUid)) return false;
     }
+    // 关注记录只在云端；本地文件夹判断不了，开了这个筛选就先不列本地账单
+    if (f.followed) return false;
     if (qName && !(b.members || []).some(m => String(m.name || '').toLowerCase().indexOf(qName) >= 0)) return false;
     if (qItem && !(b.items || []).some(i => String(i.name || '').toLowerCase().indexOf(qItem) >= 0)) return false;
     return true;
@@ -5625,12 +5742,14 @@ function leaderBadgeHtml(uid, name, certified, stats) {
   const people = Math.max(0, parseInt(stats && stats.settled_man_times, 10) || 0);
   const points = Math.max(0, parseInt(stats && stats.nameplate_points, 10) || 0);
   const lv = leaderLevelForStats(stats);
-  const tip = ['认证团长 · ' + lv.label + '铭牌'];
-  if (stats && stats.nameplate_points !== undefined && stats.nameplate_points !== null) {
-    tip.push('威望值 ' + points + ' 分');
-  }
-  if (n || people) tip.push('已结清 ' + n + ' 张账单 · 带团 ' + people + ' 人次');
-  return '<span class="leader-name lb-' + lv.key + '" tabindex="0" data-tip="' + ESC(tip.join(' · ')) + '">' +
+  // 气泡固定两行：第一行是身份和威望值，第二行是结清账单 / 带团人次。
+  // 用换行符分段，显示时由 .leader-tip 的 white-space: pre-line 渲染成两行。
+  const tipHead = '认证团长 · ' + lv.label + '铭牌' +
+    ((stats && stats.nameplate_points !== undefined && stats.nameplate_points !== null)
+      ? ' · 威望值 ' + points + ' 分' : '');
+  const tipStats = (n || people) ? ('已结清 ' + n + ' 张账单 · 带团 ' + people + ' 人次') : '';
+  const tip = [tipHead, tipStats].filter(Boolean).join('\n');
+  return '<span class="leader-name lb-' + lv.key + '" tabindex="0" data-tip="' + ESC(tip) + '">' +
     '<span class="lb-clip" aria-hidden="true">' +
       '<span class="lb-tex"></span>' +
       '<span class="lb-shine"></span>' +
@@ -7389,6 +7508,7 @@ function bindEvents() {
     $('qHideSettled').checked = false;
     $('qUnpaidOnly').checked = false;
     if ($('qMine')) $('qMine').checked = false;
+    if ($('qFollowed')) $('qFollowed').checked = false;
     syncQnClear();
     syncFilterChips();
     applyFilterNow();
@@ -7397,11 +7517,12 @@ function bindEvents() {
     const el = $(id);
     if (el) el.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); applyFilterNow(); } });
   });
-  ['qFrom', 'qTo', 'qOnlyClaim', 'qHideSettled', 'qUnpaidOnly', 'qCertified', 'qMine'].forEach(id => {
+  ['qFrom', 'qTo', 'qOnlyClaim', 'qHideSettled', 'qUnpaidOnly', 'qCertified', 'qMine', 'qFollowed'].forEach(id => {
     const el = $(id);
     if (el) el.addEventListener('change', () => { syncFilterChips(); applyFilterNow(); });
   });
   syncFilterChips();
+  bindLeaderTips();
   // 填了「角色名」自动切到按人看明细，清空就回到按账单
   const qn = $('qName');
   if (qn) qn.addEventListener('input', () => {
@@ -7456,7 +7577,10 @@ function bindEvents() {
   // 登录状态变化
   if (window.XSB_AUTH) XSB_AUTH.onChange(() => {
     renderAuthBar();
-    if (!Auth.isOn() && $('qMine')) $('qMine').checked = false;
+    if (!Auth.isOn()) {
+      if ($('qMine')) $('qMine').checked = false;
+      if ($('qFollowed')) $('qFollowed').checked = false;
+    }
     syncFilterChips();
     if (Auth.isOn()) {
       loadCertState(true).then(() => {
