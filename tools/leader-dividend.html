@@ -1951,6 +1951,13 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .bs-icon.bs-scroll { border-radius: 3px; position: relative; }
 
 .banner-el { position: absolute; transform-origin: center center; cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; line-height: 1.15; font-family: "STKaiti","KaiTi","Kaiti SC","XSB Banner Kai","Noto Serif SC",serif; font-weight: 800; text-align: center; padding: 2px 3px; border-radius: 3px; }
+/* 竖排元素的外层也要 vertical-rl：Safari 对「横写绝对定位外层 + 竖写子块」会算错外层宽度，
+   文字被推到右边、坐标和电脑端不一致（WebKit bug 284295）。 */
+.banner-el.is-v { writing-mode: vertical-rl; }
+/* 外层竖排后高度会受可用空间影响，竖排文字不自动折行（只保留手动换行），否则一列会被拆成两列。 */
+.banner-el.is-v .banner-el-content { white-space: pre; }
+/* 选中 / 删除控制点仍按横排显示，不受外层竖排继承影响 */
+.banner-el .banner-el-handle, .banner-el .banner-el-rotate, .banner-el .banner-el-del { writing-mode: horizontal-tb; }
 .banner-el.is-selected { outline: 1.5px dashed rgba(255,255,255,.92); outline-offset: 4px; }
 .banner-el-content { display: block; white-space: pre-wrap; word-break: break-word; max-width: 250px; text-shadow: 0 2px 4px rgba(0,0,0,.4); pointer-events: none; }
 .banner-el .banner-el-handle, .banner-el .banner-el-rotate { position: absolute; width: 13px; height: 13px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); z-index: 5; }

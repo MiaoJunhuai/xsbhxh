@@ -407,6 +407,18 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.32-1d',
+    date: '2026-12-18',
+    groups: [
+      {
+        type: 'bug', title: 'Bug 修复',
+        items: [
+          '修复 iPhone Safari 上锦旗竖排文字被挤到右边、坐标和电脑上不一样的问题；现在竖排文字的中心和保存位置一致，不会再压到旁边的表情。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.31-1d',
     date: '2026-12-18',
     groups: [
@@ -1348,6 +1360,15 @@ function bannerClamp(v, a, b) {
   return Math.min(b, Math.max(a, v));
 }
 
+/* 竖排元素的显式宽度 = 一列的宽（字号 × 行高 1.15）× 换行后的列数。
+ * Safari 对「横写绝对定位外层 + 竖写子块」会算错外层宽度（WebKit bug 284295），
+ * 给外层一个明确宽度，配合 index.html 的 .banner-el.is-v 外层竖排，跨浏览器坐标就一致。 */
+function bannerVerticalWidth(el) {
+  const size = Number(el && el.size) || 20;
+  const cols = Math.max(1, String((el && el.content) || '').split('\n').length);
+  return (size * 1.15 * cols) + 'px';
+}
+
 function renderFlagEls(canvas, elements, opts) {
   opts = opts || {};
   if (!canvas) return;
@@ -1360,6 +1381,7 @@ function renderFlagEls(canvas, elements, opts) {
     div.style.top = bannerClamp(el.y, 2, 98) + '%';
     div.style.transform = 'translate(-50%,-50%) rotate(' + (Number(el.rotate) || 0) + 'deg)';
     div.style.zIndex = String(i + 1);
+    if (el.vertical) div.style.width = bannerVerticalWidth(el);
 
     const span = document.createElement('span');
     span.className = 'banner-el-content';
@@ -1424,6 +1446,7 @@ function bannerUpdateElDom() {
   div.style.left = el.x + '%';
   div.style.top = el.y + '%';
   div.style.transform = 'translate(-50%,-50%) rotate(' + (el.rotate || 0) + 'deg)';
+  if (el.vertical) div.style.width = bannerVerticalWidth(el);
   const sp = div.querySelector('.banner-el-content');
   if (sp) {
     sp.textContent = el.content;
