@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="../assets/site-nav.css?v=7">
     <script defer src="../assets/auth-state.js?v=6"></script>
     <script defer src="../assets/site-nav.js?v=7"></script>
-    <script defer src="../assets/bill-app.js?v=19"></script>
+    <script defer src="../assets/bill-app.js?v=20"></script>
     <!-- 首屏预取：bill-app.js 还在下载时就把第一个要用的请求发出去，脚本下载完直接用结果。
          ?bill= 直达详情就只预取详情（不预取查询列表）；?code= 预取查码；其他情况预取默认账单列表。
          参数必须和 bill-app.js 首次调用一致（列表：默认筛选 + limit 20 + 按主机决定 include_test）；
@@ -3303,10 +3303,13 @@ html[data-theme="dark"] .leader-name.npup-mini {
   box-shadow: 0 2px 3px rgba(0, 0, 0, .62), 0 8px 16px rgba(0, 0, 0, .5) !important;
 }
 
-/* 手机端账单详情的分配表 / 各队小计 / 固定工资已经拆成卡片行，分隔线画在 tr 上；
-   深色下桌面用的 .bm-table td 底边框不能跟下来，否则名字和金额下面会多一条横线 */
+/* 手机端账单详情的物品表 / 分配表 / 各队小计 / 固定工资已经拆成卡片行，
+   分隔线画在 tr 上；深色下桌面用的 td / 行底边框不能跟下来，
+   否则名字、金额和最后一张卡片下面会多一条横线 */
 @media (max-width: 620px) {
   html[data-theme="dark"] .bm-table tbody td { border-bottom: 0; }
+  html[data-theme="dark"] .bm-table tbody tr:last-child,
+  html[data-theme="dark"] .bm-items-table tbody tr:last-child { border-bottom: 0; }
 }
 </style>
 </head>
