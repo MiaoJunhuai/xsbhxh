@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="../assets/site-nav.css?v=7">
     <script defer src="../assets/auth-state.js?v=6"></script>
     <script defer src="../assets/site-nav.js?v=7"></script>
-    <script defer src="../assets/bill-app.js?v=20"></script>
+    <script defer src="../assets/bill-app.js?v=21"></script>
     <!-- 首屏预取：bill-app.js 还在下载时就把第一个要用的请求发出去，脚本下载完直接用结果。
          ?bill= 直达详情就只预取详情（不预取查询列表）；?code= 预取查码；其他情况预取默认账单列表。
          参数必须和 bill-app.js 首次调用一致（列表：默认筛选 + limit 20 + 按主机决定 include_test）；
@@ -2881,8 +2881,8 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     .bm-members-table thead th:nth-child(8) { display: none; }
     .bm-members-table thead th.bm-m { grid-column: 3; grid-row: 1; display: block; text-align: right; }
     .bm-members-table tbody tr {
-        display: grid; grid-template-columns: 28px minmax(0, 1fr) auto;
-        gap: 8px; align-items: center; padding: 8px;
+        display: grid; grid-template-columns: 28px minmax(0, 1fr);
+        gap: 3px 8px; align-items: center; padding: 8px;
         border-bottom: 1px solid #f4f7fa;
     }
     .bm-members-table tbody tr:last-child { border-bottom: 0; }
@@ -2894,7 +2894,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     .bm-members-table tbody td:nth-child(1) { grid-column: 1; grid-row: 1; }
     .bm-members-table tbody td:nth-child(2) {
         grid-column: 2; grid-row: 1; min-width: 0;
-        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        white-space: normal; overflow-wrap: anywhere; line-height: 1.35;
     }
     .bm-members-table tbody td:nth-child(3),
     .bm-members-table tbody td:nth-child(4),
@@ -2902,23 +2902,31 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     .bm-members-table tbody td:nth-child(6),
     .bm-members-table tbody td:nth-child(7),
     .bm-members-table tbody td:nth-child(8) { display: none; }
+    /* 姓名/团长/队长独占第一行，找谁/状态 + 金额 + 勾选框放第二行，避免右侧金额把姓名挤换行 */
     .bm-members-table tbody td.bm-m {
-        grid-column: 3; grid-row: 1;
-        display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px;
+        grid-column: 1 / -1; grid-row: 2;
+        display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start;
+        gap: 4px 0; min-width: 0;
     }
     .bm-m-tags { display: inline-flex; align-items: center; gap: 4px; }
     .bm-m-tags .pay-from { font-size: .62rem; }
     .bm-m-tags .amt-tag { font-size: .58rem; padding: 0 5px; line-height: 15px; }
-    .bm-m-line { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
+    .bm-m-line { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; margin-left: auto; }
     .bm-members-table .bm-team { font-size: .72rem; color: #94a3b8; font-weight: 600; }
     .bm-members-table tr.bm-chief-row .bm-team { color: #b91c1c; }
     .bm-members-table tr.bm-leader-row .bm-team { color: #b45309; }
-    .bm-members-table .bm-tag { margin-left: 4px; }
+    .bm-members-table .bm-tag { margin-left: 4px; white-space: nowrap; }
     .bm-m-amt {
         font: inherit; font-size: .74rem; font-weight: 700; color: #1e293b;
         font-variant-numeric: tabular-nums; white-space: nowrap;
         background: transparent; border: 0; padding: 2px 0; cursor: pointer;
     }
+    /* 手机金额：编辑页一层和账单查询页共用，「金币 3722.09 万 / 人民币 ¥15.36」 */
+    .bm-money { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 1px 3px; font-variant-numeric: tabular-nums; }
+    .bm-money .bm-money-k { font-size: .6rem; font-weight: 600; color: var(--m1-muted); }
+    .bm-money .bm-money-v { font-size: .76rem; font-weight: 700; line-height: 1.35; color: var(--m1-text); }
+    .bm-money .bm-money-v.is-dash { color: var(--m1-muted); font-weight: 500; }
+    .bm-money .bm-money-sep { color: var(--m1-muted); font-size: .62rem; }
     .bm-m-chk { display: inline-flex; align-items: center; }
     .bm-m-chk .bm-check { width: 20px; height: 20px; }
     .bm-m-box {
@@ -3020,6 +3028,24 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     .tax-chip { font-size: .74rem; padding: 5px 9px; }
     .tax-info-popover { width: calc(100vw - 40px); max-width: none; }
     .note { font-size: .74rem; }
+}
+
+/* 极窄屏（320 等）：再把队号列和间距收紧一点；姓名 / 金额仍保持上下两行。 */
+@media (max-width: 360px) {
+    .bm-members-table thead tr {
+        grid-template-columns: 24px minmax(0, 1fr);
+        gap: 3px 6px;
+        padding: 0 8px 5px;
+    }
+    .bm-members-table thead th.bm-m { grid-column: 1 / -1; grid-row: 2; text-align: right; }
+    .bm-members-table tbody tr {
+        grid-template-columns: 24px minmax(0, 1fr);
+        gap: 3px 6px;
+        padding: 7px 8px;
+    }
+    .bm-members-table tbody td:nth-child(1) { grid-column: 1; grid-row: 1; }
+    .bm-members-table tbody td:nth-child(2) { grid-column: 2; grid-row: 1; }
+    .bm-members-table tbody td.bm-m { grid-column: 1 / -1; grid-row: 2; }
 }
 
 /* 手机横屏：宽度超过 620 会回到 PC 的信息排版，但面板仍然整体滚、抬头跟着划走 */
@@ -3312,6 +3338,383 @@ html[data-theme="dark"] .leader-name.npup-mini {
   html[data-theme="dark"] .bm-items-table tbody tr:last-child { border-bottom: 0; }
 }
 </style>
+<style id="m12Styles">
+/* ============================================================
+   编辑页移动端：一层卡片 + 二层窗口（仅 ≤620px；PC 不变）
+   颜色只在下面的 token 里定义（浅色 / 深色各一套），组件只引用变量。
+   ============================================================ */
+:root {
+    --m1-panel-bg: #f7fafd;
+    --m1-panel-border: #eef2f7;
+    --m1-row-line: #f2f5f9;
+    --m1-text: #1e293b;
+    --m1-sub: #64748b;
+    --m1-muted: #94a3b8;
+    --m1-batch-bg: #f8fafc;
+    --m1-batch-border: #eef2f7;
+    --m1-tax-fg: #b45309;
+    --m1-active-bg: #f1f5fb;
+    --m2-mask: rgba(15,23,42,.42);
+    --m2-card-bg: #ffffff;
+    --m2-text: #1e293b;
+    --m2-muted: #64748b;
+    --m2-label: #94a3b8;
+    --m2-line: #eef2f7;
+    --m2-panel-bg: #f8fafc;
+    --m2-panel-border: #eef2f7;
+    --m2-input-bg: #ffffff;
+    --m2-input-border: #cbd5e1;
+    --m2-input-focus: #6c5ce7;
+    --m2-focus-ring: rgba(108,92,231,.16);
+    --m2-shadow: 0 18px 50px rgba(15,23,42,.24);
+    --m2-danger-bg: #fff1f1;
+    --m2-danger-border: #fecaca;
+    --m2-danger-text: #b91c1c;
+    --m2-back-bg: #f8fafc;
+    --m2-back-border: #e2e8f0;
+    --m2-back-fg: #475569;
+    --m2-back-hover: #eef2f7;
+    --m-seg-bg: #eef2f7;
+    --m-seg-fg: #64748b;
+    --m-seg-on-fg: #1e293b;
+    --m-pill-claim-bg: #c6f0e4; --m-pill-claim-fg: #065f46;
+    --m-pill-sell-bg: #ffe1bd; --m-pill-sell-fg: #b45309;
+    --m-pill-general-bg: #e9e3ff; --m-pill-general-fg: #5b21b6;
+    --m-pill-milk-bg: #dbeafe; --m-pill-milk-fg: #1d4ed8;
+    --m-pill-none-bg: #e3e8ef; --m-pill-none-fg: #475569;
+    --m-pill-free-bg: #cfe0ff; --m-pill-free-fg: #1e40af;
+    --m-pill-face-bg: #ffd1dc; --m-pill-face-fg: #6d28d9;
+    --m-pill-family-bg: #dbeafe; --m-pill-family-fg: #1d4ed8;
+    --m-pill-off-bg: #f1f5f9; --m-pill-off-fg: #64748b;
+    --m-pill-paid-bg: #d9f2ea; --m-pill-paid-fg: #047857;
+    --m-pill-info-bg: #f1f5f9; --m-pill-info-fg: #64748b;
+    --m-seg-claim-bg: #c6f0e4;
+    --m-seg-sell-bg: #ffe1bd;
+    --m-seg-general-bg: #ddd1ff;
+    --m-seg-milk-bg: #c9e8ff;
+    --m-seg-none-bg: #e3e8ef;
+    --m-seg-free-bg: #cfe0ff;
+    --m-seg-face-bg: #ffd1dc;
+    --m1-money-bg: #f8fafc;
+    --m1-money-border: #eef2f7;
+    --m2-paid-box-bg: #ffffff;
+    --m2-paid-box-border: #cbd5e1;
+    --m2-paid-box-on: #16a34a;
+    --m-notice-tpl-bg: #fffdf7;
+    --m-notice-tpl-border: #ead9b8;
+    --m-notice-tpl-fg: #7b6a50;
+    --m-notice-tpl-hover-bg: #fff8e8;
+    --m-notice-tpl-active-bg: #fdf1d8;
+    --m-notice-tpl-active-border: #d9b45b;
+    --m-notice-tpl-active-fg: #7a5204;
+    --m-notice-tpl-def-bg: #f3e3bd;
+    --m-notice-tpl-def-fg: #96690a;
+}
+html[data-theme="dark"] {
+    --m1-panel-bg: #171c24;
+    --m1-panel-border: #2c3441;
+    --m1-row-line: #2a323f;
+    --m1-text: #eef1f6;
+    --m1-sub: #b4bcc8;
+    --m1-muted: #8d98a9;
+    --m1-batch-bg: #1b212b;
+    --m1-batch-border: #2c3441;
+    --m1-tax-fg: #f0b35a;
+    --m1-active-bg: #222a35;
+    --m2-mask: rgba(4,7,12,.62);
+    --m2-card-bg: #1b1e25;
+    --m2-text: #e8eaee;
+    --m2-muted: #aab2bf;
+    --m2-label: #8d98a9;
+    --m2-line: #2c323c;
+    --m2-panel-bg: #20252e;
+    --m2-panel-border: #2f3846;
+    --m2-input-bg: #171b22;
+    --m2-input-border: #3b4555;
+    --m2-input-focus: #a99bf5;
+    --m2-focus-ring: rgba(169,155,245,.22);
+    --m2-shadow: 0 18px 50px rgba(0,0,0,.5);
+    --m2-danger-bg: #3a1d1f;
+    --m2-danger-border: #6f2a2a;
+    --m2-danger-text: #f87171;
+    --m2-back-bg: #222833;
+    --m2-back-border: #3b4555;
+    --m2-back-fg: #d5dce8;
+    --m2-back-hover: #2c3441;
+    --m-seg-bg: #222833;
+    --m-seg-fg: #b4bcc8;
+    --m-seg-on-fg: #f4fbff;
+    --m-pill-claim-bg: #1c3b32; --m-pill-claim-fg: #9fe8d1;
+    --m-pill-sell-bg: #3d2a17; --m-pill-sell-fg: #f3c78f;
+    --m-pill-general-bg: #2c2552; --m-pill-general-fg: #c9bcff;
+    --m-pill-milk-bg: #1b2c40; --m-pill-milk-fg: #9fc9f5;
+    --m-pill-none-bg: #2a303b; --m-pill-none-fg: #c2cbd8;
+    --m-pill-free-bg: #1b2c40; --m-pill-free-fg: #9fc9f5;
+    --m-pill-face-bg: #35213a; --m-pill-face-fg: #d9b3f0;
+    --m-pill-family-bg: #1b2c40; --m-pill-family-fg: #9fc9f5;
+    --m-pill-off-bg: #2a303b; --m-pill-off-fg: #9aa6b7;
+    --m-pill-paid-bg: #1d3a32; --m-pill-paid-fg: #8ee6cc;
+    --m-pill-info-bg: #2a303b; --m-pill-info-fg: #b4bcc8;
+    --m-seg-claim-bg: #2b6754;
+    --m-seg-sell-bg: #6f4520;
+    --m-seg-general-bg: #4a3a93;
+    --m-seg-milk-bg: #225b83;
+    --m-seg-none-bg: #3d4655;
+    --m-seg-free-bg: #284e80;
+    --m-seg-face-bg: #6b3350;
+    --m1-money-bg: #1c222b;
+    --m1-money-border: #2c3441;
+    --m2-paid-box-bg: #171b22;
+    --m2-paid-box-border: #526075;
+    --m2-paid-box-on: #22a37a;
+    --m-notice-tpl-bg: #24211b;
+    --m-notice-tpl-border: #4a3f2b;
+    --m-notice-tpl-fg: #d9c9a8;
+    --m-notice-tpl-hover-bg: #2e2a22;
+    --m-notice-tpl-active-bg: #4a3a1c;
+    --m-notice-tpl-active-border: #8a6b2a;
+    --m-notice-tpl-active-fg: #f1d59a;
+    --m-notice-tpl-def-bg: #5a4520;
+    --m-notice-tpl-def-fg: #f1d59a;
+}
+
+/* 一层：默认隐藏；JS 成功装好且是手机宽度后才显示 */
+.m1-batch, .m1-list { display: none; }
+.m-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; height: 20px; padding: 0 8px; border-radius: 999px; font-size: .66rem; font-weight: 700; line-height: 1; white-space: nowrap; background: var(--m-pill-info-bg); color: var(--m-pill-info-fg); }
+.m-pill-claim { background: var(--m-pill-claim-bg); color: var(--m-pill-claim-fg); }
+.m-pill-sell { background: var(--m-pill-sell-bg); color: var(--m-pill-sell-fg); }
+.m-pill-general { background: var(--m-pill-general-bg); color: var(--m-pill-general-fg); }
+.m-pill-milk { background: var(--m-pill-milk-bg); color: var(--m-pill-milk-fg); }
+.m-pill-none { background: var(--m-pill-none-bg); color: var(--m-pill-none-fg); }
+.m-pill-free { background: var(--m-pill-free-bg); color: var(--m-pill-free-fg); }
+.m-pill-face { background: var(--m-pill-face-bg); color: var(--m-pill-face-fg); }
+.m-pill-family { background: var(--m-pill-family-bg); color: var(--m-pill-family-fg); }
+.m-pill-off { background: var(--m-pill-off-bg); color: var(--m-pill-off-fg); }
+.m-pill-paid { background: var(--m-pill-paid-bg); color: var(--m-pill-paid-fg); }
+.m1-bool { display: inline-flex; align-items: center; min-height: 22px; font-size: .84rem; font-weight: 600; color: var(--m1-sub); }
+.m1-bool.is-on { color: var(--m1-text); }
+
+/* 分段控件（一层批量栏和二层共用） */
+.m-seg { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 999px; background: var(--m-seg-bg); }
+.m-seg > button { border: 0; background: transparent; color: var(--m-seg-fg); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; border-radius: 999px; padding: 5px 7px; font-size: .66rem; line-height: 1.1; -webkit-tap-highlight-color: transparent; }
+.m-seg > button:disabled { cursor: default; }
+.m-seg.is-disabled { opacity: .55; }
+.m-seg > button.is-on { color: var(--m-seg-on-fg); }
+.m-seg[data-kind="status"] > button.is-on[data-v="claim"] { background: var(--m-seg-claim-bg); }
+.m-seg[data-kind="status"] > button.is-on[data-v="sell"] { background: var(--m-seg-sell-bg); }
+.m-seg[data-kind="milk"] > button.is-on[data-v="general"] { background: var(--m-seg-general-bg); }
+.m-seg[data-kind="milk"] > button.is-on[data-v="milk"] { background: var(--m-seg-milk-bg); }
+.m-seg[data-kind="taxmode"] > button.is-on[data-v="none"] { background: var(--m-seg-none-bg); }
+.m-seg[data-kind="taxmode"] > button.is-on[data-v="free"] { background: var(--m-seg-free-bg); }
+.m-seg[data-kind="taxmode"] > button.is-on[data-v="face"] { background: var(--m-seg-face-bg); }
+.m-seg--full { display: flex; width: 100%; box-sizing: border-box; border-radius: 10px; gap: 2px; }
+.m-seg--full > button { flex: 1 1 0; padding: 9px 6px; border-radius: 8px; font-size: .82rem; }
+
+/* 一层批量栏：直接克隆 PC 表头的控件（同 class、同结构、同选中样式），手机端只补触控高度 */
+.m1-batch-pc { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.m1-batch-pc > * { flex: none; }
+.m1-batch-pc .status-switch, .m1-batch-pc .milk-switch { border-radius: 999px; margin: 0; box-shadow: inset 0 1px 2px rgba(15,23,42,0.10), inset 0 0 0 1px rgba(15,23,42,0.04); min-height: 44px; }
+/* 手机只增高了外框，选中段跟着拉到同高，避免外框底色在上下露出一截 */
+.m1-batch-pc .status-opt, .m1-batch-pc .milk-opt { align-self: stretch; }
+.m1-batch-pc .status-switch:disabled, .m1-batch-pc .milk-switch:disabled { cursor: default; opacity: .55; }
+.m1-batch-pc .th-check { display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.m1-batch-pc .th-check label { min-height: 44px; margin: 0; }
+.m1-batch-pc .th-check.is-disabled { opacity: .55; }
+.m1-batch-taxbtn { display: inline-flex; align-items: center; justify-content: center; flex: none; min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.m1-batch-taxbtn .tax-badge { margin-right: 4px; }
+.m1-batch-taxbtn:disabled { cursor: default; opacity: .55; }
+.m1-batch-pc .status-switch:focus-visible, .m1-batch-pc .milk-switch:focus-visible, .m1-batch-taxbtn:focus-visible, .m1-batch-pc .th-check input:focus-visible { outline: 2px solid var(--m2-input-focus); outline-offset: 2px; }
+@media (max-width: 360px) {
+    /* 320px 也保持一行：只收窄 PC 表头控件的左右内边距，外观仍是同一套胶囊 */
+    .m1-batch-pc { gap: 4px; }
+    .m1-batch-pc .status-opt, .m1-batch-pc .milk-opt { padding-left: 5px; padding-right: 5px; }
+    .m1-batch-taxbtn .tax-badge { margin-right: 2px; }
+}
+
+/* 编辑页团长公告：模板选择 */
+.notice-edit-head .notice-tpl-btn { margin-left: auto; }
+.notice-tpl-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 30px; padding: 4px 10px; border: 1px solid var(--m-notice-tpl-border); border-radius: 999px; background: var(--m-notice-tpl-bg); color: var(--m-notice-tpl-fg); font: inherit; font-size: .72rem; font-weight: 600; line-height: 1.4; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.notice-tpl-btn:hover { background: var(--m-notice-tpl-hover-bg); }
+.notice-tpl-btn:focus-visible { outline: 2px solid var(--m2-input-focus); outline-offset: 2px; }
+.notice-tpl-btn svg { width: 13px; height: 13px; flex: none; transition: transform .15s ease; }
+.notice-tpl-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.notice-tpl-panel { display: flex; flex-direction: column; gap: 5px; max-height: min(46vh, 320px); margin: 0 0 8px; padding: 6px; border: 1px solid var(--m-notice-tpl-border); border-radius: 10px; background: var(--m-notice-tpl-bg); overflow-y: auto; box-sizing: border-box; }
+.notice-tpl-panel[hidden] { display: none; }
+.notice-tpl-opt { display: flex; align-items: flex-start; gap: 6px; width: 100%; padding: 7px 9px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--m-notice-tpl-fg); font: inherit; font-size: .76rem; line-height: 1.45; text-align: left; cursor: pointer; }
+.notice-tpl-opt:hover { background: var(--m-notice-tpl-hover-bg); border-color: var(--m-notice-tpl-border); }
+.notice-tpl-opt.is-active { background: var(--m-notice-tpl-active-bg); border-color: var(--m-notice-tpl-active-border); color: var(--m-notice-tpl-active-fg); font-weight: 600; }
+.notice-tpl-opt-text { flex: 1 1 auto; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.notice-tpl-opt .ntc-def { flex: none; margin-top: 1px; padding: 0 5px; border-radius: 999px; background: var(--m-notice-tpl-def-bg); color: var(--m-notice-tpl-def-fg); font-size: .6rem; font-weight: 700; line-height: 1.6; white-space: nowrap; }
+.notice-tpl-empty { padding: 8px 9px; font-size: .74rem; line-height: 1.5; color: var(--m-notice-tpl-fg); opacity: .78; }
+.notice-tpl-manage { align-self: flex-start; padding: 5px 9px; border: 0; border-radius: 8px; background: transparent; color: var(--m-notice-tpl-active-fg); font: inherit; font-size: .72rem; font-weight: 600; cursor: pointer; }
+.notice-tpl-manage:hover { background: var(--m-notice-tpl-hover-bg); }
+
+.m1-only-general, .m1-only-house { display: none !important; }
+body.mode-general .m1-batch .m1-only-general { display: inline-flex !important; }
+body.mode-house .m1-batch .m1-only-house { display: inline-flex !important; }
+
+/* 二层窗口 */
+.m2-overlay { --m2-card-w: calc(100vw - 56px); --m2-card-w: min(calc(100vw - 56px), 560px); --m2-gap: 10px; position: fixed; inset: 0; z-index: 9450; display: none; align-items: stretch; justify-content: center; padding: calc(8px + env(safe-area-inset-top)) 0 calc(8px + env(safe-area-inset-bottom)); background: var(--m2-mask); box-sizing: border-box; overflow: hidden; touch-action: pan-y; }
+.m2-overlay.is-open, .m2-overlay.is-closing { display: flex; }
+.m2-overlay.is-open { animation: m2FadeIn .16s ease-out both; }
+.m2-overlay.is-open #m2Card { animation: m2CardIn .18s ease-out both; }
+.m2-overlay.is-closing { animation: m2FadeOut .14s ease-in both; pointer-events: none; }
+.m2-overlay.is-closing #m2Card { animation: m2CardOut .14s ease-in both; }
+@keyframes m2FadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes m2FadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes m2CardIn { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes m2CardOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(10px) scale(.99); } }
+.m2-track { display: flex; align-items: stretch; justify-content: center; gap: var(--m2-gap); width: 100%; height: 100%; box-sizing: border-box; will-change: transform; pointer-events: none; }
+.m2-card { flex: 0 0 var(--m2-card-w); width: var(--m2-card-w); max-width: none; min-width: 0; height: 100%; pointer-events: auto; background: var(--m2-card-bg); color: var(--m2-text); border-radius: 18px; box-shadow: var(--m2-shadow); display: flex; flex-direction: column; overflow: hidden; outline: none; box-sizing: border-box; touch-action: pan-y; }
+/* 左右相邻卡片：露一条边提示可以滑；内容只读，不抢焦点和手势 */
+.m2-ghost .m2-head, .m2-ghost .m2-scroll { pointer-events: none; }
+.m2-ghost .m2-back { pointer-events: none; cursor: default; }
+.m2-ghost.is-empty { visibility: hidden; }
+.m2-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 8px 6px 16px; border-bottom: 1px solid var(--m2-line); }
+.m2-count { font-size: .82rem; font-weight: 700; color: var(--m2-muted); font-variant-numeric: tabular-nums; letter-spacing: .02em; padding-left: 4px; }
+.m2-back { width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--m2-back-border); background: var(--m2-back-bg); color: var(--m2-back-fg); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; flex: none; transition: background-color .15s ease, transform .15s ease; -webkit-tap-highlight-color: transparent; }
+.m2-back:hover { background: var(--m2-back-hover); }
+.m2-back:active { transform: scale(.94); }
+.m2-back:focus-visible { outline: 2px solid var(--m2-input-focus); outline-offset: 2px; }
+.m2-back svg { width: 20px; height: 20px; display: block; }
+.m2-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 12px 16px calc(20px + env(safe-area-inset-bottom)); touch-action: pan-y; }
+.m2-page { min-height: 100%; will-change: transform, opacity; }
+.m2-form { display: flex; flex-direction: column; gap: 14px; }
+.m2-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.m2-label { font-size: .76rem; font-weight: 700; color: var(--m2-label); line-height: 1.35; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.m2-label-sub { font-weight: 500; font-size: .68rem; color: var(--m2-label); }
+.m2-card .m2-input, .m2-card .m2-select { width: 100%; box-sizing: border-box; height: 44px; padding: 9px 12px; border: 1px solid var(--m2-input-border); border-radius: 10px; background: var(--m2-input-bg); color: var(--m2-text); font: inherit; font-size: 16px; outline: none; -webkit-appearance: none; appearance: none; }
+.m2-card .m2-input::placeholder { color: var(--m2-label); opacity: .8; }
+.m2-card .m2-input[type=number]:focus::placeholder { color: transparent; opacity: 0; }
+.m2-card .m2-input:focus, .m2-card .m2-select:focus { border-color: var(--m2-input-focus); box-shadow: 0 0 0 3px var(--m2-focus-ring); }
+.m2-card .m2-input[type=number] { text-align: right; font-variant-numeric: tabular-nums; }
+.m2-card .m2-input:disabled { opacity: .55; }
+.m2-card .m2-input, .m2-card .m2-select, .m2-card button, .m2-card label, .m2-card textarea { touch-action: pan-y; }
+.m2-select-wrap { position: relative; }
+.m2-select-wrap .m2-select { padding-right: 34px; }
+.m2-select-arrow { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--m2-label); pointer-events: none; display: inline-flex; }
+.m2-combo { position: relative; }
+.m2-combo .m2-input { padding-right: 38px; }
+.m2-combo-arrow { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--m2-label); pointer-events: none; display: inline-flex; }
+.m2-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--m2-panel-border); border-radius: 10px; background: var(--m2-panel-bg); min-height: 44px; box-sizing: border-box; }
+.m2-row-label { font-size: .8rem; font-weight: 600; color: var(--m2-muted); flex: none; }
+.m2-row-val { font-size: .86rem; font-weight: 700; color: var(--m2-text); text-align: right; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 6px; }
+.m2-row-val.is-dash { color: var(--m2-label); font-weight: 500; }
+.m2-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+/* 金额 + 已领：勾选框挨着数值放在同一条，不再另起一整行 */
+.m2-money-row { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; }
+.m2-money-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.m2-money-side { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: 1 1 auto; min-width: 0; }
+.m2-money-val { min-width: 0; text-align: right; font-size: .86rem; font-weight: 700; line-height: 1.35; color: var(--m2-text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.m2-money-val.is-dash { color: var(--m2-label); font-weight: 500; }
+.m2-money-row > .m2-tags { align-self: flex-start; }
+/* 手机上的「已领」勾选：大触控区 + 大号打勾方框，不用 PC 小勾，也不做成开关 */
+.m2-paid-check { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 44px; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; color: var(--m2-muted); font: inherit; font-size: .76rem; font-weight: 700; line-height: 1; white-space: nowrap; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+.m2-paid-box { position: relative; display: block; flex: none; width: 22px; height: 22px; border: 1.6px solid var(--m2-paid-box-border); border-radius: 6px; background: var(--m2-paid-box-bg); box-sizing: border-box; transition: background-color .16s ease, border-color .16s ease, transform .12s ease; }
+.m2-paid-box::after { content: ''; position: absolute; left: 6px; top: 2px; width: 5px; height: 10px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg) scale(0); opacity: 0; transition: transform .16s ease, opacity .12s ease; }
+.m2-paid-check.is-on { color: var(--m-pill-paid-fg); }
+.m2-paid-check.is-on .m2-paid-box { border-color: var(--m2-paid-box-on); background: var(--m2-paid-box-on); }
+.m2-paid-check.is-on .m2-paid-box::after { transform: rotate(45deg) scale(1); opacity: 1; }
+.m2-paid-check:active .m2-paid-box { transform: scale(.93); }
+.m2-paid-check:disabled { opacity: .55; cursor: default; }
+.m2-paid-check:disabled .m2-paid-box { transform: none; }
+.m2-paid-check:focus-visible { outline: 2px solid var(--m2-input-focus); outline-offset: 2px; }
+.m2-money-input-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.m2-money-input-line .m2-input { flex: 1 1 auto; width: auto; min-width: 0; }
+.m2-tax { padding: 10px 12px; border: 1px solid var(--m2-panel-border); border-radius: 10px; background: var(--m2-panel-bg); display: flex; flex-direction: column; gap: 3px; font-size: .8rem; font-weight: 600; color: var(--m1-tax-fg); font-variant-numeric: tabular-nums; line-height: 1.4; }
+.m2-tax.is-dash { color: var(--m2-label); font-weight: 500; }
+.m2-check-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border: 1px solid var(--m2-panel-border); border-radius: 10px; background: var(--m2-panel-bg); min-height: 46px; box-sizing: border-box; cursor: pointer; user-select: none; }
+.m2-check-row.is-disabled { opacity: .6; cursor: default; }
+.m2-check-main { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: .86rem; font-weight: 600; color: var(--m2-text); }
+.m2-check-main input[type=checkbox] { width: 20px; height: 20px; margin: 0; padding: 0; accent-color: var(--primary); flex: none; }
+.m2-check-note { font-size: .7rem; color: var(--m2-label); font-weight: 500; flex: none; }
+.m2-del { width: 100%; min-height: 46px; margin-top: 4px; border: 1px solid var(--m2-danger-border); border-radius: 10px; background: var(--m2-danger-bg); color: var(--m2-danger-text); font: inherit; font-size: .9rem; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.m2-del svg { width: 16px; height: 16px; }
+.m2-del:active { transform: scale(.99); }
+.m2-del:focus-visible { outline: 2px solid var(--m2-danger-text); outline-offset: 2px; }
+.m2-del.is-armed { background: var(--m2-danger-text); border-color: var(--m2-danger-text); color: var(--m2-card-bg); }
+html.m2-open, html.m2-open body { overflow: hidden; }
+.m2-open .combo-panel { z-index: 9500; }
+
+/* 空态 */
+.m1-empty { padding: 24px 6px; text-align: center; font-size: .82rem; color: var(--m1-muted); line-height: 1.7; }
+
+/* 移动端按钮的短文案：桌面端隐藏，窄屏由 JS 动态加上的标签显示 */
+.m1-icon-btn-short { display: none; }
+
+/* 账单上传过云端后，底部操作栏必须显示「在查询页打开」，不受表格空态隐藏影响 */
+#actionButtons.has-open { display: flex !important; }
+
+@media (max-width: 620px) {
+    /* JS 装好后才收起原来的编辑表格，换成一层卡片；JS 失败时仍用旧布局 */
+    html.m12-ready #paneEdit .items-section .items-table-wrap,
+    html.m12-ready #paneEdit .table-scroll,
+    html.m12-ready #paneEdit .items-section .scroll-hint { display: none; }
+    html.m12-ready .m1-batch { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin: 10px 8px 8px; padding: 8px 10px 7px; background: var(--m1-batch-bg); border: 1px solid var(--m1-batch-border); border-radius: 12px; }
+    html.m12-ready .m1-batch-head { display: flex; align-items: baseline; gap: 6px; padding: 0 2px; }
+    html.m12-ready .m1-batch-title { font-size: .7rem; font-weight: 700; color: var(--m1-text); letter-spacing: .01em; }
+    html.m12-ready .m1-batch-sub { font-size: .62rem; color: var(--m1-sub); }
+
+    /* 移动端操作按钮精简（G5）：SVG 图标 + 短文案；桌面端保留完整文案 */
+    html.m12-ready .m1-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: auto; height: 40px; min-height: 40px; padding: 0 6px !important; flex: 0 0 auto; gap: 3px; font-size: .68rem; line-height: 1; white-space: nowrap; }
+    html.m12-ready .m1-icon-btn .m1-icon-btn-label { display: none; }
+    html.m12-ready .m1-icon-btn .m1-icon-btn-short { display: inline; }
+    html.m12-ready .m1-icon-btn [data-icon] { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; flex: none; }
+    html.m12-ready .m1-icon-btn svg { display: block; width: 16px; height: 16px; }
+    html.m12-ready .items-actions-left,
+    html.m12-ready .list-actions-right,
+    html.m12-ready .add-person-wrap { gap: 6px; }
+    html.m12-ready #generalArea .people-card-head .items-header > .people-view-tools { justify-content: flex-end; }
+    html.m12-ready .m1-list { display: block; margin: 10px 8px 8px; padding: 2px 12px; background: var(--m1-panel-bg); border: 1px solid var(--m1-panel-border); border-radius: 12px; box-sizing: border-box; }
+    /* 人员表沿用查询页的 8px 行内边距，外层不再重复左右内边距，给姓名留出同一列宽 */
+    html.m12-ready #m1GeneralList, html.m12-ready #m1FixedList, html.m12-ready #m1HouseList { padding-left: 0; padding-right: 0; }
+    /* 一层人员列表自己已经有圆角外框；去掉查询页表格带下来的底色 / 边框，特别是深色下不要多出一圈内框 */
+    html.m12-ready #paneEdit .bm-table.m1-person-table { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+    .m1-card { cursor: pointer; padding: 12px 0; border-bottom: 1px solid var(--m1-row-line); border-radius: 8px; transition: background-color .15s ease; -webkit-tap-highlight-color: transparent; outline: none; user-select: none; }
+    .m1-card:last-child { border-bottom: 0; }
+    .m1-card:active { background: var(--m1-active-bg); }
+    .m1-card:focus-visible { box-shadow: inset 0 0 0 2px var(--m2-input-focus); }
+    .m1-chev { width: 15px; height: 15px; color: var(--m1-muted); flex: none; display: inline-flex; }
+    .m1-chev svg { width: 100%; height: 100%; display: block; }
+
+    .m1-item-row1 { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+    .m1-item-name { min-width: 0; font-size: .95rem; font-weight: 700; color: var(--m1-text); line-height: 1.4; overflow-wrap: anywhere; }
+    .m1-item-qty { font-size: .9rem; font-weight: 700; color: var(--m1-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .m1-item-qty::before { content: '×'; color: var(--m1-muted); font-weight: 600; margin-right: 1px; }
+    .m1-item-row2, .m1-item-row3 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px 8px; margin-top: 10px; align-items: start; }
+    .m1-item-row2 .m1-cell:nth-child(1) { grid-column: 1 / 4; }
+    .m1-item-row2 .m1-cell:nth-child(2) { grid-column: 4 / 7; }
+    .m1-item-row2 .m1-cell:nth-child(3) { grid-column: 7 / 13; }
+    .m1-item-row3 .m1-cell:nth-child(1) { grid-column: 1 / 4; }
+    .m1-item-row3 .m1-cell:nth-child(2) { grid-column: 4 / 7; }
+    .m1-item-row3 .m1-cell:nth-child(3) { grid-column: 7 / 10; }
+    .m1-item-row3 .m1-cell:nth-child(4) { grid-column: 10 / 13; }
+    .m1-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+    .m1-cell-label { font-size: .64rem; font-weight: 600; line-height: 1.2; color: var(--m1-muted); letter-spacing: .02em; white-space: nowrap; }
+    .m1-cell-val { font-size: .9rem; font-weight: 700; color: var(--m1-text); font-variant-numeric: tabular-nums; line-height: 1.35; overflow-wrap: anywhere; }
+    .m1-cell-val.is-dash { color: var(--m1-muted); font-weight: 500; }
+    .m1-taxlines { display: flex; flex-direction: column; gap: 1px; font-size: .7rem; font-weight: 600; color: var(--m1-tax-fg); line-height: 1.4; overflow-wrap: anywhere; }
+    .m1-taxlines.is-dash { color: var(--m1-muted); font-weight: 500; }
+
+    /* 一层人员：姓名独占第一行，整行可点开二层；右侧只留一个箭头提示，不再做文字按钮 */
+    .m1-person-row { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .m1-person-row:active { opacity: .72; }
+    .m1-person-row .bm-m-name { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .m1-person-main { min-width: 0; }
+    .m1-open-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--m1-muted); font: inherit; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .m1-open-btn svg { width: 16px; height: 16px; display: block; }
+    .m1-open-btn:focus-visible { outline: 2px solid var(--m2-input-focus); outline-offset: 2px; }
+    .m1-paid-checks { display: inline-flex; align-items: center; gap: 1px; flex: none; }
+    .m1-paid-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .m1-paid-btn .bm-m-box { flex: none; }
+    .m1-paid-btn:active .bm-m-box { transform: scale(.92); }
+    .m1-paid-btn:focus-visible { outline: 2px solid var(--m2-input-focus); outline-offset: -2px; }
+    .m1-paid-checks i { font-style: normal; color: var(--m1-muted); font-size: .8rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .m2-overlay, .m2-overlay.is-open, .m2-overlay.is-closing, .m2-overlay.is-open #m2Card, .m2-overlay.is-closing #m2Card, .m1-card, .m2-back, .m2-track, .m2-paid-box, .m2-paid-box::after { animation: none !important; transition: none !important; }
+}
+</style>
 </head>
 <body>
 <!-- ===== 全站导航：结构 / 样式 / 登录态都在 assets/site-nav.*，页面只留挂载点（G1） ===== -->
@@ -3380,8 +3783,12 @@ html[data-theme="dark"] .leader-name.npup-mini {
         <div class="notice-edit" id="billNoticeEdit">
             <div class="notice-edit-head">
                 <label for="billNotice"><span data-icon="megaphone" data-color="#a16207" data-size="15"></span>团长公告<em>选填</em></label>
+                <button type="button" class="notice-tpl-btn" id="billNoticeTplBtn" aria-expanded="false" aria-controls="billNoticeTpls" hidden>
+                    选择模板
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
             </div>
-            <div class="notice-tpl-chips" id="billNoticeTpls" hidden></div>
+            <div class="notice-tpl-panel" id="billNoticeTpls" aria-label="团长公告模板" hidden></div>
             <textarea id="billNotice" class="cert-textarea" rows="2" maxlength="500" placeholder="写给队友的话，会显示在账单详情里…" autocomplete="off"></textarea>
         </div>
 
@@ -3431,11 +3838,11 @@ html[data-theme="dark"] .leader-name.npup-mini {
             <div class="scroll-hint">← 左右滑动查看完整表格 →</div>
             <div class="items-actions">
                 <div class="items-actions-left">
-                    <button id="addItemBtn" class="btn btn-secondary" style="padding:6px 14px;">+ 添加物品</button>
-                    <button id="pasteItemsBtn" class="btn btn-secondary" style="padding:6px 14px;"><span data-icon="clipboard" data-color="#636e72"></span>粘贴物品数据</button>
-                    <button id="editTemplateBtn" class="btn btn-secondary" style="padding:6px 14px;"><span data-icon="clipboard" data-color="#636e72"></span>编辑模板数据</button>
+                    <button id="addItemBtn" class="btn btn-secondary m1-icon-btn" style="padding:6px 14px;" aria-label="添加物品" title="添加物品"><span data-icon="plus" data-color="#636e72"></span><span class="m1-icon-btn-label">添加物品</span></button>
+                    <button id="pasteItemsBtn" class="btn btn-secondary m1-icon-btn" style="padding:6px 14px;" aria-label="粘贴物品数据" title="粘贴物品数据"><span data-icon="clipboard" data-color="#636e72"></span><span class="m1-icon-btn-label">粘贴物品数据</span></button>
+                    <button id="editTemplateBtn" class="btn btn-secondary m1-icon-btn" style="padding:6px 14px;" aria-label="编辑模板数据" title="编辑模板数据"><span data-icon="edit" data-color="#636e72"></span><span class="m1-icon-btn-label">编辑模板数据</span></button>
                 </div>
-                <button id="clearItemsBtn" class="btn btn-danger" style="padding:6px 14px;"><span data-icon="trash" data-color="#b91c1c"></span>清空物品</button>
+                <button id="clearItemsBtn" class="btn btn-danger m1-icon-btn" style="padding:6px 14px;" aria-label="清空物品" title="清空物品"><span data-icon="trash" data-color="#b91c1c"></span><span class="m1-icon-btn-label">清空物品</span></button>
             </div>
         </div>
 
@@ -3489,8 +3896,8 @@ html[data-theme="dark"] .leader-name.npup-mini {
             </table>
             </div>
             <div class="add-person-wrap">
-                <button type="button" class="add-person-btn" id="addPersonBtn"><span data-icon="plus" data-color="#636e72"></span>添加人员</button>
-                <button type="button" class="btn btn-secondary" id="pastePeopleBtn" style="padding:6px 14px;"><span data-icon="userPlus" data-color="#636e72"></span>批量导入名单</button>
+                <button type="button" class="add-person-btn m1-icon-btn" id="addPersonBtn" aria-label="添加人员" title="添加人员"><span data-icon="plus" data-color="#636e72"></span><span class="m1-icon-btn-label">添加人员</span></button>
+                <button type="button" class="btn btn-secondary m1-icon-btn" id="pastePeopleBtn" style="padding:6px 14px;" aria-label="批量导入名单" title="批量导入名单"><span data-icon="userPlus" data-color="#636e72"></span><span class="m1-icon-btn-label">批量导入名单</span></button>
             </div>
         </div>
         </div>
@@ -3550,7 +3957,7 @@ html[data-theme="dark"] .leader-name.npup-mini {
                         </div>
                     </div>
                 </div>
-                <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                <div class="people-view-tools" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
                     <span class="view-switch-label" title="过滤" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16l-6.5 8v6l-3 2v-8L4 4z"/></svg></span><div class="pay-mode-switch view-switch" id="peopleViewSwitch" title="只显示有金额的人 / 显示所有人">
                         <button type="button" class="pay-opt active" data-view="all">所有人</button>
                         <button type="button" class="pay-opt" data-view="paid">有金额</button>
@@ -3566,13 +3973,13 @@ html[data-theme="dark"] .leader-name.npup-mini {
             </div>
             <div class="list-actions">
                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                    <button type="button" class="add-person-btn" id="addGeneralPersonBtn"><span data-icon="plus" data-color="#636e72"></span>添加人员</button>
-                    <button type="button" class="btn btn-secondary" id="pasteGeneralPeopleBtn" style="padding:6px 14px;"><span data-icon="userPlus" data-color="#636e72"></span>批量导入名单</button>
+                    <button type="button" class="add-person-btn m1-icon-btn" id="addGeneralPersonBtn" aria-label="添加人员" title="添加人员"><span data-icon="plus" data-color="#636e72"></span><span class="m1-icon-btn-label">添加人员</span></button>
+                    <button type="button" class="btn btn-secondary m1-icon-btn" id="pasteGeneralPeopleBtn" style="padding:6px 14px;" aria-label="批量导入名单" title="批量导入名单"><span data-icon="userPlus" data-color="#636e72"></span><span class="m1-icon-btn-label">批量导入名单</span></button>
                 </div>
                 <div class="list-actions-right">
-                    <button type="button" class="btn btn-secondary small" id="openTeamBtn">调整队伍</button>
-                    <button type="button" class="btn btn-secondary small" id="openChiefBtn" style="display:none;">设置团长</button>
-                    <button type="button" class="btn btn-danger small" id="clearGeneralPeopleBtn">清空人员</button>
+                    <button type="button" class="btn btn-secondary small m1-icon-btn" id="openTeamBtn" aria-label="调整队伍" title="调整队伍"><span data-icon="users" data-color="#636e72"></span><span class="m1-icon-btn-label">调整队伍</span></button>
+                    <button type="button" class="btn btn-secondary small m1-icon-btn" id="openChiefBtn" style="display:none;" aria-label="设置团长" title="设置团长"><span data-icon="crown" data-color="#636e72"></span><span class="m1-icon-btn-label">设置团长</span></button>
+                    <button type="button" class="btn btn-danger small m1-icon-btn" id="clearGeneralPeopleBtn" aria-label="清空人员" title="清空人员"><span data-icon="trash" data-color="#b91c1c"></span><span class="m1-icon-btn-label">清空人员</span></button>
                 </div>
             </div>
             </div>
@@ -3591,14 +3998,14 @@ html[data-theme="dark"] .leader-name.npup-mini {
             </table>
             </div>
             <div class="list-actions">
-                <button type="button" class="add-person-btn" id="addFixedPersonBtn"><span data-icon="plus" data-color="#636e72"></span>添加固定人员</button>
-                <button type="button" class="btn btn-danger small" id="clearFixedPeopleBtn">清空</button>
+                <button type="button" class="add-person-btn m1-icon-btn" id="addFixedPersonBtn" aria-label="添加固定人员" title="添加固定人员"><span data-icon="plus" data-color="#636e72"></span><span class="m1-icon-btn-label">添加固定人员</span></button>
+                <button type="button" class="btn btn-danger small m1-icon-btn" id="clearFixedPeopleBtn" aria-label="清空固定工资人员" title="清空固定工资人员"><span data-icon="trash" data-color="#b91c1c"></span><span class="m1-icon-btn-label">清空</span></button>
             </div>
             </div>
         </div>
 
         <div class="action-buttons" id="actionButtons" style="display: none;">
-            <button class="action-btn" id="saveImageBtn"><span data-icon="camera" data-color="#636e72"></span>截图并复制</button>
+            <button class="action-btn" id="bsOpenBtn" type="button" hidden><span data-icon="search" data-color="#636e72"></span>在查询页打开</button>
             <span class="folder-group" id="folderGroup" style="display:none;">
                 <button class="action-btn folder-switch" id="switchFolderBtn" type="button" title="修改保存目录">修改目录</button>
                 <button class="action-btn folder-save" id="exportFolderBtn" type="button">
@@ -3946,7 +4353,8 @@ html[data-theme="dark"] .leader-name.npup-mini {
             cloudUp: '<path d="M12 13v8"/><path d="m8 17 4-4 4 4"/><path d="M20.4 15.6A5 5 0 0 0 18 6.3h-1.3A7 7 0 1 0 3 11.5"/>',
             folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
             login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/>',
-            refresh: '<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/>'
+            refresh: '<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/>',
+            crown: '<path d="m3 7 4 4 5-6 5 6 4-4-2 12H5L3 7z"/><path d="M5 19h14"/>'
         };
 
         function iconSvg(name, color, size) {
@@ -6272,310 +6680,6 @@ html[data-theme="dark"] .leader-name.npup-mini {
         openTeamBtn.addEventListener('click', () => openTeamWindow(false));
         document.getElementById('openChiefBtn').addEventListener('click', () => openTeamWindow(true));
 
-        // 截图功能（复制金币 / 复制人民币已移除，改为「保存并上传」）
-        const saveImageBtn = document.getElementById('saveImageBtn');
-
-        function flashCopied(btn, restoreIcon, restoreLabel) {
-            btn.innerHTML = iconSvg('check', '#16a34a', 16) + ' 已复制';
-            setTimeout(() => { btn.innerHTML = iconSvg(restoreIcon, '#636e72', 16) + ' ' + restoreLabel; }, 1400);
-        }
-
-        // 截图：克隆实际页面卡片，把控件转成静态文本后渲染，排版与页面完全一致
-        function buildScreenshotClone() {
-            const card = document.getElementById('mainCard');
-            const clone = card.cloneNode(true);
-            clone.removeAttribute('id');
-            // 隐藏纯操作元素
-            // 日期 / 远征：纵向靠左排列（日期在上、远征在下）
-            const dInput = clone.querySelector('#missionDate');
-            const mInput = clone.querySelector('#missionType');
-            const dGroup = dInput ? dInput.closest('.form-group') : null;
-            const mGroup = mInput ? mInput.closest('.form-group') : null;
-            if (dGroup && mGroup && dGroup.parentElement) {
-                const parent = dGroup.parentElement;
-                parent.style.display = 'flex';
-                parent.style.flexDirection = 'column';
-                parent.style.alignItems = 'flex-start';
-                parent.style.gap = '10px';
-                parent.style.marginBottom = '8px';
-                [dGroup, mGroup].forEach(g => { g.style.width = '100%'; g.style.maxWidth = '420px'; });
-                const dLab = dGroup.querySelector('label');
-                if (dLab) { dLab.style.fontSize = '0.86rem'; dLab.style.fontWeight = '600'; }
-            }
-            clone.querySelectorAll('.mode-switch, .items-actions, .list-actions, .add-person-btn, .icon-btn, #actionButtons, .tax-info-wrap').forEach(el => {
-                el.style.display = 'none';
-            });
-            // 截图底部补充支付方式说明（页面上的感叹号浮窗在截图里点不了）
-            const noteEl = clone.querySelector('.note');
-            if (noteEl) {
-                const title = document.createElement('p');
-                title.style.cssText = 'margin-top:8px;font-weight:600;color:#334155;';
-                title.textContent = '支付方式';
-                const l1 = document.createElement('p');
-                l1.textContent = '· 一人付所有：团长直接付给每个人（含奶补），不经过队长。';
-                const l2 = document.createElement('p');
-                l2.textContent = '· 团长付队长：团长按队把税前队总额面对面交给队长（扣一次交易税），队长再按权重分给队员。';
-                noteEl.appendChild(title);
-                noteEl.appendChild(l1);
-                noteEl.appendChild(l2);
-            }
-            // 表头滑块 → 固定文字（状态 / 类型），交易税徽章去掉
-            clone.querySelectorAll('#itemsTable thead th .status-switch').forEach(sw => {
-                const s = document.createElement('span');
-                s.textContent = '状态';
-                s.style.cssText = 'font-size:0.74rem;font-weight:600;color:#475569;';
-                sw.replaceWith(s);
-            });
-            clone.querySelectorAll('#itemsTable thead th .milk-switch').forEach(sw => {
-                const s = document.createElement('span');
-                s.textContent = '类型';
-                s.style.cssText = 'font-size:0.74rem;font-weight:600;color:#475569;';
-                sw.replaceWith(s);
-            });
-            clone.querySelectorAll('.tax-badge').forEach(b => b.remove());
-            // 分段滑块 → 静态胶囊（显示当前选中项，避免截图里错乱）
-            clone.querySelectorAll('.status-switch, .taxmode-switch, .milk-switch').forEach(sw => {
-                let label = '', bg = '#f1f5f9';
-                if (sw.classList.contains('status-switch')) {
-                    const st = sw.dataset.status || 'claim';
-                    label = st === 'sell' ? '待售' : (st === 'mixed' ? '可领/待售' : '可领');
-                    bg = st === 'sell' ? '#ffe1bd' : (st === 'mixed' ? '#f1f5f9' : '#c6f0e4');
-                } else if (sw.classList.contains('taxmode-switch')) {
-                    const tm = sw.dataset.taxmode || 'free';
-                    label = tm === 'none' ? '取消' : (tm === 'face' ? '当面' : (tm === 'mixed' ? '取消/摆摊/当面' : '摆摊'));
-                    bg = tm === 'none' ? '#e3e8ef' : (tm === 'face' ? '#ffd1dc' : (tm === 'mixed' ? '#f1f5f9' : '#cfe0ff'));
-                } else {
-                    const m = sw.dataset.milk === '1';
-                    label = m ? '奶补' : '均分';
-                    bg = m ? '#c9e8ff' : '#ddd1ff';
-                }
-                const span = document.createElement('span');
-                span.textContent = label;
-                span.style.cssText = `display:inline-flex;align-items:center;justify-content:center;background:${bg};color:#334155;border-radius:999px;padding:4px 8px;font-size:0.72rem;line-height:1;font-weight:600;white-space:nowrap;`;
-                sw.replaceWith(span);
-            });
-            // 复选框 → 画出来（删除开关保持原样，避免出现多余空框）
-            clone.querySelectorAll('input[type="checkbox"]').forEach(cb => {
-                if (cb.closest('.del-switch')) return;
-                if (cb.classList.contains('paid-check') && cb.style.display === 'none') { cb.remove(); return; }
-                const on = cb.checked;
-                const span = document.createElement('span');
-                span.textContent = on ? '✓' : '';
-                span.style.cssText = `display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border:1.5px solid ${on ? '#6c5ce7' : '#cbd5e1'};border-radius:4px;background:${on ? '#6c5ce7' : '#fff'};color:#fff;font-size:10px;line-height:1;`;
-                cb.replaceWith(span);
-            });
-            // 文本 / 数字输入 → 文本
-            clone.querySelectorAll('input[type="text"], input[type="number"], input[type="date"]').forEach(inp => {
-                const isWeightInput = inp.classList.contains('g-weight-input') || inp.classList.contains('weight-input') || inp.classList.contains('f-gold-input') || inp.classList.contains('f-rmb-input') || inp.classList.contains('item-gold-input') || inp.classList.contains('item-rmb-input');
-                const numeric = inp.classList.contains('g-weight-input') || inp.classList.contains('f-gold-input') || inp.classList.contains('f-rmb-input') || inp.classList.contains('item-gold-input') || inp.classList.contains('item-rmb-input') || inp.classList.contains('item-quantity-input');
-                const span = document.createElement('span');
-                span.textContent = inp.value || inp.placeholder || '';
-                const isDate = inp.id === 'missionDate';
-                const isMission = inp.id === 'missionType';
-                const fs = isDate ? '1.45rem' : (isMission ? '1rem' : '0.82rem');
-                const fw = isDate ? '800' : (isMission ? '600' : '400');
-                span.style.cssText = `display:inline-block;padding:4px ${isWeightInput ? 12 : 7}px 4px 7px;font-size:${fs};font-weight:${fw};color:${inp.value ? (isDate ? '#0f172a' : '#1f2937') : '#94a3b8'};text-align:${numeric ? 'right' : 'left'};width:100%;box-sizing:border-box;`;
-                inp.replaceWith(span);
-            });
-            // 下拉 → 文本（按原页面的选中值，避免克隆后选择丢失）
-            const origSelects = Array.from(card.querySelectorAll('select'));
-            clone.querySelectorAll('select').forEach((sel, idx) => {
-                const orig = origSelects[idx];
-                const val = orig ? orig.value : sel.value;
-                const opt = Array.from(sel.options).find(o => o.value === val);
-                const span = document.createElement('span');
-                span.textContent = opt ? opt.text : (val || '');
-                span.style.cssText = 'display:inline-block;padding:4px 7px;font-size:0.82rem;color:#334155;';
-                sel.replaceWith(span);
-            });
-            // 奶补开关 → 静态两段（混合态两段都灰）
-            clone.querySelectorAll('.milk-switch').forEach(btn => {
-                const state = btn.dataset.milk;
-                const mk = (txt, on, color) => `<span style="display:inline-block;padding:3px 8px;border-radius:5px;font-size:10px;font-weight:600;background:${on ? '#fff' : 'transparent'};color:${on ? color : '#94a3b8'};">${txt}</span>`;
-                const span = document.createElement('span');
-                span.style.cssText = 'display:inline-block;background:#f1f5f9;border-radius:7px;padding:2px;white-space:nowrap;';
-                span.innerHTML = mk('均分', state === '0', '#6c5ce7') + mk('奶补', state === '1', '#0f766e');
-                btn.replaceWith(span);
-            });
-            // 支付方式滑块 → 静态
-            const paySwitch = clone.querySelector('#payModeSwitch');
-            if (paySwitch) {
-                const mode = paySwitch.querySelector('.pay-opt.active') ? paySwitch.querySelector('.pay-opt.active').dataset.pay : 'direct';
-                const mk = (txt, on) => `<span style="display:inline-block;padding:5px 12px;border-radius:7px;font-size:0.78rem;font-weight:600;background:${on ? '#fff' : 'transparent'};color:${on ? '#6c5ce7' : '#64748b'};">${txt}</span>`;
-                const span = document.createElement('span');
-                span.style.cssText = 'display:inline-block;background:#f1f5f9;border-radius:9px;padding:3px;white-space:nowrap;';
-                span.innerHTML = mk('一人付所有', mode === 'direct') + mk('团长付队长', mode === 'team');
-                paySwitch.replaceWith(span);
-            }
-            // 显示过滤滑块 → 静态
-            const viewSwitch = clone.querySelector('#peopleViewSwitch');
-            if (viewSwitch) {
-                const vmode = viewSwitch.querySelector('.pay-opt.active') ? viewSwitch.querySelector('.pay-opt.active').dataset.view : 'all';
-                const mk = (txt, on) => `<span style="display:inline-block;padding:4px 10px;border-radius:7px;font-size:0.72rem;font-weight:600;background:${on ? '#0f766e' : 'transparent'};color:${on ? '#fff' : '#64748b'};">${txt}</span>`;
-                const span = document.createElement('span');
-                span.style.cssText = 'display:inline-block;background:#eef2f7;border-radius:9px;padding:3px;white-space:nowrap;';
-                span.innerHTML = mk('所有人', vmode === 'all') + mk('有金额', vmode === 'paid');
-                viewSwitch.replaceWith(span);
-            }
-            clone.style.width = card.getBoundingClientRect().width + 'px';
-            clone.style.boxShadow = 'none';
-            clone.style.margin = '0';
-            return clone;
-        }
-
-        async function saveGeneralScreenshot() {
-            if (!currentGeneralResult) return;
-            const card = document.getElementById('mainCard');
-            if (!card) return;
-            const clone = buildScreenshotClone();
-            const holder = document.createElement('div');
-            holder.style.cssText = 'position:fixed;left:-9999px;top:0;background:#fff;';
-            holder.appendChild(clone);
-            document.body.appendChild(holder);
-            try {
-                const canvas = await html2canvas(clone, { backgroundColor: '#ffffff', scale: 2, useCORS: true, logging: false });
-                const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
-                await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-                saveImageBtn.innerHTML = iconSvg('check', '#16a34a', 16) + ' 已复制';
-                setTimeout(() => { saveImageBtn.innerHTML = iconSvg('camera', '#636e72', 16) + ' 截图并复制'; }, 1400);
-            } catch (e) { alert('截图失败'); }
-            finally { holder.remove(); }
-        }
-
-        document.getElementById('saveImageBtn').addEventListener('click', async () => {
-            if (appMode === 'general') { await saveGeneralScreenshot(); return; }
-            if (hasTaxableRmbItems && !goldRateValid) { alert('请先填写金价比例'); return; }
-            if (!currentGoldEarnings.length) return;
-            const goldRate = parseFloat(goldRateInput.value) || 0;
-            const details = currentItemDetails;
-            const screenshotDiv = document.createElement('div');
-            screenshotDiv.style.position = 'absolute'; screenshotDiv.style.left = '-9999px';
-            screenshotDiv.style.background = 'white'; screenshotDiv.style.padding = '28px';
-            screenshotDiv.style.borderRadius = '16px'; screenshotDiv.style.width = '1050px';
-            screenshotDiv.style.fontFamily = "'Inter', sans-serif";
-
-            const totalGoldSum = details.reduce((s, d) => s + d.totalGold, 0);
-            const totalRmbSum = details.reduce((s, d) => s + d.totalRmb, 0);
-            const totalGoldTax = details.reduce((s, d) => s + d.goldTax, 0);
-            const totalUnionTax = details.reduce((s, d) => s + d.unionTax, 0);
-            const totalRmbTax = details.reduce((s, d) => s + d.rmbTax, 0);
-
-            const netGoldTotal = totalGoldSum - totalGoldTax - totalUnionTax;
-            const netRmbTotal = totalRmbSum - totalRmbTax;
-            const thBase = 'padding:9px 8px; font-size:11.5px; font-weight:600; color:#475569; background:#f1f5f9; border-bottom:1px solid #e2e8f0; white-space:nowrap;';
-            const tdBase = 'padding:8px; font-size:12.5px; color:#334155; border-bottom:1px solid #eef2f7;';
-
-            const itemsHTML = details.length ? `
-                <div style="font-size:14px; font-weight:600; color:#334155; margin:0 0 10px;">
-                    ${iconSvg('package', '#475569', 16)} 物品清单
-                </div>
-                <table style="width:100%; border-collapse:collapse; table-layout:fixed;">
-                    <colgroup><col style="width:18%"><col style="width:6%"><col style="width:7%"><col style="width:12%"><col style="width:11%"><col style="width:12%"><col style="width:12%"><col style="width:22%"></colgroup>
-                    <thead>
-                        <tr>
-                            <th style="${thBase} text-align:left;">物品</th>
-                            <th style="${thBase} text-align:right;">数量</th>
-                            <th style="${thBase} text-align:left;">计税</th>
-                            <th style="${thBase} text-align:right;">总金币(万)</th>
-                            <th style="${thBase} text-align:right;">总R(元)</th>
-                            <th style="${thBase} text-align:right;">交易税(万)</th>
-                            <th style="${thBase} text-align:right;">家族税(万)</th>
-                            <th style="${thBase} text-align:right;">R税(元)</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${details.map((item, i) => `
-                            <tr style="background:${i%2?'#fff':'#f8fafc'};">
-                                <td style="${tdBase} color:#1e293b;">${escapeHtml(item.name)}</td>
-                                <td style="${tdBase} text-align:right;">${item.qty}</td>
-                                <td style="${tdBase} color:#64748b;">${item.isPerUnit ? '单价' : '总价'}</td>
-                                <td style="${tdBase} text-align:right;">${item.totalGold.toFixed(2)}</td>
-                                <td style="${tdBase} text-align:right;">${item.totalRmb.toFixed(2)}</td>
-                                <td style="${tdBase} text-align:right;">${item.goldTax.toFixed(2)} <span style="color:#94a3b8; font-size:11px;">(${item.goldTaxRate}%)</span></td>
-                                <td style="${tdBase} text-align:right;">${item.unionTax.toFixed(2)} <span style="color:#94a3b8; font-size:11px;">(${item.unionTaxRate}%)</span></td>
-                                <td style="${tdBase} text-align:right;">${item.rmbTax.toFixed(2)} <span style="color:#94a3b8; font-size:11px;">(${item.rmbTaxRate}%, ≈${formatGoldWan(item.rmbTaxInGold)}金)</span></td>
-                            </tr>
-                        `).join('')}
-                        <tr style="background:#f1f5f9;">
-                            <td colspan="3" style="padding:9px 8px; font-size:12.5px; font-weight:700; color:#1e293b; text-align:left;">合计</td>
-                            <td style="padding:9px 8px; font-size:12.5px; font-weight:700; color:#1e293b; text-align:right;">${totalGoldSum.toFixed(2)}</td>
-                            <td style="padding:9px 8px; font-size:12.5px; font-weight:700; color:#1e293b; text-align:right;">${totalRmbSum.toFixed(2)}</td>
-                            <td style="padding:9px 8px; font-size:12.5px; font-weight:700; color:#1e293b; text-align:right;">${totalGoldTax.toFixed(2)}</td>
-                            <td style="padding:9px 8px; font-size:12.5px; font-weight:700; color:#1e293b; text-align:right;">${totalUnionTax.toFixed(2)}</td>
-                            <td style="padding:9px 8px; font-size:12.5px; font-weight:700; color:#1e293b; text-align:right;">${totalRmbTax.toFixed(2)}</td>
-                        </tr>
-                    </tbody>
-                </table>` : '<p style="color:#64748b; font-size:13px;">无物品</p>';
-
-            const distHTML = `
-                <div style="display:flex; align-items:center; justify-content:space-between; margin:24px 0 10px;">
-                    <div style="font-size:14px; font-weight:600; color:#334155;">${iconSvg('briefcase', '#475569', 16)} 人员分配</div>
-                    <div style="font-size:11.5px; color:#94a3b8;">${currentPersonNames.length} 人</div>
-                </div>
-                <table style="width:100%; border-collapse:collapse; table-layout:fixed;">
-                    <colgroup><col style="width:26%"><col style="width:14%"><col style="width:30%"><col style="width:30%"></colgroup>
-                    <thead><tr>
-                        <th style="${thBase} text-align:left;">人员</th>
-                        <th style="${thBase} text-align:right;">权重</th>
-                        <th style="${thBase} text-align:right;">金币（万）</th>
-                        <th style="${thBase} text-align:right;">人民币（元）</th>
-                    </tr></thead>
-                    <tbody>
-                        <tr style="background:#fffbeb;">
-                            <td style="${tdBase} font-weight:600; color:#92400e;">交易税</td>
-                            <td style="${tdBase}"></td>
-                            <td style="${tdBase} text-align:right; font-weight:600; color:#92400e;">${totalGoldTax.toFixed(2)}</td>
-                            <td style="${tdBase}"></td>
-                        </tr>
-                        <tr style="background:#f5f3ff;">
-                            <td style="${tdBase} font-weight:600; color:#5b21b6;">家族税</td>
-                            <td style="${tdBase}"></td>
-                            <td style="${tdBase} text-align:right; font-weight:600; color:#5b21b6;">${totalUnionTax.toFixed(2)}</td>
-                            <td style="${tdBase}"></td>
-                        </tr>
-                        <tr style="background:#f0f9ff;">
-                            <td style="${tdBase} font-weight:600; color:#075985;">R税</td>
-                            <td style="${tdBase}"></td>
-                            <td style="${tdBase}"></td>
-                            <td style="${tdBase} text-align:right; font-weight:600; color:#075985;">${totalRmbTax.toFixed(2)}</td>
-                        </tr>
-                        ${currentGoldEarnings.map((amount, idx) => `
-                        <tr style="background:${idx%2?'#fff':'#f8fafc'};">
-                            <td style="${tdBase} color:#1e293b;">${escapeHtml(currentPersonNames[idx] || `第${idx+1}人`)}</td>
-                            <td style="${tdBase} text-align:right; color:#64748b;">${currentWeights[idx]}</td>
-                            <td style="${tdBase} text-align:right; font-weight:600; color:#0f172a;">${amount.toFixed(2)}</td>
-                            <td style="${tdBase} text-align:right; font-weight:600; color:#0f172a;">${currentRmbEarnings[idx].toFixed(2)}</td>
-                        </tr>`).join('')}
-                        <tr style="background:#f1f5f9;">
-                            <td style="${tdBase} font-weight:700; color:#0f172a; border-top:2px solid #cbd5e1;">净额</td>
-                            <td style="${tdBase} border-top:2px solid #cbd5e1;"></td>
-                            <td style="${tdBase} text-align:right; font-weight:700; color:#0f172a; font-size:13.5px; border-top:2px solid #cbd5e1;">${netGoldTotal.toFixed(2)}</td>
-                            <td style="${tdBase} text-align:right; font-weight:700; color:#0f172a; font-size:13.5px; border-top:2px solid #cbd5e1;">${netRmbTotal.toFixed(2)}</td>
-                        </tr>
-                    </tbody>
-                </table>`;
-
-            const headerHTML = `
-                <div style="display:flex; justify-content:space-between; align-items:flex-end; padding-bottom:14px; border-bottom:2px solid #e2e8f0; margin-bottom:20px;">
-                    <div>
-                        <div style="font-size:22px; font-weight:700; color:#1e293b;">收益分配明细</div>
-                        ${goldRate > 0 ? `<div style="font-size:12px; color:#64748b; margin-top:6px;">${iconSvg('exchange', '#64748b', 14)} 金价比例 ${goldRate} 万金币/元</div>` : ''}
-                    </div>
-                    <div style="font-size:11.5px; color:#94a3b8; text-align:right;">共 ${details.length} 项物品 · ${currentPersonNames.length} 人</div>
-                </div>`;
-
-            screenshotDiv.innerHTML = headerHTML + itemsHTML + distHTML;
-            document.body.appendChild(screenshotDiv);
-            try {
-                const canvas = await html2canvas(screenshotDiv, { backgroundColor: '#fff', scale: 2 });
-                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-                await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-                saveImageBtn.innerHTML = iconSvg('check', '#16a34a', 16) + ' 已复制';
-                setTimeout(() => { saveImageBtn.innerHTML = iconSvg('camera', '#636e72', 16) + ' 截图并复制'; }, 1400);
-            } catch (err) { alert('截图失败'); }
-            finally { document.body.removeChild(screenshotDiv); }
-        });
-
         // 模板/粘贴窗口事件
         editTemplateBtn.addEventListener('click', () => {
             const list = appMode === 'general' ? generalTemplates : itemTemplates;
@@ -6706,14 +6810,18 @@ html[data-theme="dark"] .leader-name.npup-mini {
             normalizeTeamData();
             arrangeTeamRows();
             calculateGeneral();
-            tr.querySelector('.g-name-input').focus();
+            const mobileSheet = document.documentElement.classList.contains('m12-ready')
+                && window.matchMedia && window.matchMedia('(max-width: 620px)').matches;
+            if (!mobileSheet) tr.querySelector('.g-name-input').focus();
         });
         addFixedPersonBtn.addEventListener('click', () => {
             fixedPeopleBody.appendChild(createFixedPersonRow());
             calculateGeneral();
             const rows = fixedPeopleBody.querySelectorAll('tr');
             const last = rows[rows.length - 1];
-            if (last) last.querySelector('.f-name-input').focus();
+            const mobileSheet = document.documentElement.classList.contains('m12-ready')
+                && window.matchMedia && window.matchMedia('(max-width: 620px)').matches;
+            if (last && !mobileSheet) last.querySelector('.f-name-input').focus();
         });
         clearGeneralPeopleBtn.addEventListener('click', () => {
             if (!generalPeopleBody.querySelectorAll('tr').length) return;
@@ -6820,7 +6928,9 @@ html[data-theme="dark"] .leader-name.npup-mini {
             triggerAutoCalc();
             const nameInputs = resultTableBody.querySelectorAll('.person-name-input');
             const last = nameInputs[nameInputs.length - 1];
-            if (last) { last.focus(); last.select(); }
+            const mobileSheet = document.documentElement.classList.contains('m12-ready')
+                && window.matchMedia && window.matchMedia('(max-width: 620px)').matches;
+            if (last && !mobileSheet) { last.focus(); last.select(); }
         });
 
         // ===== 远征类型下拉 =====
@@ -7248,6 +7358,1740 @@ html[data-theme="dark"] .leader-name.npup-mini {
             </div>
         </div>
     </div>
+
+<script>
+/* ============================================================
+   编辑页移动端：一层只读卡片 + 二层全屏卡片窗口（≤620px）
+   - 一层卡片只是摘要，所有编辑都通过二层表单实时回写原来的行内控件
+   - 二层支持左右滑切换同类项、左上 n/n、右上返回图标
+   - 原有 PC 表格 DOM / 计算全部保留，手机上只是隐藏
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var MQ = window.matchMedia('(max-width: 620px)');
+  var ICON_CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+  var ICON_DOWN = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  var ICON_BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="20.5" y2="3.5"/><line x1="3.5" y1="20.5" x2="10" y2="14"/></svg>';
+  var ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
+  // 手机端操作按钮的短文案（G5）。桌面端仍然是完整文案。
+  var COMPACT_LABELS = {
+    addItemBtn: '添加', pasteItemsBtn: '粘贴', editTemplateBtn: '改模板', clearItemsBtn: '清空',
+    addPersonBtn: '添加', pastePeopleBtn: '导入',
+    addGeneralPersonBtn: '添加', pasteGeneralPeopleBtn: '导入', openTeamBtn: '调队',
+    openChiefBtn: '设团长', clearGeneralPeopleBtn: '清空',
+    addFixedPersonBtn: '添加', clearFixedPeopleBtn: '清空'
+  };
+
+  var ui = null;
+  var sheet = null;
+  var ctx = null;
+  var rafId = 0;
+  var closingTimer = 0;
+  var switching = false;
+  var switchSeq = 0;
+  var gDrag = null;
+  var suppressOverlayClickUntil = 0;
+  var bound = false;
+  var deleteAnimating = false;
+  var armedDelete = null;
+
+  // ---------- 小工具 ----------
+  function isMobile() { return MQ.matches; }
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function esc(s) { return escapeHtml(s == null ? '' : String(s)); }
+  function fireInput(node) { node.dispatchEvent(new Event('input', { bubbles: true })); }
+  function fireChange(node) { node.dispatchEvent(new Event('change', { bubbles: true })); }
+  // 二层在 #paneEdit 外面，部分回写（改名、批量、删除）不会触发它自己的标脏监听。
+  // bill-app.js 的标脏监听挂在 #paneEdit 上，这里往它里面的物品容器派发一个冒泡 input 事件，
+  // 复用原有标脏 / 自动保存，不触发任何字段自己的监听。
+  function markBillDirty() {
+    var box = document.getElementById('itemsContainer');
+    if (!box) return;
+    try { box.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+  }
+  function parseNum(raw) {
+    if (raw == null) return null;
+    var m = String(raw).replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+    if (!m) return null;
+    var n = parseFloat(m[0]);
+    return isFinite(n) ? n : null;
+  }
+  function fmtAmt(v) {
+    var n = (typeof v === 'number') ? v : parseNum(v);
+    if (n == null || !isFinite(n) || Math.abs(n) <= 0.004) return '—';
+    return n.toFixed(2);
+  }
+  function comboOpenNow() { return (typeof comboState !== 'undefined') && !!comboState.open; }
+  function initCompactLabels() {
+    Object.keys(COMPACT_LABELS).forEach(function (id) {
+      var btn = $(id);
+      if (!btn || btn.querySelector('.m1-icon-btn-short')) return;
+      btn.appendChild(el('span', 'm1-icon-btn-short', COMPACT_LABELS[id]));
+    });
+  }
+
+  // ---------- 初始 DOM：一层容器、批量栏、二层窗口 ----------
+  function ensureUi() {
+    if (ui) return ui;
+    var itemsSection = document.querySelector('#paneEdit .items-section');
+    var itemHead = itemsSection && itemsSection.querySelector('.people-card-head');
+    if (!itemHead) return null;
+
+    var batch = el('div', 'm1-batch');
+    batch.id = 'm1ItemBatch';
+    batch.setAttribute('role', 'group');
+    batch.setAttribute('aria-label', '物品批量设置，会统一修改全部物品');
+    batch.innerHTML =
+      '<div class="m1-batch-head"><span class="m1-batch-title">批量设置</span><span class="m1-batch-sub">会统一修改全部物品</span></div>' +
+      '<div class="m1-batch-pc" id="m1BatchControls"></div>';
+    itemHead.insertAdjacentElement('afterend', batch);
+
+    // 批量栏不再自己画一套按钮：直接克隆 PC 表头里的滑块和复选框，同 class、同结构、同选中样式。
+    // 点击时调用原控件，由原控件的逻辑改全部物品，再同步这里的显示。
+    var batchControls = { status: null, milk: null, tax: null, taxBadge: null, union: null, unionWrap: null, perUnit: null, perUnitWrap: null };
+    var batchPc = batch.querySelector('.m1-batch-pc');
+    (function buildBatchControls() {
+      var statusSrc = $('allStatusSwitch');
+      if (statusSrc) {
+        var statusClone = statusSrc.cloneNode(true);
+        statusClone.removeAttribute('id');
+        statusClone.classList.add('m1-batch-pc-source');
+        batchPc.appendChild(statusClone);
+        batchControls.status = statusClone;
+      }
+      var milkSrc = $('allMilkSwitch');
+      if (milkSrc) {
+        var milkClone = milkSrc.cloneNode(true);
+        milkClone.removeAttribute('id');
+        milkClone.classList.add('m1-only-general');
+        batchPc.appendChild(milkClone);
+        batchControls.milk = milkClone;
+      }
+      function cloneCheck(src, extraClass) {
+        if (!src) return null;
+        var lab = src.closest && src.closest('label');
+        if (!lab) return null;
+        var wrap = el('span', 'th-check m1-batch-check' + (extraClass ? ' ' + extraClass : ''));
+        var copy = lab.cloneNode(true);
+        var input = copy.querySelector('input[type=checkbox]');
+        if (input) input.removeAttribute('id');
+        wrap.appendChild(copy);
+        batchPc.appendChild(wrap);
+        return { wrap: wrap, input: input };
+      }
+      var unionClone = cloneCheck($('allUnionTaxCb'), 'm1-only-house');
+      if (unionClone) { batchControls.union = unionClone.input; batchControls.unionWrap = unionClone.wrap; }
+      var taxSrc = $('allTaxmodeSwitch');
+      var badgeSrc = $('taxmodeBadge');
+      if (taxSrc && badgeSrc) {
+        var taxBtn = el('button', 'm1-batch-taxbtn');
+        taxBtn.type = 'button';
+        var badgeClone = badgeSrc.cloneNode(true);
+        badgeClone.removeAttribute('id');
+        badgeClone.setAttribute('aria-hidden', 'true');
+        taxBtn.appendChild(badgeClone);
+        taxBtn.appendChild(el('span', 'th-toggle-text', '交易税'));
+        batchPc.appendChild(taxBtn);
+        batchControls.tax = taxBtn;
+        batchControls.taxBadge = badgeClone;
+      }
+      var perUnitClone = cloneCheck($('allPerUnitTaxCb'), '');
+      if (perUnitClone) { batchControls.perUnit = perUnitClone.input; batchControls.perUnitWrap = perUnitClone.wrap; }
+    })();
+
+    var itemList = el('div', 'm1-list');
+    itemList.id = 'm1ItemList';
+    itemList.tabIndex = -1;
+    itemList.setAttribute('aria-label', '物品列表');
+    batch.insertAdjacentElement('afterend', itemList);
+
+    function makeList(id, label, tableId) {
+      var table = $(tableId);
+      var card = table && table.closest('.people-card');
+      if (!card) return null;
+      var list = el('div', 'm1-list');
+      list.id = id;
+      list.tabIndex = -1;
+      list.setAttribute('aria-label', label);
+      var sc = card.querySelector('.table-scroll');
+      if (sc) sc.insertAdjacentElement('beforebegin', list);
+      else card.appendChild(list);
+      return list;
+    }
+    var generalList = makeList('m1GeneralList', '人员列表', 'generalTable');
+    var fixedList = makeList('m1FixedList', '固定工资人员列表', 'fixedTable');
+
+    var houseList = null;
+    var houseCard = $('resultCard');
+    if (houseCard) {
+      houseList = el('div', 'm1-list');
+      houseList.id = 'm1HouseList';
+      houseList.tabIndex = -1;
+      houseList.setAttribute('aria-label', '人员列表');
+      var addWrap = houseCard.querySelector('.add-person-wrap');
+      if (addWrap) houseCard.insertBefore(houseList, addWrap);
+      else houseCard.appendChild(houseList);
+    }
+
+    var overlay = el('div', 'm2-overlay');
+    overlay.id = 'm2Overlay';
+    overlay.setAttribute('aria-hidden', 'true');
+    var track = el('div', 'm2-track');
+    track.id = 'm2Track';
+    function ghostCard(cls) {
+      var g = el('div', 'm2-card m2-ghost' + (cls ? ' ' + cls : ''));
+      g.setAttribute('aria-hidden', 'true');
+      g.innerHTML =
+        '<div class="m2-head">' +
+          '<span class="m2-count"></span>' +
+          '<span class="m2-back" aria-hidden="true">' + ICON_BACK + '</span>' +
+        '</div>' +
+        '<div class="m2-scroll"><div class="m2-page"></div></div>';
+      return g;
+    }
+    var leftGhost = ghostCard('m2-slot-left');
+    var rightGhost = ghostCard('m2-slot-right');
+    var card = el('div', 'm2-card');
+    card.id = 'm2Card';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-label', '编辑窗口');
+    card.tabIndex = -1;
+    card.innerHTML =
+      '<div class="m2-head">' +
+        '<span class="m2-count" id="m2Count" aria-live="polite"></span>' +
+        '<button type="button" class="m2-back" id="m2Back" title="返回表格视角" aria-label="返回表格视角">' + ICON_BACK + '</button>' +
+      '</div>' +
+      '<div class="m2-scroll" id="m2Scroll"><div class="m2-page" id="m2Page"></div></div>';
+    track.appendChild(leftGhost);
+    track.appendChild(card);
+    track.appendChild(rightGhost);
+    overlay.appendChild(track);
+    document.body.appendChild(overlay);
+
+    ui = {
+      batch: batch,
+      batchControls: batchControls,
+      itemList: itemList,
+      generalList: generalList,
+      fixedList: fixedList,
+      houseList: houseList,
+      overlay: overlay,
+      track: track,
+      leftGhost: leftGhost,
+      rightGhost: rightGhost,
+      card: card,
+      count: $('m2Count'),
+      back: $('m2Back'),
+      scroll: $('m2Scroll'),
+      page: $('m2Page')
+    };
+    return ui;
+  }
+
+  // ---------- 调度与刷新 ----------
+  function schedule() {
+    if (!isMobile() || rafId) return;
+    rafId = requestAnimationFrame(function () {
+      rafId = 0;
+      refreshAll();
+    });
+  }
+
+  function refreshAll() {
+    if (!isMobile() || !ui) return;
+    renderItemList();
+    renderGeneralList();
+    renderFixedList();
+    renderHouseList();
+    syncBatch();
+    if (sheet) refreshSheetDynamic();
+  }
+
+  function getAllRows(type) {
+    if (type === 'item') {
+      return Array.prototype.slice.call(document.querySelectorAll('#itemsContainer .item-row'));
+    }
+    if (type === 'general') {
+      return Array.prototype.slice.call(document.querySelectorAll('#generalPeopleBody tr.g-person-row'));
+    }
+    if (type === 'fixed') {
+      return Array.prototype.slice.call(document.querySelectorAll('#fixedPeopleBody tr'));
+    }
+    if (type === 'house') {
+      return Array.prototype.slice.call(document.querySelectorAll('#resultTableBody tr'));
+    }
+    return [];
+  }
+  function getRows(type) {
+    var rows = getAllRows(type);
+    if (type === 'general') {
+      rows = rows.filter(function (tr) { return tr.style.display !== 'none'; });
+    }
+    return rows;
+  }
+
+  // ---------- 批量栏：只把 PC 表头的状态同步过来 ----------
+  function syncBatch() {
+    if (!ui || !ui.batchControls) return;
+    var bc = ui.batchControls;
+    var hasItems = !!document.querySelector('#itemsContainer .item-row');
+    var s = $('allStatusSwitch');
+    var m = $('allMilkSwitch');
+    var t = $('allTaxmodeSwitch');
+    var badgeSrc = $('taxmodeBadge');
+
+    var sv = s ? (s.dataset.status || 'claim') : 'claim';
+    if (bc.status && s) {
+      bc.status.disabled = !!s.disabled || !hasItems;
+      bc.status.dataset.status = sv;
+      bc.status.title = s.title;
+      bc.status.innerHTML = s.innerHTML;
+      var statusText = sv === 'sell' ? '待售' : (sv === 'claim' ? '可领' : '混合');
+      bc.status.setAttribute('aria-label', '批量设置全部物品状态：' + statusText + '，点按切换');
+      bc.status.setAttribute('aria-disabled', bc.status.disabled ? 'true' : 'false');
+    }
+
+    var mv = m ? (m.dataset.milk || '0') : '0';
+    if (bc.milk && m) {
+      bc.milk.disabled = !!m.disabled || !hasItems;
+      bc.milk.dataset.milk = mv;
+      bc.milk.title = m.title;
+      bc.milk.innerHTML = m.innerHTML;
+      var milkText = mv === '1' ? '奶补' : (mv === '0' ? '均分' : '混合');
+      bc.milk.setAttribute('aria-label', '批量设置全部物品类型：' + milkText + '，点按切换');
+      bc.milk.setAttribute('aria-disabled', bc.milk.disabled ? 'true' : 'false');
+    }
+
+    var tv = t ? (t.dataset.taxmode || 'free') : 'free';
+    if (bc.tax && t) {
+      bc.tax.disabled = !!t.disabled || !hasItems;
+      bc.tax.title = t.title;
+      var taxText = tv === 'none' ? '取消' : (tv === 'face' ? '当面' : (tv === 'free' ? '摆摊' : '混合'));
+      bc.tax.setAttribute('aria-label', '批量设置全部物品交易税：' + taxText + '，点按切换');
+      bc.tax.setAttribute('aria-disabled', bc.tax.disabled ? 'true' : 'false');
+      if (bc.taxBadge && badgeSrc) {
+        bc.taxBadge.dataset.taxmode = badgeSrc.dataset.taxmode || tv;
+        bc.taxBadge.innerHTML = badgeSrc.innerHTML;
+      }
+    }
+
+    function syncHeaderCheck(headerCb, cloneCb, wrap) {
+      if (!cloneCb || !headerCb) return;
+      cloneCb.checked = !!headerCb.checked;
+      cloneCb.indeterminate = !!headerCb.indeterminate;
+      cloneCb.disabled = !!headerCb.disabled || !hasItems;
+      if (wrap) wrap.classList.toggle('is-disabled', cloneCb.disabled);
+    }
+    syncHeaderCheck($('allUnionTaxCb'), bc.union, bc.unionWrap);
+    syncHeaderCheck($('allPerUnitTaxCb'), bc.perUnit, bc.perUnitWrap);
+  }
+
+  // ---------- 一层：物品 ----------
+  function isZeroTaxText(t) {
+    return /0\.00万 \(0%\)/.test(t) || t === 'R税 0元' || t === '金税 0万' || t === '家族税 0万';
+  }
+  function itemTaxLines(row, includeZero) {
+    var spans = row.querySelectorAll('.tax-lines span');
+    var generalMode = document.body.classList.contains('mode-general');
+    var out = [];
+    for (var i = 0; i < spans.length; i++) {
+      var s = spans[i];
+      if (generalMode && s.classList.contains('rmb-tax')) continue;
+      var t = (s.textContent || '').trim();
+      if (!t) continue;
+      if (!includeZero && isZeroTaxText(t)) continue;
+      out.push(t);
+    }
+    return out;
+  }
+  function pillHtml(cls, text) {
+    return '<span class="m-pill m-pill-' + cls + '">' + esc(text) + '</span>';
+  }
+  function itemCardHtml(row, i) {
+    var nameInput = row.querySelector('.item-name-input');
+    var name = ((nameInput && nameInput.value) || '').trim() || '—';
+    var qtyInput = row.querySelector('.item-quantity-input');
+    var qty = parseInt((qtyInput && qtyInput.value) || '', 10);
+    if (!qty) qty = 1;
+    var goldInput = row.querySelector('.item-gold-input');
+    var rmbInput = row.querySelector('.item-rmb-input');
+    var gold = fmtAmt(goldInput ? goldInput.value : '');
+    var rmb = fmtAmt(rmbInput ? rmbInput.value : '');
+    var statusBtn = row.querySelector('.status-switch');
+    var isSell = statusBtn && statusBtn.dataset.status === 'sell';
+    var milkBtn = row.querySelector('.milk-switch');
+    var unionCb = row.querySelector('.item-union-tax');
+    var taxBtn = row.querySelector('.taxmode-switch');
+    var taxmode = taxBtn ? (taxBtn.dataset.taxmode || 'free') : 'free';
+    var perUnitCb = row.querySelector('.item-perunit-tax');
+    var perUnit = !!(perUnitCb && perUnitCb.checked);
+    var taxLines = itemTaxLines(row, false);
+    var hasPrice = (parseNum(goldInput ? goldInput.value : '') || 0) > 0 || (parseNum(rmbInput ? rmbInput.value : '') || 0) > 0;
+    var taxHtml;
+    if (taxLines.length) {
+      taxHtml = '<div class="m1-taxlines">' + taxLines.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>';
+    } else if (hasPrice && taxmode === 'none') {
+      taxHtml = '<div class="m1-taxlines">免税</div>';
+    } else {
+      taxHtml = '<div class="m1-taxlines is-dash">—</div>';
+    }
+    var typeCellHtml;
+    if (milkBtn) {
+      var isMilk = milkBtn.dataset.milk === '1';
+      typeCellHtml = '<span class="m1-cell"><span class="m1-cell-label">类型</span>' + pillHtml(isMilk ? 'milk' : 'general', isMilk ? '奶补' : '均分') + '</span>';
+    } else {
+      var familyOn = !!(unionCb && unionCb.checked);
+      typeCellHtml = '<span class="m1-cell"><span class="m1-cell-label">家族税</span>' + pillHtml(familyOn ? 'family' : 'off', familyOn ? '是' : '否') + '</span>';
+    }
+    var tmCls = taxmode === 'none' ? 'none' : (taxmode === 'face' ? 'face' : 'free');
+    var tmTxt = taxmode === 'none' ? '取消' : (taxmode === 'face' ? '当面' : '摆摊');
+    return '<div class="m1-card m1-item-card" role="button" tabindex="0" data-mtype="item" data-idx="' + i + '" aria-label="' + esc('点击编辑物品 ' + name) + '">' +
+      '<div class="m1-item-row1">' +
+        '<span class="m1-item-name">' + esc(name) + '</span>' +
+        '<span class="m1-item-qty">' + esc(String(qty)) + '</span>' +
+        '<span class="m1-chev" aria-hidden="true">' + ICON_CHEV + '</span>' +
+      '</div>' +
+      '<div class="m1-item-row2">' +
+        '<span class="m1-cell"><span class="m1-cell-label">金币（万）</span><span class="m1-cell-val' + (gold === '—' ? ' is-dash' : '') + '">' + esc(gold) + '</span></span>' +
+        '<span class="m1-cell"><span class="m1-cell-label">人民币（元）</span><span class="m1-cell-val' + (rmb === '—' ? ' is-dash' : '') + '">' + esc(rmb) + '</span></span>' +
+        '<span class="m1-cell"><span class="m1-cell-label">税额</span>' + taxHtml + '</span>' +
+      '</div>' +
+      '<div class="m1-item-row3">' +
+        '<span class="m1-cell"><span class="m1-cell-label">状态</span>' + pillHtml(isSell ? 'sell' : 'claim', isSell ? '待售' : '可领') + '</span>' +
+        typeCellHtml +
+        '<span class="m1-cell"><span class="m1-cell-label">交易税</span>' + pillHtml(tmCls, tmTxt) + '</span>' +
+        '<span class="m1-cell"><span class="m1-cell-label">单价计税</span><span class="m1-bool' + (perUnit ? ' is-on' : '') + '">' + (perUnit ? '是' : '否') + '</span></span>' +
+      '</div>' +
+    '</div>';
+  }
+  function renderItemList() {
+    if (!ui || !ui.itemList) return;
+    var rows = getRows('item');
+    if (!rows.length) {
+      ui.itemList.innerHTML = '<div class="m1-empty">暂无物品，点下方按钮添加</div>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < rows.length; i++) html += itemCardHtml(rows[i], i);
+    ui.itemList.innerHTML = html;
+  }
+
+  // ---------- 一层：人员 ----------
+  function teamLabel(row) {
+    var cell = row.querySelector('.g-team-cell');
+    if (!cell) return '';
+    var tokens = [];
+    var main = cell.querySelector('.team-cell-main');
+    var mainTxt = main ? (main.textContent || '').replace(/\s+/g, ' ').trim() : '';
+    if (mainTxt && mainTxt !== '└') tokens.push(mainTxt);
+    else if (mainTxt === '└') tokens.push((parseInt(row.dataset.team, 10) || 1) + ' 队');
+    Array.prototype.forEach.call(cell.querySelectorAll('.chief-tag, .leader-tag'), function (t) {
+      var s = (t.textContent || '').trim();
+      if (s && tokens.indexOf(s) < 0) tokens.push(s);
+    });
+    if (!tokens.length) {
+      var raw = (cell.textContent || '').replace(/└/g, '').replace(/\s+/g, ' ').trim();
+      if (raw) tokens.push(raw);
+    }
+    return tokens.join(' · ');
+  }
+  function paidVisible(cb) {
+    return !!cb && cb.style.display !== 'none';
+  }
+  function readAmountInfo(row, cellSel) {
+    var cell = row.querySelector(cellSel);
+    var m = cell && cell.querySelector('.amt-main');
+    if (!m) return { val: '—', tags: [] };
+    var tags = [];
+    Array.prototype.forEach.call(m.querySelectorAll('.amt-top .pay-from, .amt-top .amt-tag'), function (n) {
+      var t = (n.textContent || '').trim();
+      if (t) tags.push(t);
+    });
+    var v = m.querySelector('.amt-val');
+    var raw = v ? v.textContent : m.textContent;
+    var n = parseNum(raw);
+    return { val: n == null ? '—' : fmtAmt(n), tags: tags };
+  }
+  function readHouseAmount(row, cellSel) {
+    var cell = row.querySelector(cellSel);
+    var m = cell && cell.querySelector('.amt-main');
+    if (!m) return '—';
+    return fmtAmt(parseNum(m.textContent));
+  }
+  function collectTags(infos) {
+    var out = [];
+    (infos || []).forEach(function (info) {
+      ((info && info.tags) || []).forEach(function (t) {
+        if (t && out.indexOf(t) < 0) out.push(t);
+      });
+    });
+    return out;
+  }
+  function bmHasAmount(val) {
+    return !!val && val !== '—';
+  }
+  function bmMoneyHtml(goldVal, rmbVal) {
+    var parts = [];
+    if (bmHasAmount(goldVal)) {
+      parts.push('<span class="bm-money"><span class="bm-money-k">金币</span>' +
+        '<span class="bm-money-v">' + esc(goldVal + '万') + '</span></span>');
+    }
+    if (bmHasAmount(rmbVal)) {
+      parts.push('<span class="bm-money"><span class="bm-money-k">人民币</span>' +
+        '<span class="bm-money-v">' + esc('¥' + rmbVal) + '</span></span>');
+    }
+    return parts.length
+      ? parts.join('<span class="bm-money-sep" aria-hidden="true">/</span>')
+      : '<span class="bm-money"><span class="bm-money-v is-dash">—</span></span>';
+  }
+  // 一段「找谁 + 可领/待售」；有已领勾时按查询页规则变成「已领 / 部分已领」
+  function bmPayTagsHtml(infos, amountCount, paidCount) {
+    if (!amountCount) return '';
+    var tags = collectTags(infos);
+    var payTag = '', statusTag = '';
+    tags.forEach(function (t) {
+      if (!payTag && (t === '找团长' || t === '找队长')) payTag = t;
+      if (!statusTag && (t === '可领' || t === '待售')) statusTag = t;
+    });
+    var html = '';
+    if (payTag) {
+      html += '<span class="pay-from ' + (payTag === '找团长' ? 'pay-leader' : 'pay-member') + '">' + esc(payTag) + '</span>';
+    }
+    var label = statusTag || '可领';
+    var cls = label === '待售' ? 'tag-sell' : 'tag-claim';
+    if (paidCount > 0) {
+      var allPaid = paidCount >= amountCount;
+      label = allPaid ? '已领' : '部分已领';
+      cls = allPaid ? 'tag-done' : 'tag-part';
+    }
+    html += '<span class="amt-tag ' + cls + '">' + esc(label) + '</span>';
+    return '<span class="bm-m-tags">' + html + '</span>';
+  }
+  // 固定工资 / 家务人员没有「找谁 / 可领」，有已领状态时也用同一行内标签显示
+  function bmPaidStatusHtml(amountCount, paidCount) {
+    if (!paidCount) return '';
+    var allPaid = paidCount >= amountCount;
+    return '<span class="bm-m-tags"><span class="amt-tag ' +
+      (allPaid ? 'tag-done' : 'tag-part') + '">' + (allPaid ? '已领' : '部分已领') + '</span></span>';
+  }
+  function bmPaidCheckBtnHtml(field, on, label) {
+    return '<button type="button" class="m1-paid-btn" role="checkbox" aria-checked="' + (on ? 'true' : 'false') + '" data-paid-field="' + field + '" aria-label="' + esc(label) + '">' +
+      '<span class="bm-m-box' + (on ? ' is-on' : '') + '" aria-hidden="true"></span></button>';
+  }
+  function bmPaidChecksHtml(goldOn, goldPaid, rmbOn, rmbPaid) {
+    var parts = [];
+    if (goldOn) parts.push(bmPaidCheckBtnHtml('gold', goldPaid, '金币已领'));
+    if (rmbOn) parts.push(bmPaidCheckBtnHtml('rmb', rmbPaid, '人民币已领'));
+    if (!parts.length) return '';
+    return '<span class="m1-paid-checks">' + parts.join('<i aria-hidden="true">/</i>') + '</span>';
+  }
+  function personRowHtml(type, idx, name, teamHtml, nameTagsHtml, payTagsHtml, moneyHtml, checksHtml, rowClass) {
+    return '<tr class="m1-person-row' + (rowClass ? ' ' + rowClass : '') + '" data-mtype="' + type + '" data-idx="' + idx + '">' +
+      '<td class="num bm-team">' + teamHtml + '</td>' +
+      '<td class="who bm-m-name"><span class="m1-person-main">' + esc(name) + nameTagsHtml + '</span>' +
+        '<button type="button" class="m1-open-btn" aria-label="' + esc('打开编辑 ' + name) + '" title="打开编辑">' + ICON_CHEV + '</button></td>' +
+      '<td class="bm-m">' + payTagsHtml +
+        '<span class="bm-m-line"><span class="bm-m-amt">' + moneyHtml + '</span>' + checksHtml + '</span>' +
+      '</td>' +
+    '</tr>';
+  }
+  function personTableHtml(type, rows, nameHeader, buildRow) {
+    var body = '', hasGold = false, hasRmb = false, seenTeams = {};
+    for (var i = 0; i < rows.length; i++) {
+      var item = buildRow(rows[i], i, seenTeams);
+      body += item.html;
+      if (item.hasGold) hasGold = true;
+      if (item.hasRmb) hasRmb = true;
+    }
+    if (!body) return '';
+    var amountHead = hasGold && hasRmb ? '金币 / 人民币' : (hasRmb ? '人民币' : (hasGold ? '金币' : '金额'));
+    return '<table class="bm-table bm-members-table m1-person-table">' +
+      '<thead><tr><th class="num">' + (type === 'general' ? '队' : '') + '</th>' +
+        '<th>' + esc(nameHeader) + '</th><th class="bm-m">' + amountHead + '</th></tr></thead>' +
+      '<tbody>' + body + '</tbody></table>';
+  }
+  function generalPersonRowHtml(row, i, seenTeams) {
+    var name = ((row.querySelector('.g-name-input') || {}).value || '').trim() || '—';
+    var team = parseInt(row.dataset.team, 10) || 1;
+    var isHead = !seenTeams[team];
+    if (isHead) seenTeams[team] = true;
+    var teamHtml = isHead ? (team + ' 队') : '<span class="bm-dash">└</span>';
+    var chief = row.dataset.chief === '1';
+    var leader = row.dataset.leader === '1';
+    var showLeader = leader && payMode === 'team';
+    var nameTags = (chief ? '<span class="bm-tag chief">团长</span>' : '') +
+      (showLeader ? '<span class="bm-tag leader">队长</span>' : '');
+    var gold = readAmountInfo(row, '.g-gold-cell');
+    var rmb = readAmountInfo(row, '.g-rmb-cell');
+    var checks = row.querySelectorAll('.paid-check');
+    var goldPaid = !!(checks[0] && checks[0].checked && paidVisible(checks[0]));
+    var rmbPaid = !!(checks[1] && checks[1].checked && paidVisible(checks[1]));
+    var goldOn = bmHasAmount(gold.val), rmbOn = bmHasAmount(rmb.val);
+    var amountCount = (goldOn ? 1 : 0) + (rmbOn ? 1 : 0);
+    var paidCount = (goldPaid ? 1 : 0) + (rmbPaid ? 1 : 0);
+    var rowClass = chief ? 'bm-chief-row' : (showLeader ? 'bm-leader-row' : '');
+    return {
+      html: personRowHtml('general', i, name, teamHtml, nameTags,
+        bmPayTagsHtml([gold, rmb], amountCount, paidCount),
+        bmMoneyHtml(goldOn ? gold.val : '', rmbOn ? rmb.val : ''),
+        bmPaidChecksHtml(goldOn, goldPaid, rmbOn, rmbPaid), rowClass),
+      hasGold: goldOn,
+      hasRmb: rmbOn
+    };
+  }
+  function fixedPersonRowHtml(row, i) {
+    var name = ((row.querySelector('.f-name-input') || {}).value || '').trim() || '—';
+    var checks = row.querySelectorAll('.paid-check');
+    var gold = fmtAmt((row.querySelector('.f-gold-input') || {}).value || '');
+    var rmb = fmtAmt((row.querySelector('.f-rmb-input') || {}).value || '');
+    var goldPaid = !!(checks[0] && checks[0].checked && paidVisible(checks[0]));
+    var rmbPaid = !!(checks[1] && checks[1].checked && paidVisible(checks[1]));
+    var goldOn = bmHasAmount(gold), rmbOn = bmHasAmount(rmb);
+    var amountCount = (goldOn ? 1 : 0) + (rmbOn ? 1 : 0);
+    var paidCount = (goldPaid ? 1 : 0) + (rmbPaid ? 1 : 0);
+    return {
+      html: personRowHtml('fixed', i, name, '', '',
+        bmPaidStatusHtml(amountCount, paidCount),
+        bmMoneyHtml(goldOn ? gold : '', rmbOn ? rmb : ''),
+        bmPaidChecksHtml(goldOn, goldPaid, rmbOn, rmbPaid), ''),
+      hasGold: goldOn,
+      hasRmb: rmbOn
+    };
+  }
+  function housePersonRowHtml(row, i) {
+    var name = ((row.querySelector('.person-name-input') || {}).value || '').trim() || '—';
+    var gold = readHouseAmount(row, '.gold-cell');
+    var rmb = readHouseAmount(row, '.rmb-cell');
+    var gcb = row.querySelector('.gold-cell .paid-check');
+    var rcb = row.querySelector('.rmb-cell .paid-check');
+    var goldPaid = !!(gcb && gcb.checked && paidVisible(gcb));
+    var rmbPaid = !!(rcb && rcb.checked && paidVisible(rcb));
+    var goldOn = bmHasAmount(gold), rmbOn = bmHasAmount(rmb);
+    var amountCount = (goldOn ? 1 : 0) + (rmbOn ? 1 : 0);
+    var paidCount = (goldPaid ? 1 : 0) + (rmbPaid ? 1 : 0);
+    return {
+      html: personRowHtml('house', i, name, '', '',
+        bmPaidStatusHtml(amountCount, paidCount),
+        bmMoneyHtml(goldOn ? gold : '', rmbOn ? rmb : ''),
+        bmPaidChecksHtml(goldOn, goldPaid, rmbOn, rmbPaid), ''),
+      hasGold: goldOn,
+      hasRmb: rmbOn
+    };
+  }
+  function renderGeneralList() {
+    if (!ui || !ui.generalList) return;
+    var rows = getRows('general');
+    if (!rows.length) {
+      ui.generalList.innerHTML = '';
+      ui.generalList.style.display = 'none';
+      return;
+    }
+    ui.generalList.style.display = '';
+    ui.generalList.innerHTML = personTableHtml('general', rows, '游戏角色名', generalPersonRowHtml);
+  }
+  function renderFixedList() {
+    if (!ui || !ui.fixedList) return;
+    var rows = getRows('fixed');
+    if (!rows.length) {
+      ui.fixedList.innerHTML = '';
+      ui.fixedList.style.display = 'none';
+      return;
+    }
+    ui.fixedList.style.display = '';
+    ui.fixedList.innerHTML = personTableHtml('fixed', rows, '游戏角色名', fixedPersonRowHtml);
+  }
+  function renderHouseList() {
+    if (!ui || !ui.houseList) return;
+    var rows = getRows('house');
+    if (!rows.length) {
+      ui.houseList.innerHTML = '';
+      ui.houseList.style.display = 'none';
+      return;
+    }
+    ui.houseList.style.display = '';
+    ui.houseList.innerHTML = personTableHtml('house', rows, '人员名称', housePersonRowHtml);
+  }
+
+  // ---------- 二层：字段构件 ----------
+  function makeField(label, control) {
+    var f = el('div', 'm2-field');
+    f.appendChild(el('div', 'm2-label', label));
+    if (control) f.appendChild(control);
+    return f;
+  }
+  function addTextField(form, label, orig) {
+    var inp = document.createElement('input');
+    inp.type = orig.type || 'text';
+    inp.className = 'm2-input';
+    inp.value = orig.value;
+    inp.setAttribute('aria-label', label);
+    ['placeholder', 'min', 'max', 'step', 'maxlength', 'inputmode', 'autocomplete', 'spellcheck'].forEach(function (a) {
+      var v = orig.getAttribute(a);
+      if (v !== null) inp.setAttribute(a, v);
+    });
+    if (inp.type === 'number' && !inp.getAttribute('inputmode')) inp.setAttribute('inputmode', 'decimal');
+    if (!inp.getAttribute('autocomplete')) inp.setAttribute('autocomplete', 'off');
+    if (!inp.getAttribute('spellcheck')) inp.setAttribute('spellcheck', 'false');
+    form.appendChild(makeField(label, inp));
+    inp.addEventListener('input', function () {
+      orig.value = inp.value;
+      fireInput(orig);
+      schedule();
+    });
+    return inp;
+  }
+  function addSelectField(form, label, orig) {
+    var wrap = el('div', 'm2-select-wrap');
+    var sel = document.createElement('select');
+    sel.className = 'm2-select';
+    sel.setAttribute('aria-label', label);
+    Array.prototype.forEach.call(orig.options, function (o) {
+      var op = document.createElement('option');
+      op.value = o.value;
+      op.textContent = o.textContent;
+      if (o.selected) op.selected = true;
+      sel.appendChild(op);
+    });
+    sel.value = orig.value;
+    wrap.appendChild(sel);
+    var arrow = el('span', 'm2-select-arrow');
+    arrow.innerHTML = ICON_DOWN;
+    arrow.setAttribute('aria-hidden', 'true');
+    wrap.appendChild(arrow);
+    form.appendChild(makeField(label, wrap));
+    sel.addEventListener('change', function () {
+      orig.value = sel.value;
+      fireChange(orig);
+      schedule();
+    });
+    return sel;
+  }
+  function addCheckRow(form, label, orig) {
+    var lab = el('label', 'm2-check-row');
+    var main = el('span', 'm2-check-main');
+    var cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = !!orig.checked;
+    cb.disabled = !!orig.disabled || orig.style.display === 'none';
+    main.appendChild(cb);
+    main.appendChild(el('span', '', label));
+    var note = el('span', 'm2-check-note', '');
+    lab.appendChild(main);
+    lab.appendChild(note);
+    form.appendChild(lab);
+    cb.addEventListener('change', function () {
+      orig.checked = cb.checked;
+      fireChange(orig);
+      schedule();
+    });
+    return { cb: cb, note: note, wrap: lab, orig: orig };
+  }
+  function paintPaidCheck(entry, orig) {
+    if (!entry || !entry.btn || !orig) return;
+    var checked = !!orig.checked;
+    entry.btn.classList.toggle('is-on', checked);
+    entry.btn.setAttribute('aria-checked', checked ? 'true' : 'false');
+    entry.btn.style.display = orig.style.display === 'none' ? 'none' : '';
+    entry.btn.disabled = !!orig.disabled;
+  }
+  function disarmDelete() {
+    if (!armedDelete) return;
+    clearTimeout(armedDelete.timer);
+    var b = armedDelete.btn;
+    if (b && b.isConnected) {
+      b.classList.remove('is-armed');
+      b.setAttribute('aria-label', armedDelete.label);
+      var span = b.querySelector('span');
+      if (span) span.textContent = armedDelete.label;
+    }
+    armedDelete = null;
+  }
+  function addInlinePaid(host, orig, ariaLabel) {
+    var btn = el('button', 'm2-paid-check');
+    btn.type = 'button';
+    btn.setAttribute('role', 'checkbox');
+    if (ariaLabel) {
+      btn.setAttribute('aria-label', ariaLabel);
+      btn.title = ariaLabel;
+    }
+    var box = el('span', 'm2-paid-box');
+    box.setAttribute('aria-hidden', 'true');
+    btn.appendChild(box);
+    var label = el('span', 'm2-paid-label', '已领');
+    btn.appendChild(label);
+    if (host) host.appendChild(btn);
+    var entry = { btn: btn, label: label, note: null, wrap: btn, orig: orig };
+    btn.addEventListener('click', function () {
+      if (btn.disabled) return;
+      orig.checked = !orig.checked;
+      fireChange(orig);
+      paintPaidCheck(entry, orig);
+      schedule();
+    });
+    paintPaidCheck(entry, orig);
+    return entry;
+  }
+  function addTextFieldWithPaid(form, label, orig, paidOrig, paidLabel) {
+    var inp = addTextField(form, label, orig);
+    var field = form.lastElementChild;
+    var line = el('div', 'm2-money-input-line');
+    inp.parentNode.insertBefore(line, inp);
+    line.appendChild(inp);
+    var paid = paidOrig ? addInlinePaid(line, paidOrig, paidLabel) : null;
+    return { input: inp, paid: paid, field: field };
+  }
+  function addSegField(form, label, kind, values, current, onPick, ariaLabel) {
+    var group = el('div', 'm-seg m-seg--full');
+    group.dataset.kind = kind;
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', ariaLabel || label);
+    values.forEach(function (v) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.v = v.value;
+      b.textContent = v.label;
+      b.addEventListener('click', function () { onPick(v.value); });
+      group.appendChild(b);
+    });
+    form.appendChild(makeField(label, group));
+    var api = {
+      group: group,
+      paint: function (val) {
+        Array.prototype.forEach.call(group.querySelectorAll('button'), function (b) {
+          var on = b.dataset.v === val;
+          b.classList.toggle('is-on', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+    };
+    api.paint(current);
+    return api;
+  }
+  function addAmountReadout(form, label, paidOrig, paidLabel) {
+    var row = el('div', 'm2-row m2-money-row');
+    var head = el('div', 'm2-money-head');
+    head.appendChild(el('span', 'm2-row-label', label));
+    var side = el('div', 'm2-money-side');
+    var text = el('span', 'm2-money-val');
+    side.appendChild(text);
+    var paid = paidOrig ? addInlinePaid(side, paidOrig, paidLabel) : null;
+    head.appendChild(side);
+    row.appendChild(head);
+    var tags = el('span', 'm2-tags');
+    tags.style.display = 'none';
+    row.appendChild(tags);
+    form.appendChild(row);
+    return { tags: tags, text: text, paid: paid };
+  }
+  function addTaxReadout(form, label) {
+    var f = el('div', 'm2-field');
+    f.appendChild(el('div', 'm2-label', label));
+    var box = el('div', 'm2-tax');
+    f.appendChild(box);
+    form.appendChild(f);
+    return box;
+  }
+  function addDeleteButton(form, what, row, type) {
+    var b = el('button', 'm2-del');
+    b.type = 'button';
+    var label = '删除这个' + what;
+    b.innerHTML = ICON_TRASH + '<span>' + esc(label) + '</span>';
+    b.setAttribute('aria-label', label);
+    form.appendChild(b);
+    b.addEventListener('click', function () {
+      if (b.disabled || deleteAnimating || switching) return;
+      if (!(armedDelete && armedDelete.btn === b)) {
+        // 第一下只变成确认态，不删；再点一下才真的删，避免误以为没删而连删好几个
+        disarmDelete();
+        b.classList.add('is-armed');
+        b.setAttribute('aria-label', '再点一次删除');
+        var span = b.querySelector('span');
+        if (span) span.textContent = '再点一次删除';
+        armedDelete = {
+          btn: b,
+          label: label,
+          timer: setTimeout(disarmDelete, 4000)
+        };
+        return;
+      }
+      clearTimeout(armedDelete.timer);
+      armedDelete = null;
+      b.disabled = true;
+      deleteCurrentRow(type, row);
+    });
+    return b;
+  }
+
+  // ---------- 二层：各类型的完整表单 ----------
+  function renderItemSheet(row, form) {
+    var isGeneral = !!row.querySelector('.milk-switch');
+
+    // 物品名（可搜索下拉，复用行内 combo）
+    var nameField = el('div', 'm2-field');
+    nameField.appendChild(el('div', 'm2-label', '物品名'));
+    var comboWrap = el('div', 'm2-combo');
+    var nameInp = document.createElement('input');
+    nameInp.type = 'text';
+    nameInp.className = 'm2-input';
+    nameInp.placeholder = '输入或选择物品';
+    nameInp.autocomplete = 'off';
+    nameInp.spellcheck = false;
+    nameInp.value = row.querySelector('.item-name-input').value;
+    nameInp.setAttribute('aria-label', '物品名');
+    comboWrap.appendChild(nameInp);
+    var arrow = el('span', 'm2-combo-arrow');
+    arrow.innerHTML = ICON_DOWN;
+    arrow.setAttribute('aria-hidden', 'true');
+    comboWrap.appendChild(arrow);
+    nameField.appendChild(comboWrap);
+    form.appendChild(nameField);
+    ctx.nameInput = nameInp;
+
+    addTextField(form, '数量', row.querySelector('.item-quantity-input'));
+    ctx.goldInp = addTextField(form, '金币（万）', row.querySelector('.item-gold-input'));
+    addTextField(form, '人民币（元）', row.querySelector('.item-rmb-input'));
+
+    var statusOrig = row.querySelector('.status-switch');
+    var statusSeg = addSegField(form, '状态', 'status',
+      [{ value: 'claim', label: '可领' }, { value: 'sell', label: '待售' }],
+      statusOrig.dataset.status === 'sell' ? 'sell' : 'claim',
+      function (v) {
+        var cur = statusOrig.dataset.status === 'sell' ? 'sell' : 'claim';
+        if (cur !== v) statusOrig.click();
+        statusSeg.paint(statusOrig.dataset.status === 'sell' ? 'sell' : 'claim');
+        schedule();
+      }, '状态：可领或待售');
+
+    if (isGeneral) {
+      var milkOrig = row.querySelector('.milk-switch');
+      var milkSeg = addSegField(form, '类型', 'milk',
+        [{ value: 'general', label: '均分' }, { value: 'milk', label: '奶补' }],
+        milkOrig.dataset.milk === '1' ? 'milk' : 'general',
+        function (v) {
+          var cur = milkOrig.dataset.milk === '1' ? 'milk' : 'general';
+          if (cur !== v) milkOrig.click();
+          milkSeg.paint(milkOrig.dataset.milk === '1' ? 'milk' : 'general');
+          schedule();
+        }, '类型：均分或奶补');
+    } else {
+      addCheckRow(form, '家族税', row.querySelector('.item-union-tax'));
+    }
+
+    var taxOrig = row.querySelector('.taxmode-switch');
+    var taxSeg = addSegField(form, '交易税', 'taxmode',
+      [{ value: 'none', label: '取消' }, { value: 'free', label: '摆摊' }, { value: 'face', label: '当面' }],
+      taxOrig.dataset.taxmode || 'free',
+      function (v) {
+        var cur = taxOrig.dataset.taxmode || 'free';
+        if (cur !== v) {
+          var opt = taxOrig.querySelector('.tm-' + v);
+          if (opt) opt.click();
+        }
+        taxSeg.paint(taxOrig.dataset.taxmode || 'free');
+        schedule();
+      }, '交易税：取消、摆摊或当面');
+
+    ctx.perUnitCb = addCheckRow(form, '单价计税', row.querySelector('.item-perunit-tax'));
+    ctx.taxBox = addTaxReadout(form, '税额明细');
+
+    addDeleteButton(form, '物品', row, 'item');
+    wireItemCombo(row, nameInp);
+  }
+
+  function renderGeneralSheet(row, form) {
+    var team = teamLabel(row);
+    var teamVal = el('span', 'm2-row-val');
+    teamVal.textContent = team || '—';
+    if (!team) teamVal.classList.add('is-dash');
+    var teamRow = el('div', 'm2-row');
+    teamRow.appendChild(el('span', 'm2-row-label', '队伍 / 身份'));
+    teamRow.appendChild(teamVal);
+    form.appendChild(teamRow);
+    ctx.teamVal = teamVal;
+
+    addSelectField(form, '职业', row.querySelector('.g-job-select'));
+    addTextField(form, '游戏角色名', row.querySelector('.g-name-input'));
+    addTextField(form, '权重', row.querySelector('.g-weight-input'));
+    var checks = row.querySelectorAll('.paid-check');
+    var goldRead = addAmountReadout(form, '金币', checks[0], '金币已领');
+    ctx.goldRead = goldRead;
+    ctx.goldPaid = goldRead.paid;
+    var rmbRead = addAmountReadout(form, '人民币', checks[1], '人民币已领');
+    ctx.rmbRead = rmbRead;
+    ctx.rmbPaid = rmbRead.paid;
+    refreshGeneralReadout(goldRead, row, '.g-gold-cell', 'gold');
+    refreshGeneralReadout(rmbRead, row, '.g-rmb-cell', 'rmb');
+    addDeleteButton(form, '人员', row, 'general');
+  }
+
+  function renderFixedSheet(row, form) {
+    addSelectField(form, '职业', row.querySelector('.f-job-select'));
+    addTextField(form, '游戏角色名', row.querySelector('.f-name-input'));
+    var checks = row.querySelectorAll('.paid-check');
+    var goldField = addTextFieldWithPaid(form, '固定金币（万）', row.querySelector('.f-gold-input'), checks[0], '金币已领');
+    ctx.goldPaid = goldField.paid;
+    var rmbField = addTextFieldWithPaid(form, '固定人民币（元）', row.querySelector('.f-rmb-input'), checks[1], '人民币已领');
+    ctx.rmbPaid = rmbField.paid;
+    addTextField(form, '备注', row.querySelector('.f-note-input'));
+    addDeleteButton(form, '人员', row, 'fixed');
+  }
+
+  function renderHouseSheet(row, form) {
+    addTextField(form, '人员名称', row.querySelector('.person-name-input'));
+    addTextField(form, '权重', row.querySelector('.weight-input'));
+    var gcb = row.querySelector('.gold-cell .paid-check');
+    var rcb = row.querySelector('.rmb-cell .paid-check');
+    var goldRead = addAmountReadout(form, '金币', gcb, '金币已领');
+    ctx.goldRead = goldRead;
+    ctx.goldPaid = goldRead.paid;
+    var rmbRead = addAmountReadout(form, '人民币', rcb, '人民币已领');
+    ctx.rmbRead = rmbRead;
+    ctx.rmbPaid = rmbRead.paid;
+    refreshPlainAmount(goldRead, row, '.gold-cell', 'gold');
+    refreshPlainAmount(rmbRead, row, '.rmb-cell', 'rmb');
+    addDeleteButton(form, '人员', row, 'house');
+  }
+
+  // ---------- 物品名下拉：把二层输入框接到行内 combo ----------
+  function wireItemCombo(row, inp) {
+    var origName = row.querySelector('.item-name-input');
+    var origGold = row.querySelector('.item-gold-input');
+    var origPer = row.querySelector('.item-perunit-tax');
+    inp.addEventListener('focus', function () {
+      var cur = inp.value.trim();
+      var isTpl = getActiveTemplates().some(function (t) { return t.displayName === cur; });
+      openCombo(inp, row, isTpl ? '' : cur);
+    });
+    inp.addEventListener('click', function () {
+      if (!comboState.open || comboState.input !== inp) {
+        var cur = inp.value.trim();
+        var isTpl = getActiveTemplates().some(function (t) { return t.displayName === cur; });
+        openCombo(inp, row, isTpl ? '' : cur);
+      }
+    });
+    inp.addEventListener('input', function () {
+      origName.value = inp.value;
+      markBillDirty();
+      if (origGold.dataset.auto === '1' && row.dataset.templateName && inp.value !== row.dataset.templateName) {
+        origGold.value = '';
+        delete origGold.dataset.auto;
+        delete row.dataset.templateName;
+        if (ctx && ctx.goldInp) ctx.goldInp.value = '';
+      }
+      openCombo(inp, row, inp.value);
+      updateItemTaxSilent(row);
+      triggerAutoCalc();
+      schedule();
+    });
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!comboState.open || comboState.input !== inp) { openCombo(inp, row, inp.value); return; }
+        setComboActive(comboState.active + (e.key === 'ArrowDown' ? 1 : -1));
+      } else if (e.key === 'Enter') {
+        if (comboState.open && comboState.input === inp) {
+          e.preventDefault();
+          if (comboState.items.length) {
+            chooseComboItem(comboState.active);
+            afterItemComboChoose();
+          } else {
+            closeCombo();
+          }
+        }
+      } else if (e.key === 'Escape') {
+        if (comboState.open && comboState.input === inp) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeCombo();
+        }
+      } else if (e.key === 'Tab') {
+        closeCombo();
+      }
+    });
+    inp.addEventListener('blur', function () {
+      setTimeout(function () { if (comboState.input === inp) closeCombo(); }, 150);
+      var beforeGold = origGold.value;
+      var beforePer = origPer.checked;
+      autoFillFromName(row, inp);
+      if (beforeGold !== origGold.value || beforePer !== origPer.checked) markBillDirty();
+      syncItemInputsFromRow(row);
+      schedule();
+    });
+  }
+  function syncItemInputsFromRow(row) {
+    if (!ctx || !sheet || sheet.type !== 'item') return;
+    var gold = row.querySelector('.item-gold-input');
+    if (ctx.goldInp && ctx.goldInp !== document.activeElement && gold) ctx.goldInp.value = gold.value;
+    var per = row.querySelector('.item-perunit-tax');
+    if (ctx.perUnitCb && ctx.perUnitCb.cb && per) ctx.perUnitCb.cb.checked = !!per.checked;
+    refreshSheetDynamic();
+  }
+  function afterItemComboChoose() {
+    if (!sheet || sheet.type !== 'item' || !ctx) return;
+    var row = sheet.rows[sheet.index];
+    if (!row || !row.isConnected) return;
+    var origName = row.querySelector('.item-name-input');
+    if (origName && ctx.nameInput) origName.value = ctx.nameInput.value;
+    markBillDirty();
+    updateItemTaxSilent(row);
+    triggerAutoCalc();
+    syncItemInputsFromRow(row);
+    schedule();
+  }
+
+  // ---------- 二层：动态只读值 / 已领可用状态 ----------
+  function fillTaxBox(box, row) {
+    var lines = itemTaxLines(row, true);
+    box.innerHTML = '';
+    if (!lines.length) {
+      box.textContent = '—';
+      box.classList.add('is-dash');
+      return;
+    }
+    box.classList.remove('is-dash');
+    lines.forEach(function (t) { box.appendChild(el('span', '', t)); });
+  }
+  function pillNode(cls, text) {
+    var n = el('span', 'm-pill m-pill-' + cls);
+    n.textContent = text;
+    return n;
+  }
+  function refreshGeneralReadout(entry, row, cellSel, kind) {
+    if (!entry) return;
+    var info = readAmountInfo(row, cellSel);
+    entry.text.textContent = info.val === '—' ? '—' : (kind === 'rmb' ? '¥' + info.val : info.val + '万');
+    entry.text.classList.toggle('is-dash', info.val === '—');
+    entry.tags.innerHTML = '';
+    if (info.tags.length) {
+      entry.tags.style.display = '';
+      info.tags.forEach(function (t) {
+        var cls = t === '待售' ? 'sell' : (t === '可领' ? 'claim' : 'info');
+        entry.tags.appendChild(pillNode(cls, t));
+      });
+    } else {
+      entry.tags.style.display = 'none';
+    }
+  }
+  function refreshPlainAmount(entry, row, cellSel, kind) {
+    if (!entry) return;
+    var val = readHouseAmount(row, cellSel);
+    entry.text.textContent = val === '—' ? '—' : (kind === 'rmb' ? '¥' + val : val + '万');
+    entry.text.classList.toggle('is-dash', val === '—');
+    if (entry.tags) {
+      entry.tags.innerHTML = '';
+      entry.tags.style.display = 'none';
+    }
+  }
+  function refreshPaid(entry, origCb) {
+    if (!entry || !origCb) return;
+    paintPaidCheck(entry, origCb);
+  }
+  function refreshSheetDynamic() {
+    if (!sheet || !ctx || deleteAnimating) return;
+    var row = sheet.rows[sheet.index];
+    if (!row || !row.isConnected) { recoverSheet(); return; }
+    ctx.row = row;
+    if (sheet.type === 'item') {
+      if (ctx.taxBox) fillTaxBox(ctx.taxBox, row);
+    } else if (sheet.type === 'general') {
+      var checks = row.querySelectorAll('.paid-check');
+      refreshGeneralReadout(ctx.goldRead, row, '.g-gold-cell', 'gold');
+      refreshGeneralReadout(ctx.rmbRead, row, '.g-rmb-cell', 'rmb');
+      refreshPaid(ctx.goldPaid, checks[0]);
+      refreshPaid(ctx.rmbPaid, checks[1]);
+    } else if (sheet.type === 'fixed') {
+      var fchecks = row.querySelectorAll('.paid-check');
+      refreshPaid(ctx.goldPaid, fchecks[0]);
+      refreshPaid(ctx.rmbPaid, fchecks[1]);
+    } else if (sheet.type === 'house') {
+      refreshPlainAmount(ctx.goldRead, row, '.gold-cell', 'gold');
+      refreshPlainAmount(ctx.rmbRead, row, '.rmb-cell', 'rmb');
+      refreshPaid(ctx.goldPaid, row.querySelector('.gold-cell .paid-check'));
+      refreshPaid(ctx.rmbPaid, row.querySelector('.rmb-cell .paid-check'));
+    }
+  }
+
+  // ---------- 二层：打开、切换、关闭 ----------
+  function openSheet(type, index) {
+    if (!isMobile()) return;
+    ensureUi();
+    if (!ui) return;
+    disarmDelete();
+    deleteAnimating = false;
+    var rows = getRows(type);
+    if (!rows.length) return;
+    if (!(index >= 0 && index < rows.length)) index = 0;
+    if (sheet) closeSheet(true);
+    clearTimeout(closingTimer);
+    if (comboOpenNow()) closeCombo();
+    sheet = { type: type, rows: rows, index: index };
+    ctx = null;
+    document.documentElement.classList.add('m2-open');
+    ui.overlay.classList.remove('is-closing');
+    ui.overlay.classList.add('is-open');
+    ui.overlay.setAttribute('aria-hidden', 'false');
+    renderCurrentSheet();
+    requestAnimationFrame(function () {
+      if (!sheet) return;
+      try { ui.card.focus({ preventScroll: true }); } catch (e) { try { ui.card.focus(); } catch (e2) {} }
+    });
+  }
+
+  function closeSheet(immediate) {
+    disarmDelete();
+    deleteAnimating = false;
+    var wasType = sheet ? sheet.type : null;
+    var wasIdx = sheet ? sheet.index : 0;
+    if (sheet) {
+      if (comboOpenNow()) closeCombo();
+      blurActiveInput();
+      sheet = null;
+      ctx = null;
+      switching = false;
+      switchSeq++;
+      gDrag = null;
+    }
+    document.documentElement.classList.remove('m2-open');
+    if (!ui) return;
+    clearTimeout(closingTimer);
+    if (immediate) {
+      ui.overlay.classList.remove('is-open', 'is-closing');
+      ui.overlay.setAttribute('aria-hidden', 'true');
+      if (wasType) restoreFocus(wasType, wasIdx);
+      return;
+    }
+    if (!wasType) {
+      ui.overlay.classList.remove('is-open', 'is-closing');
+      ui.overlay.setAttribute('aria-hidden', 'true');
+      return;
+    }
+    ui.overlay.classList.remove('is-open');
+    ui.overlay.classList.add('is-closing');
+    ui.overlay.setAttribute('aria-hidden', 'true');
+    closingTimer = setTimeout(function () {
+      ui.overlay.classList.remove('is-closing');
+      restoreFocus(wasType, wasIdx);
+    }, 150);
+  }
+
+  function restoreFocus(type, idx) {
+    if (!isMobile() || !ui) return;
+    var list = type === 'item' ? ui.itemList
+      : type === 'general' ? ui.generalList
+      : type === 'fixed' ? ui.fixedList
+      : type === 'house' ? ui.houseList : null;
+    if (!list) return;
+    var cards = list.querySelectorAll('.m1-card');
+    var target = cards.length ? cards[Math.max(0, Math.min(idx, cards.length - 1))] : null;
+    try { (target || list).focus({ preventScroll: true }); } catch (e) { try { (target || list).focus(); } catch (e2) {} }
+  }
+
+  function blurActiveInput() {
+    var a = document.activeElement;
+    if (!a || !ui || !ui.card.contains(a) || a === ui.card) return;
+    try { a.blur(); } catch (e) {}
+  }
+
+  function renderSheetInto(form, type, row) {
+    if (type === 'item') renderItemSheet(row, form);
+    else if (type === 'general') renderGeneralSheet(row, form);
+    else if (type === 'fixed') renderFixedSheet(row, form);
+    else if (type === 'house') renderHouseSheet(row, form);
+  }
+  function sealGhostCard(ghost) {
+    Array.prototype.forEach.call(
+      ghost.querySelectorAll('a[href], button, input, select, textarea, [tabindex]'),
+      function (n) { n.setAttribute('tabindex', '-1'); }
+    );
+  }
+  // 相邻卡片只渲染可看的表单，不能输入 / 聚焦；滑动时才露出它的边缘
+  function fillGhostCard(ghost, row, index, total, type) {
+    if (!ghost) return;
+    ghost.classList.toggle('is-empty', !row);
+    ghost.setAttribute('aria-hidden', 'true');
+    var count = ghost.querySelector('.m2-count');
+    var page = ghost.querySelector('.m2-page');
+    if (!page) return;
+    page.innerHTML = '';
+    if (!row || !row.isConnected) {
+      if (count) count.textContent = '';
+      return;
+    }
+    if (count) count.textContent = (index + 1) + '/' + total;
+    var form = el('div', 'm2-form');
+    page.appendChild(form);
+    var realCtx = ctx;
+    try {
+      ctx = { type: type, row: row, form: form, ghost: true };
+      renderSheetInto(form, type, row);
+    } finally {
+      ctx = realCtx;
+    }
+    sealGhostCard(ghost);
+    var sc = ghost.querySelector('.m2-scroll');
+    if (sc) sc.scrollTop = 0;
+  }
+  function resetTrackPosition() {
+    if (!ui) return;
+    ui.track.style.transition = 'none';
+    ui.track.style.transform = 'translateX(0)';
+    void ui.track.offsetWidth;
+    ui.track.style.transition = '';
+  }
+  function renderCurrentSheet() {
+    if (!sheet || !ui) return;
+    disarmDelete();
+    var row = sheet.rows[sheet.index];
+    if (!row || !row.isConnected) { recoverSheet(); return; }
+    if (comboOpenNow()) closeCombo();
+    var typeLabel = sheet.type === 'item' ? '物品' : '人员';
+    var total = sheet.rows.length;
+    ui.card.setAttribute('aria-label', typeLabel + '编辑');
+    ui.count.textContent = (sheet.index + 1) + '/' + total;
+    fillGhostCard(ui.leftGhost, sheet.index > 0 ? sheet.rows[sheet.index - 1] : null, sheet.index - 1, total, sheet.type);
+    fillGhostCard(ui.rightGhost, sheet.index < total - 1 ? sheet.rows[sheet.index + 1] : null, sheet.index + 1, total, sheet.type);
+    ui.page.innerHTML = '';
+    ui.page.style.transition = '';
+    ui.page.style.transform = '';
+    ui.page.style.opacity = '';
+    ctx = { type: sheet.type, row: row };
+    var form = el('div', 'm2-form');
+    ui.page.appendChild(form);
+    ctx.form = form;
+    renderSheetInto(form, sheet.type, row);
+    ui.scroll.scrollTop = 0;
+    resetTrackPosition();
+    refreshSheetDynamic();
+    switching = false;
+    try { ui.card.focus({ preventScroll: true }); } catch (e) { try { ui.card.focus(); } catch (e2) {} }
+  }
+
+  function recoverSheet() {
+    if (!sheet) return;
+    var rows = sheet.rows.filter(function (r) { return r.isConnected; });
+    if (!rows.length) { closeSheet(); return; }
+    var idx = Math.min(sheet.index, rows.length - 1);
+    sheet.rows = rows;
+    sheet.index = idx;
+    renderCurrentSheet();
+  }
+
+  function switchSheet(dir) {
+    if (!sheet || switching || deleteAnimating) return;
+    disarmDelete();
+    var currentRow = sheet.rows[sheet.index];
+    var live = sheet.rows.filter(function (r) { return r.isConnected; });
+    if (live.length !== sheet.rows.length) {
+      sheet.rows = live;
+      var ci = live.indexOf(currentRow);
+      if (ci < 0) {
+        if (!live.length) { closeSheet(); return; }
+        ci = Math.min(sheet.index, live.length - 1);
+      }
+      sheet.index = ci;
+      ui.count.textContent = (sheet.index + 1) + '/' + sheet.rows.length;
+    }
+    if (sheet.rows.length <= 1) { snapBack(); return; }
+    var target = sheet.index + dir;
+    if (target < 0 || target >= sheet.rows.length) { snapBack(); return; }
+    if (!sheet.rows[target] || !sheet.rows[target].isConnected) { snapBack(); return; }
+    if (comboOpenNow()) closeCombo();
+    blurActiveInput();
+    switching = true;
+    switchSeq++;
+    var seq = switchSeq;
+    var oldIdx = sheet.index;
+    var step = ui.rightGhost.getBoundingClientRect().left - ui.card.getBoundingClientRect().left;
+    if (!isFinite(step) || Math.abs(step) < 1) {
+      step = (ui.card.getBoundingClientRect().width || 0) + 10;
+    }
+    ui.track.style.transition = 'transform .18s ease-out';
+    ui.track.style.transform = 'translateX(' + (dir > 0 ? -step : step) + 'px)';
+    setTimeout(function () {
+      if (!sheet || seq !== switchSeq || sheet.index !== oldIdx) return;
+      sheet.index = target;
+      renderCurrentSheet();
+    }, 190);
+  }
+
+  function snapBack() {
+    if (!ui || !sheet) return;
+    ui.track.style.transition = 'transform .16s ease-out';
+    ui.track.style.transform = 'translateX(0)';
+    setTimeout(function () {
+      if (!sheet || switching || gDrag) return;
+      ui.track.style.transition = '';
+      ui.track.style.transform = '';
+    }, 180);
+  }
+
+  function deleteCurrentRow(type, row) {
+    if (!sheet || !sheet.rows || sheet.rows[sheet.index] !== row) return;
+    if (switching || deleteAnimating) return;
+    var oldIndex = sheet.index;
+    var sel = type === 'item' ? '.remove-item-btn'
+      : type === 'general' ? '.remove-g-person'
+      : type === 'fixed' ? '.remove-f-person' : '.remove-person-btn';
+    var btn = row.querySelector(sel);
+    if (!btn) return;
+    if (comboOpenNow()) closeCombo();
+    blurActiveInput();
+    disarmDelete();
+    switching = true;
+    deleteAnimating = true;
+    switchSeq++;
+    var seq = switchSeq;
+
+    // 立即从原表格删除，但当前卡片先保留在屏幕上做完滑走动画；
+    // 动画期间跳过 refreshSheetDynamic，避免表格变化把点开的那张卡直接重绘掉。
+    try { btn.click(); } catch (e) {}
+    markBillDirty();
+    schedule();
+
+    var newRows = getRows(type);
+    var dir, newIndex;
+    if (!newRows.length) {
+      dir = 1;
+      newIndex = 0;
+    } else if (oldIndex < newRows.length) {
+      dir = 1;
+      newIndex = oldIndex;
+    } else {
+      dir = -1;
+      newIndex = newRows.length - 1;
+    }
+
+    // 先把滑动后要停下来的那张卡渲染到相邻 ghost 里，滑动时露出的就是真正的新卡片
+    if (newRows.length) {
+      if (dir > 0) fillGhostCard(ui.rightGhost, newRows[newIndex], newIndex, newRows.length, type);
+      else fillGhostCard(ui.leftGhost, newRows[newIndex], newIndex, newRows.length, type);
+    }
+
+    var step = ui.rightGhost.getBoundingClientRect().left - ui.card.getBoundingClientRect().left;
+    if (!isFinite(step) || Math.abs(step) < 1) {
+      step = (ui.card.getBoundingClientRect().width || 0) + 10;
+    }
+    ui.track.style.transition = 'transform .22s ease-out';
+    ui.track.style.transform = 'translateX(' + (dir > 0 ? -step : step) + 'px)';
+
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(function () {
+      if (seq !== switchSeq) return;
+      deleteAnimating = false;
+      if (!sheet) return;
+      switching = false;
+      var liveRows = newRows.filter(function (r) { return r.isConnected; });
+      if (!liveRows.length) { closeSheet(); return; }
+      sheet.rows = liveRows;
+      sheet.index = Math.min(newIndex, liveRows.length - 1);
+      renderCurrentSheet();
+    }, reduce ? 0 : 230);
+  }
+
+  // ---------- 二层：键盘 / 焦点 / 手势 ----------
+  function onSheetKeydown(e) {
+    if (!sheet) return;
+    if (e.key === 'Escape') {
+      if (comboOpenNow()) {
+        e.preventDefault();
+        closeCombo();
+        return;
+      }
+      e.preventDefault();
+      closeSheet();
+      return;
+    }
+    if (e.key === 'Tab') {
+      var focusables = Array.prototype.filter.call(
+        ui.card.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+        function (n) { return n.offsetParent !== null; }
+      );
+      if (!focusables.length) {
+        e.preventDefault();
+        ui.card.focus();
+        return;
+      }
+      var first = focusables[0];
+      var last = focusables[focusables.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === ui.card)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+      return;
+    }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      var t = e.target;
+      if (t && t.closest && t.closest('input, select, textarea, [contenteditable="true"]')) return;
+      if (comboOpenNow()) return;
+      e.preventDefault();
+      switchSheet(e.key === 'ArrowLeft' ? -1 : 1);
+    }
+  }
+
+  function onPointerDown(e) {
+    if (!sheet || switching) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.isPrimary === false) return;
+    var t = e.target;
+    // 返回按钮保持稳妥的点按；其余输入框、下拉、选项、勾选框都能作为左右滑的起点
+    if (t && t.closest && t.closest('.m2-back')) return;
+    gDrag = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      dx: 0,
+      axis: null,
+      t: Date.now(),
+      captured: false
+    };
+  }
+  function onPointerMove(e) {
+    if (!gDrag || e.pointerId !== gDrag.id || !ui || !sheet) return;
+    var dx = e.clientX - gDrag.x;
+    var dy = e.clientY - gDrag.y;
+    if (!gDrag.axis) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (Math.abs(dy) >= Math.abs(dx)) { gDrag = null; return; }
+      gDrag.axis = 'x';
+      if (comboOpenNow()) closeCombo();
+      try { ui.overlay.setPointerCapture(e.pointerId); gDrag.captured = true; } catch (err) {}
+    }
+    if (gDrag.axis !== 'x') return;
+    e.preventDefault();
+    var atStart = sheet.index === 0 && dx > 0;
+    var atEnd = sheet.index === sheet.rows.length - 1 && dx < 0;
+    var applied = (atStart || atEnd) ? dx * 0.18 : dx;
+    gDrag.dx = dx;
+    ui.track.style.transition = 'none';
+    ui.track.style.transform = 'translateX(' + applied + 'px)';
+  }
+  function onPointerUp(e) {
+    if (!gDrag || e.pointerId !== gDrag.id) return;
+    var d = gDrag;
+    gDrag = null;
+    if (d.axis !== 'x') return;
+    suppressOverlayClickUntil = Date.now() + 300;
+    if (d.captured) { try { ui.overlay.releasePointerCapture(e.pointerId); } catch (err) {} }
+    if (!sheet) return;
+    var dx = d.dx;
+    var dt = Math.max(1, Date.now() - d.t);
+    var fast = Math.abs(dx) > 24 && (Math.abs(dx) / dt) > 0.4;
+    var trigger = Math.abs(dx) > 56 || fast;
+    var dir = dx < 0 ? 1 : -1;
+    var can = dir > 0 ? sheet.index < sheet.rows.length - 1 : sheet.index > 0;
+    if (trigger && can) switchSheet(dir);
+    else snapBack();
+  }
+  function onPointerCancel(e) {
+    if (!gDrag || e.pointerId !== gDrag.id) return;
+    var d = gDrag;
+    gDrag = null;
+    if (d.axis === 'x') {
+      suppressOverlayClickUntil = Date.now() + 300;
+      snapBack();
+    }
+  }
+
+  // ---------- 事件绑定 ----------
+  function bind() {
+    if (bound || !ui) return;
+    bound = true;
+
+    function togglePersonPaid(card, btn) {
+      var type = card.dataset.mtype;
+      var idx = parseInt(card.dataset.idx, 10) || 0;
+      var row = getRows(type)[idx];
+      if (!row) return false;
+      var field = btn.getAttribute('data-paid-field') === 'rmb' ? 'rmb' : 'gold';
+      var cb = null;
+      if (type === 'house') {
+        cb = row.querySelector((field === 'gold' ? '.gold-cell' : '.rmb-cell') + ' .paid-check');
+      } else {
+        var checks = row.querySelectorAll('.paid-check');
+        cb = checks[field === 'gold' ? 0 : 1] || null;
+      }
+      if (!cb) return false;
+      cb.checked = !cb.checked;
+      fireChange(cb);
+      schedule();
+      return true;
+    }
+    function onListActivate(e) {
+      var card = e.target.closest && e.target.closest('.m1-card, .m1-person-row');
+      if (!card) return;
+      var paidBtn = e.target.closest && e.target.closest('.m1-paid-btn');
+      if (paidBtn && card.classList.contains('m1-person-row')) {
+        e.preventDefault();
+        togglePersonPaid(card, paidBtn);
+        return;
+      }
+      var idx = parseInt(card.dataset.idx, 10) || 0;
+      openSheet(card.dataset.mtype, idx);
+    }
+    function onListKeydown(e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var card = e.target.closest && e.target.closest('.m1-card');
+      if (!card) return;
+      e.preventDefault();
+      var idx = parseInt(card.dataset.idx, 10) || 0;
+      openSheet(card.dataset.mtype, idx);
+    }
+    [ui.itemList, ui.generalList, ui.fixedList, ui.houseList].forEach(function (list) {
+      if (!list) return;
+      list.addEventListener('click', onListActivate);
+      list.addEventListener('keydown', onListKeydown);
+    });
+
+    // 手机端点「添加」：原表格先新增一行，紧接着直接打开这一行的二层编辑窗口。
+    // 捕获阶段先记下旧行，冒泡阶段（原添加逻辑跑完后）找新增的那一行；原逻辑里对新输入框的聚焦在手机端已跳过。
+    function bindAddOpens(btnId, type) {
+      var btn = $(btnId);
+      if (!btn) return;
+      var before = null;
+      btn.addEventListener('click', function () {
+        before = isMobile() ? getAllRows(type) : null;
+      }, true);
+      btn.addEventListener('click', function () {
+        if (before == null) return;
+        var old = before;
+        before = null;
+        var added = getAllRows(type).filter(function (r) { return old.indexOf(r) < 0; });
+        var row = added.length ? added[added.length - 1] : null;
+        if (!row) return;
+        var list = getRows(type);
+        var idx = list.indexOf(row);
+        if (idx < 0 && type === 'general') {
+          // 新行没金额、当前又切在「有金额」时，先回到「所有人」再打开
+          var allBtn = document.querySelector('#peopleViewSwitch .pay-opt[data-view="all"]');
+          if (allBtn && !allBtn.classList.contains('active')) allBtn.click();
+          list = getRows(type);
+          idx = list.indexOf(row);
+        }
+        if (idx >= 0) openSheet(type, idx);
+      });
+    }
+    bindAddOpens('addItemBtn', 'item');
+    bindAddOpens('addGeneralPersonBtn', 'general');
+    bindAddOpens('addFixedPersonBtn', 'fixed');
+    bindAddOpens('addPersonBtn', 'house');
+
+    // 一层批量栏：按钮就是 PC 表头控件的克隆；这里只负责把点击交给原控件，
+    // 这样连续点击、三态循环、同步表头徽章都走原来那套逻辑，不会再出现状态落后。
+    var batchCtrls = ui.batchControls || {};
+    function bindBatchToggle(clone, source) {
+      if (!clone || !source) return;
+      clone.addEventListener('click', function () {
+        if (clone.disabled || source.disabled) return;
+        source.click();
+        markBillDirty();
+        syncBatch();
+        schedule();
+      });
+    }
+    bindBatchToggle(batchCtrls.status, $('allStatusSwitch'));
+    bindBatchToggle(batchCtrls.milk, $('allMilkSwitch'));
+    bindBatchToggle(batchCtrls.tax, $('allTaxmodeSwitch'));
+    function bindBatchCheck(clone, source) {
+      if (!clone || !source) return;
+      clone.addEventListener('change', function () {
+        source.checked = clone.checked;
+        source.indeterminate = clone.indeterminate;
+        fireChange(source);
+        markBillDirty();
+        syncBatch();
+        schedule();
+      });
+    }
+    bindBatchCheck(batchCtrls.union, $('allUnionTaxCb'));
+    bindBatchCheck(batchCtrls.perUnit, $('allPerUnitTaxCb'));
+
+    // 二层
+    ui.back.addEventListener('click', function () { closeSheet(); });
+    // 捕获阶段吞掉滑动结束后紧跟着的 click：避免滑完顺手改了勾选 / 选项 / 聚焦
+    ui.overlay.addEventListener('click', function (e) {
+      if (Date.now() < suppressOverlayClickUntil) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      if (e.target === ui.overlay) closeSheet();
+    }, true);
+    ui.card.addEventListener('keydown', onSheetKeydown);
+    // 手势挂在遮罩上：从当前卡、露出的相邻卡边缘、空白处都能开始滑；输入框 / 选项也能作为起点，点按仍保留
+    ui.overlay.addEventListener('pointerdown', onPointerDown);
+    ui.overlay.addEventListener('pointermove', onPointerMove);
+    ui.overlay.addEventListener('pointerup', onPointerUp);
+    ui.overlay.addEventListener('pointercancel', onPointerCancel);
+
+    // combo 选中（鼠标 / 触摸点选）后，把二层物品名和模板带出的价格、单价计税同步回来
+    var cl = $('comboList');
+    if (cl) cl.addEventListener('mousedown', function (e) {
+      if (!sheet || sheet.type !== 'item') return;
+      if (!e.target.closest('.combo-item')) return;
+      setTimeout(afterItemComboChoose, 0);
+    });
+
+    // 原表格变化 → 刷新一层和二层只读值
+    var groups = ['itemsContainer', 'generalPeopleBody', 'fixedPeopleBody', 'resultTableBody'];
+    if (window.MutationObserver) {
+      var mo = new MutationObserver(schedule);
+      groups.forEach(function (id) {
+        var box = $(id);
+        if (box) mo.observe(box, { childList: true, subtree: true, characterData: true, attributes: true });
+      });
+      var thead = document.querySelector('#itemsTable thead');
+      if (thead) mo.observe(thead, { attributes: true, subtree: true });
+      var houseArea = $('houseArea');
+      if (houseArea) mo.observe(houseArea, { attributes: true, attributeFilter: ['style'] });
+    }
+    var pane = $('paneEdit');
+    if (pane) {
+      pane.addEventListener('input', schedule, true);
+      pane.addEventListener('change', schedule, true);
+      pane.addEventListener('click', schedule, true);
+    }
+
+    function onMediaChange() {
+      if (!isMobile()) { closeSheet(true); return; }
+      refreshAll();
+    }
+    if (MQ.addEventListener) MQ.addEventListener('change', onMediaChange);
+    else if (MQ.addListener) MQ.addListener(onMediaChange);
+
+    window.addEventListener('resize', function () { if (!isMobile()) closeSheet(true); });
+    window.addEventListener('load', function () { if (isMobile()) refreshAll(); });
+  }
+
+  // ---------- 启动 ----------
+  function onReady() {
+    try {
+      ensureUi();
+      if (!ui) return;
+      initCompactLabels();
+      bind();
+      refreshAll();
+      document.documentElement.classList.add('m12-ready');
+    } catch (e) {
+      try { document.documentElement.classList.remove('m12-ready'); } catch (e2) {}
+      if (window.console && console.error) console.error('编辑页移动端一层初始化失败，保留旧表格', e);
+    }
+  }
+  if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', onReady);
+  else onReady();
+})();
+</script>
 
 </body>
 </html>

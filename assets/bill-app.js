@@ -70,6 +70,20 @@ function preloadNameplateArt() {
 }
 const fmtG = (v) => { const n = num(v); return n > 0.004 ? n.toFixed(2) : '—'; };
 const fmtR = (v) => { const n = num(v); return n > 0.004 ? '¥' + n.toFixed(2) : '—'; };
+/* 手机端合并金额：和编辑页一层共用 .bm-money 样式，明确写出「金币 / 人民币」 */
+function mobileMoneyHtml(goldVal, rmbVal) {
+  const parts = [];
+  const gv = num(goldVal), rv = num(rmbVal);
+  if (gv > 0.004) {
+    parts.push('<span class="bm-money"><span class="bm-money-k">金币</span>' +
+      '<span class="bm-money-v">' + fmtG(gv) + '万</span></span>');
+  }
+  if (rv > 0.004) {
+    parts.push('<span class="bm-money"><span class="bm-money-k">人民币</span>' +
+      '<span class="bm-money-v">¥' + rv.toFixed(2) + '</span></span>');
+  }
+  return parts.length ? parts.join('<span class="bm-money-sep" aria-hidden="true">/</span>') : '—';
+}
 const pad2 = (n) => String(n).padStart(2, '0');
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
 const uuid = () => {
@@ -406,6 +420,39 @@ function openBugReport() {
  * 新的一版加在数组最前面（弹窗从最上面往下排），版本号和发布 commit 说明一致
  * ============================================================ */
 const CHANGELOG = [
+  {
+    version: 'v0.6.40-1d',
+    date: '2026-12-20',
+    groups: [
+      {
+        type: 'feature', title: '新功能',
+        items: [
+          '手机端账单编辑页改成两层：一层查看物品和人员摘要，点任意非勾选区域或右侧箭头打开二层全屏编辑；物品、通用人员、固定工资和家务人员都支持，二层可左右滑动切换卡片，顶部显示当前序号。',
+          '手机端物品顶部新增批量设置栏，可以一次修改全部物品的状态、类型、交易税、家族税和单价计税。',
+          '手机端添加物品或人员后直接打开刚新增那张卡片的二层；二层删除需要连续按两次，第二下才真的删除，删除后旧卡片滑走并定位到下一张（最后一张回到上一张）。',
+          '编辑页团长公告新增「选择模板」面板，可以直接选模板或进入模板管理。'
+        ]
+      },
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '手机端人员一层重新排版：姓名、团长、队长独占一行，找谁 / 状态标签和金额、打勾框放到下一行；姓名不再被右侧金额挤换行，金币 / 人民币两个「已领」勾选仍各自独立保留。',
+          '手机端编辑页一层和账单查询页的金额统一成「金币 …万 / 人民币 ¥…」，只显示实际存在的币种；分配表表头只显示本单存在的币种，分配表、固定工资和各队小计共用这套金额格式。',
+          '手机端人员二层的金币 / 人民币仍保持两个独立金额块，各自带一个「已领」勾选，数值分别显示「金币 …万」「人民币 ¥…」。',
+          '手机端编辑页操作按钮统一为 SVG 图标 + 短文案；「在查询页打开」移到页面底部操作栏，有未上传改动时先弹出确认窗口；编辑页移除「截图并复制」。',
+          '手机端两层编辑界面已适配深色模式和 320px 窄屏，不出现横向溢出。'
+        ]
+      },
+      {
+        type: 'bug', title: 'Bug 修复',
+        items: [
+          '修复深色模式下手机端人员列表顶部和底部多出一圈内层背景的问题：去掉编辑页人员列表内层表格的底色、边框和圆角，保留外层圆角框。',
+          '修复手机端编辑页二层数值输入框在输入时仍显示「—」横线占位的问题：聚焦时隐藏占位，失焦且为空时恢复显示。',
+          '修复手机端批量设置栏「可领 / 待售」「均分 / 奶补」选中段上下露出外框底色的问题。'
+        ]
+      }
+    ]
+  },
   {
     version: 'v0.6.39-1d',
     date: '2026-12-19',
@@ -3362,6 +3409,30 @@ function applyBill(p, opts) {
 /* ============================================================
  * 7. 编辑页状态条
  * ============================================================ */
+/* 编辑页底部「在查询页打开」：有改动没上传时先用自绘弹窗提醒（G6） */
+async function openCurrentBillInQuery() {
+  if (!ST.cloudId) return;
+  if (ST.cloudDirty) {
+    const choice = await askUi({
+      title: '还有改动没上传',
+      body: '<p>现在去查询页，看到的还是云端上一版。</p>' +
+        '<p class="ui-note">队友也还看不到这次改动。</p>',
+      buttons: [
+        { label: '取消', cls: 'btn btn-secondary', value: null },
+        { label: '只看云端旧版', cls: 'btn btn-secondary', value: 'old' },
+        { label: '上传后再打开', cls: 'btn', value: 'upload' }
+      ]
+    });
+    if (!choice) return;
+    if (choice === 'upload') {
+      await saveAndUpload();
+      if (ST.cloudDirty) return;   // 上传失败就别跳了
+    }
+  }
+  switchPane('query');
+  openBill(ST.cloudId);
+}
+
 function renderBillState() {
   const box = $('billState');
   if (!box) return;
@@ -3375,31 +3446,27 @@ function renderBillState() {
     } else {
       parts.push('<span class="chip ok">已上传 · ' + ESC(shortTime(ST.uploadedAt)) + '</span>');
     }
-    parts.push('<button type="button" class="auth-mini" id="bsOpenBtn" style="padding:4px 11px;">在查询页打开</button>');
     parts.push('<button type="button" class="auth-mini" id="bsNewBtn" style="padding:4px 11px;">新建一张空白账单</button>');
   } else if (ST.localId) {
     parts.push('<span class="chip warn">还没上传 · 队友暂时查不到</span>');
     parts.push('<button type="button" class="auth-mini" id="bsNewBtn" style="padding:4px 11px;">新建一张空白账单</button>');
   }
+
+  // 「在查询页打开」不在顶部状态条里，而是放在编辑页底部操作栏
+  const openBtn = $('bsOpenBtn');
+  if (openBtn) {
+    openBtn.hidden = !ST.cloudId;
+    openBtn.onclick = ST.cloudId ? openCurrentBillInQuery : null;
+    if (window.hydrateIcons) hydrateIcons(openBtn);
+  }
+  const actionBar = $('actionButtons');
+  if (actionBar) actionBar.classList.toggle('has-open', !!ST.cloudId);
+
   if (!parts.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
   box.style.display = '';
   box.innerHTML = parts.join('');
   if (window.hydrateIcons) hydrateIcons(box);
 
-  const openBtn = $('bsOpenBtn');
-  if (openBtn) openBtn.addEventListener('click', async () => {
-    if (ST.cloudDirty) {
-      if (!confirm('云端还是上一版，这次的改动还没传上去。\n\n点「确定」先上传再打开；点「取消」只看云端的旧版本。')) {
-        switchPane('query');
-        openBill(ST.cloudId);
-        return;
-      }
-      await saveAndUpload();
-      if (ST.cloudDirty) return;   // 上传失败就别跳了
-    }
-    switchPane('query');
-    openBill(ST.cloudId);
-  });
   const newBtn = $('bsNewBtn');
   if (newBtn) newBtn.addEventListener('click', () => newBlankBill());
 }
@@ -3684,6 +3751,7 @@ const BM_NOTICE_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 let detailCheckinState = null;
 let noticeTemplates = null;       // null = 还没读；[] = 没有模板
 let selectedNoticeTplId = null;   // 编辑页当前选中的模板（只用于高亮）
+let noticeTplMenuOpen = false;    // 编辑页公告模板选择面板是否展开
 let noticeModalMode = 'bill';     // bill = 写本账单公告；templates = 只管模板
 let noticeModalBillId = '';
 let noticeReturnFocus = null;
@@ -3843,32 +3911,58 @@ function markNoticeTemplateForText() {
 function renderBillNoticeTemplates() {
   const box = $('billNoticeTpls');
   if (!box) return;
-  const list = noticeTemplates || [];
-  if (!list.length) {
+  const toggle = $('billNoticeTplBtn');
+  const authed = Auth.isOn();
+  if (toggle) {
+    toggle.hidden = !authed;
+    toggle.setAttribute('aria-expanded', (authed && noticeTplMenuOpen) ? 'true' : 'false');
+  }
+  if (!authed) {
+    noticeTplMenuOpen = false;
     box.hidden = true;
     box.innerHTML = '';
     return;
   }
-  box.hidden = false;
-  box.innerHTML = list.map(t => {
-    const raw = String(t.content || '').replace(/\s+/g, ' ').trim();
-    const chars = Array.from(raw);
-    const label = (chars.length > 18 ? chars.slice(0, 18).join('') + '…' : raw) || '（空模板）';
-    return '<button type="button" class="notice-tpl-chip' +
-      (selectedNoticeTplId === String(t.id) ? ' is-active' : '') +
-      '" data-id="' + ESC(t.id) + '" title="' + ESC(t.content || '') + '">' +
-      (t.is_default ? '<span class="ntc-def">默认</span>' : '') + ESC(label) + '</button>';
-  }).join('');
-  $$('.notice-tpl-chip', box).forEach(btn => btn.addEventListener('click', () => {
+  const list = noticeTemplates || [];
+  let html = '';
+  if (!list.length) {
+    html = '<div class="notice-tpl-empty">还没有公告模板</div>';
+  } else {
+    html = list.map(t => {
+      const raw = String(t.content || '').replace(/\s+/g, ' ').trim();
+      const chars = Array.from(raw);
+      const label = (chars.length > 60 ? chars.slice(0, 60).join('') + '…' : raw) || '（空模板）';
+      return '<button type="button" class="notice-tpl-opt' +
+        (selectedNoticeTplId === String(t.id) ? ' is-active' : '') +
+        '" data-id="' + ESC(t.id) + '" title="' + ESC(t.content || '') + '">' +
+        '<span class="notice-tpl-opt-text">' + ESC(label) + '</span>' +
+        (t.is_default ? '<span class="ntc-def">默认</span>' : '') +
+        '</button>';
+    }).join('');
+  }
+  html += '<button type="button" class="notice-tpl-manage" data-notice-tpl-manage="1">管理模板</button>';
+  box.innerHTML = html;
+  box.hidden = !noticeTplMenuOpen;
+
+  $$('.notice-tpl-opt', box).forEach(btn => btn.addEventListener('click', () => {
     const t = list.find(x => String(x.id) === btn.dataset.id);
     if (!t) return;
     const ta = $('billNotice');
     if (!ta) return;
     ta.value = t.content || '';
     selectedNoticeTplId = String(t.id);
+    noticeTplMenuOpen = false;
     renderBillNoticeTemplates();
     markDirty();
+    try { ta.focus({ preventScroll: true }); } catch (e) { try { ta.focus(); } catch (e2) {} }
   }));
+
+  const manage = box.querySelector('[data-notice-tpl-manage]');
+  if (manage) manage.addEventListener('click', () => {
+    noticeTplMenuOpen = false;
+    renderBillNoticeTemplates();
+    openNoticeModal({ mode: 'templates', trigger: toggle || manage });
+  });
 }
 
 /* 空白新账单：自动选中默认模板并填进公告框；已有内容 / 已有账单不覆盖 */
@@ -4805,8 +4899,7 @@ function renderFixedTable(d) {
     '</tr></thead><tbody>' + rows.map(x => {
       const gOn = num(x.f.gold) > 0;
       const rOn = num(x.f.rmb) > 0;
-      const amt = [gOn ? num(x.f.gold).toFixed(2) + ' 万' : '', rOn ? '¥' + num(x.f.rmb).toFixed(2) : '']
-        .filter(Boolean).join(' / ') || '—';
+      const amt = mobileMoneyHtml(gOn ? x.f.gold : 0, rOn ? x.f.rmb : 0);
       let mChk = '';
       if (gOn && rOn) {
         mChk = '<button type="button" class="bm-m-pair" data-fixed-pair="' + x.idx + '"' +
@@ -4829,7 +4922,7 @@ function renderFixedTable(d) {
         cell(x, 'rmb') +
         '<td class="bm-m-note">' + ESC(x.f.note || '') + '</td>' +
         '<td class="bm-m">' +
-          '<button type="button" class="bm-m-amt bm-fx-amt">' + ESC(amt) + '</button>' +
+          '<button type="button" class="bm-m-amt bm-fx-amt">' + amt + '</button>' +
           (mChk ? '<span class="bm-m-chk">' + mChk + '</span>' : '') +
         '</td>' +
         '</tr>';
@@ -4839,6 +4932,9 @@ function renderFixedTable(d) {
 function renderMembersTable(d) {
   if (!d.members || !d.members.length) return '';
   const hasRmb = num(d.total_rmb) > 0;
+  const hasGold = num(d.total_gold) > 0 || d.members.some(m => num(m.gold_final) > 0);
+  // 手机端金额只有一列：哪一项不存在就不写哪一项，避免总是「金币 / 人民币」
+  const mobileAmountHead = hasGold && hasRmb ? '金币 / 人民币' : (hasRmb ? '人民币' : (hasGold ? '金币' : '金额'));
   const editAll = !!d.is_owner;
 
   const rows = (() => {
@@ -4861,9 +4957,7 @@ function renderMembersTable(d) {
           ((field === 'gold' ? m.gold_paid : m.rmb_paid) ? ' checked' : '') + dis + '></td>'
         : '<td class="th-check"></td>';
       // 手机端：金币/人民币合成一格，勾也合成一格；都没有就只显示「—」
-      const goldAmt = goldOn ? fmtG(m.gold_final) + ' 万' : '';
-      const rmbAmt = rmbOn ? '¥' + num(m.rmb_final).toFixed(2) : '';
-      const mobileAmt = [goldAmt, rmbAmt].filter(Boolean).join(' / ') || '—';
+      const mobileAmt = mobileMoneyHtml(goldOn ? m.gold_final : 0, rmbOn ? m.rmb_final : 0);
       // 「找团长 / 找队长」「可领 / 待售」不能省，桌面在金额上方，手机放在金额上一行
       const payFrom = d.pay_mode === 'team' ? (m.leader ? '找团长' : '找队长') : '找团长';
       const payCls = (d.pay_mode === 'team' && !m.leader) ? 'pay-member' : 'pay-leader';
@@ -4910,7 +5004,7 @@ function renderMembersTable(d) {
         checkBox('rmb', rmbOn) +
         '<td class="bm-m">' + mTags +
           '<span class="bm-m-line">' +
-            '<button type="button" class="bm-m-amt" data-weight="' + (num(m.weight) || 0) + '">' + ESC(mobileAmt) + '</button>' +
+            '<button type="button" class="bm-m-amt" data-weight="' + (num(m.weight) || 0) + '">' + mobileAmt + '</button>' +
             (mobileChk ? '<span class="bm-m-chk">' + mobileChk + '</span>' : '') +
           '</span>' +
         '</td>' +
@@ -4945,8 +5039,7 @@ function renderMembersTable(d) {
       '<th><span class="bm-tf">队伍</span><span class="bm-tn">队</span></th><th>分享码</th><th>队长</th><th class="num">人数</th><th class="num">队总额（万）</th><th class="num">人民币（元）</th>' +
       '<th class="bm-m">总额 / 人民币</th>' +
       '</tr></thead><tbody>' + calc.map(t => {
-        const tot = [t.totalG ? fmtG(t.totalG) + ' 万' : '', t.totalR ? '¥' + t.totalR.toFixed(2) : '']
-          .filter(Boolean).join(' / ') || '—';
+        const tot = mobileMoneyHtml(t.totalG, t.totalR);
         return '<tr>' +
           '<td class="who bm-team-cell"><span class="bm-tf">第 ' + t.team + ' 队</span><span class="bm-tn">' + t.team + '</span></td>' +
           '<td>' + teamCodeCell(d, t.team) + '</td>' +
@@ -4954,7 +5047,7 @@ function renderMembersTable(d) {
           '<td class="num">' + t.count + '</td>' +
           '<td class="num">' + fmtG(t.totalG) + '</td>' +
           '<td class="num">' + (t.totalR ? '¥' + t.totalR.toFixed(2) : '—') + '</td>' +
-          '<td class="bm-m">' + ESC(tot) + '</td>' +
+          '<td class="bm-m">' + tot + '</td>' +
           '</tr>';
       }).join('') + '</tbody></table>' +
       (d.is_owner
@@ -4973,7 +5066,7 @@ function renderMembersTable(d) {
     '<th class="num">队</th><th>游戏角色名</th><th>职业</th><th class="num">权重</th>' +
     '<th class="num">金币（万）</th><th style="text-align:center;">已领</th>' +
     '<th class="num">人民币（元）</th><th style="text-align:center;">已领</th>' +
-    '<th class="bm-m">金币 / 人民币</th>' +
+    '<th class="bm-m">' + mobileAmountHead + '</th>' +
     '</tr></thead><tbody>' + rows + '</tbody></table></div>' + renderFixedTable(d) + teamRows;
 }
 
@@ -7700,6 +7793,24 @@ function bindEvents() {
     renderBillNoticeTemplates();
   });
 
+  // 编辑页团长公告：展开 / 收起模板选择，点外面收起
+  const billNoticeTplBtn = $('billNoticeTplBtn');
+  if (billNoticeTplBtn) billNoticeTplBtn.addEventListener('click', () => {
+    if (!Auth.isOn()) return;
+    noticeTplMenuOpen = !noticeTplMenuOpen;
+    renderBillNoticeTemplates();
+    if (noticeTplMenuOpen && noticeTemplates == null) {
+      loadNoticeTemplates(true).then(() => renderBillNoticeTemplates());
+    }
+  });
+  document.addEventListener('click', (ev) => {
+    if (!noticeTplMenuOpen) return;
+    const t = ev.target;
+    if (t && t.closest && (t.closest('#billNoticeTpls') || t.closest('#billNoticeTplBtn'))) return;
+    noticeTplMenuOpen = false;
+    renderBillNoticeTemplates();
+  });
+
   // 队伍窗口 / 团长窗口确认后也算改动（它们改的是 dataset，不冒泡）
   ['confirmTeamBtn', 'confirmChiefBtn'].forEach(id => {
     const b = $(id);
@@ -7874,6 +7985,12 @@ function bindEvents() {
     if (am && am.classList.contains('is-open')) { closeAuth(); return; }
     const bm = $('billModal');
     if (bm && bm.classList.contains('is-open')) closeBill();
+    if (noticeTplMenuOpen) {
+      noticeTplMenuOpen = false;
+      renderBillNoticeTemplates();
+      const tb = $('billNoticeTplBtn');
+      if (tb) { try { tb.focus({ preventScroll: true }); } catch (e) { try { tb.focus(); } catch (e2) {} } }
+    }
   });
 
   // 登录状态变化
