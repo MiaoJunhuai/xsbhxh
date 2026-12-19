@@ -421,6 +421,28 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.43-1d',
+    date: '2026-12-20',
+    groups: [
+      {
+        type: 'bug', title: 'Bug 修复',
+        items: [
+          '修复手机端「团长付队长」模式下，账单分配表和「确认已给」窗口里队长金额显示成队长个人份额的问题：现在按整队税前总额显示；队长个人份额为 0 时也会显示队总额并可以打勾。',
+          '修复手机端调整队伍窗口里，在分界线上上下滑动会误移动分界线的问题：现在普通上下滑动只滚动列表，长按约 0.35 秒后才进入拖动。',
+          '修复长按队伍分界线时触发选中文字的问题：长按分界线不会再选中文本，也不会弹出系统菜单。'
+        ]
+      },
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '手机端人员行重新排版：姓名行右上角显示「找团长 / 找队长」「可领 / 待售」；金币、人民币各占一行，各自带打勾。编辑页两行金额时点打勾先打开二层窗口再操作，只有一行金额时仍直接打勾；账单分配表仍先打开原有的「确认已给」窗口，固定工资人员同步。',
+          '手机端调整队伍窗口的分界线上新增「长按拖动」文字提醒，顶部说明同步改成提示先长按；桌面端仍按下即可拖动。',
+          '手机端编辑页底部操作栏的「查询页」恢复成完整文案「在查询页打开」，仍和修改目录、另存、上传状态保持一行显示。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.42-1d',
     date: '2026-12-20',
     groups: [
@@ -4933,20 +4955,29 @@ function renderFixedTable(d) {
     '</tr></thead><tbody>' + rows.map(x => {
       const gOn = num(x.f.gold) > 0;
       const rOn = num(x.f.rmb) > 0;
-      const amt = mobileMoneyHtml(gOn ? x.f.gold : 0, rOn ? x.f.rmb : 0);
-      let mChk = '';
-      if (gOn && rOn) {
-        mChk = '<button type="button" class="bm-m-pair" data-fixed-pair="' + x.idx + '"' +
-          ' title="点开确认要给哪一项"' + (canPay ? '' : ' disabled') + '>' +
-          '<span class="bm-m-box' + (x.f.gold_paid ? ' is-on' : '') + '"></span><i>/</i>' +
-          '<span class="bm-m-box' + (x.f.rmb_paid ? ' is-on' : '') + '"></span></button>';
-      } else if (gOn) {
-        mChk = '<input type="checkbox" class="bm-check bm-check-fixed" data-fixed-idx="' + x.idx + '" data-field="gold"' +
-          (x.f.gold_paid ? ' checked' : '') + dis + '>';
-      } else if (rOn) {
-        mChk = '<input type="checkbox" class="bm-check bm-check-fixed" data-fixed-idx="' + x.idx + '" data-field="rmb"' +
-          (x.f.rmb_paid ? ' checked' : '') + dis + '>';
+      const lineCheck = (field, on) => {
+        if (gOn && rOn) {
+          return '<button type="button" class="bm-m-pair bm-m-line-check" data-fixed-pair="' + x.idx + '"' +
+            ' title="点开确认要给哪一项" aria-label="' + (field === 'gold' ? '金币已领，点开确认' : '人民币已领，点开确认') + '"' +
+            (canPay ? '' : ' disabled') + '>' +
+            '<span class="bm-m-box' + (on ? ' is-on' : '') + '"></span></button>';
+        }
+        return '<input type="checkbox" class="bm-check bm-check-fixed" data-fixed-idx="' + x.idx + '" data-field="' + field + '"' +
+          (on ? ' checked' : '') + dis + '>';
+      };
+      const amtLines = [];
+      if (gOn) {
+        amtLines.push('<span class="bm-amt-line">' +
+          '<button type="button" class="bm-m-amt bm-fx-amt">' + mobileMoneyHtml(x.f.gold, 0) + '</button>' +
+          '<span class="bm-m-chk">' + lineCheck('gold', x.f.gold_paid) + '</span></span>');
       }
+      if (rOn) {
+        amtLines.push('<span class="bm-amt-line">' +
+          '<button type="button" class="bm-m-amt bm-fx-amt">' + mobileMoneyHtml(0, x.f.rmb) + '</button>' +
+          '<span class="bm-m-chk">' + lineCheck('rmb', x.f.rmb_paid) + '</span></span>');
+      }
+      const amtLinesHtml = amtLines.length ? amtLines.join('') :
+        '<span class="bm-amt-line"><span class="bm-money"><span class="bm-money-v is-dash">—</span></span></span>';
       return '<tr>' +
         '<td>' + ESC(x.f.job || '—') + '</td>' +
         '<td class="who bm-m-name" data-job="' + ESC(x.f.job || '—') + '">' + ESC(x.f.name || '—') + '</td>' +
@@ -4955,10 +4986,7 @@ function renderFixedTable(d) {
         '<td class="num">' + (num(x.f.rmb) ? '¥' + num(x.f.rmb).toFixed(2) : '—') + '</td>' +
         cell(x, 'rmb') +
         '<td class="bm-m-note">' + ESC(x.f.note || '') + '</td>' +
-        '<td class="bm-m">' +
-          '<button type="button" class="bm-m-amt bm-fx-amt">' + amt + '</button>' +
-          (mChk ? '<span class="bm-m-chk">' + mChk + '</span>' : '') +
-        '</td>' +
+        '<td class="bm-m"><span class="bm-m-main">' + amtLinesHtml + '</span></td>' +
         '</tr>';
     }).join('') + '</tbody></table></div>';
 }
@@ -4983,16 +5011,17 @@ function renderMembersTable(d) {
       const dis = can ? '' : ' disabled';
       const ttl = can ? '点一下就记下「已给」' : '没有这一队的权限';
       // 金额是「—」的那一栏没有「已给」可勾，和编辑页、固定工资表一个逻辑（Bug①）
-      const goldOn = (Number(m.gold_final) || 0) > 0;
-      const rmbOn = hasRmb && (Number(m.rmb_final) || 0) > 0;
+      // 团长付队长模式下，队长那一行按整队税前总额显示 / 打勾（和桌面端、编辑页一致）
+      const goldVal = memberDisplayAmount(d, m, 'gold');
+      const rmbVal = memberDisplayAmount(d, m, 'rmb');
+      const goldOn = goldVal > 0;
+      const rmbOn = hasRmb && rmbVal > 0;
       const checkBox = (field, on) => on
         ? '<td style="text-align:center;"><input type="checkbox" class="bm-check" data-mid="' + m.id +
           '" data-field="' + field + '" title="' + ttl + '"' +
           ((field === 'gold' ? m.gold_paid : m.rmb_paid) ? ' checked' : '') + dis + '></td>'
         : '<td class="th-check"></td>';
-      // 手机端：金币/人民币合成一格，勾也合成一格；都没有就只显示「—」
-      const mobileAmt = mobileMoneyHtml(goldOn ? m.gold_final : 0, rmbOn ? m.rmb_final : 0);
-      // 「找团长 / 找队长」「可领 / 待售」不能省，桌面在金额上方，手机放在金额上一行
+      // 「找团长 / 找队长」「可领 / 待售」不能省，手机放在姓名这一行的右上角
       const payFrom = d.pay_mode === 'team' ? (m.leader ? '找团长' : '找队长') : '找团长';
       const payCls = (d.pay_mode === 'team' && !m.leader) ? 'pay-member' : 'pay-leader';
       // 打勾后状态跟着变「已领」；两项金额都有但只勾了一项时显示「部分已领」
@@ -5009,39 +5038,46 @@ function renderMembersTable(d) {
         ? '<span class="bm-m-tags"><span class="pay-from ' + payCls + '">' + payFrom + '</span>' +
           '<span class="amt-tag ' + tagCls + '">' + amtLbl + '</span></span>'
         : '';
-      let mobileChk = '';
-      if (goldOn && rmbOn) {
-        // 两项都有：点开确认窗再勾，避免一次点错两项
-        mobileChk = '<button type="button" class="bm-m-pair" data-pair="' + m.id + '"' +
-          ' title="点开确认要给哪一项"' + (can ? '' : ' disabled') + '>' +
-          '<span class="bm-m-box' + (m.gold_paid ? ' is-on' : '') + '"></span><i>/</i>' +
-          '<span class="bm-m-box' + (m.rmb_paid ? ' is-on' : '') + '"></span></button>';
-      } else if (goldOn) {
-        mobileChk = '<input type="checkbox" class="bm-check" data-mid="' + m.id + '" data-field="gold"' +
-          (m.gold_paid ? ' checked' : '') + dis + '>';
-      } else if (rmbOn) {
-        mobileChk = '<input type="checkbox" class="bm-check" data-mid="' + m.id + '" data-field="rmb"' +
-          (m.rmb_paid ? ' checked' : '') + dis + '>';
+      // 手机端：金币、人民币各占一行，各自的打勾跟着自己的那一行；
+      // 两行都有时点打勾仍先打开确认窗，避免误勾。
+      const mobileLines = [];
+      const lineCheck = (field, on) => {
+        if (goldOn && rmbOn) {
+          return '<button type="button" class="bm-m-pair bm-m-line-check" data-pair="' + m.id + '"' +
+            ' title="点开确认要给哪一项" aria-label="' + (field === 'gold' ? '金币已领，点开确认' : '人民币已领，点开确认') + '"' +
+            (can ? '' : ' disabled') + '>' +
+            '<span class="bm-m-box' + (on ? ' is-on' : '') + '"></span></button>';
+        }
+        return '<input type="checkbox" class="bm-check" data-mid="' + m.id + '" data-field="' + field + '"' +
+          (on ? ' checked' : '') + dis + '>';
+      };
+      if (goldOn) {
+        mobileLines.push('<span class="bm-amt-line">' +
+          '<button type="button" class="bm-m-amt" data-weight="' + (num(m.weight) || 0) + '">' + mobileMoneyHtml(goldVal, 0) + '</button>' +
+          '<span class="bm-m-chk">' + lineCheck('gold', m.gold_paid) + '</span></span>');
       }
+      if (rmbOn) {
+        mobileLines.push('<span class="bm-amt-line">' +
+          '<button type="button" class="bm-m-amt" data-weight="' + (num(m.weight) || 0) + '">' + mobileMoneyHtml(0, rmbVal) + '</button>' +
+          '<span class="bm-m-chk">' + lineCheck('rmb', m.rmb_paid) + '</span></span>');
+      }
+      const mobileLinesHtml = mobileLines.length ? mobileLines.join('') :
+        '<span class="bm-amt-line"><span class="bm-money"><span class="bm-money-v is-dash">—</span></span></span>';
       // 一人付所有没有队长这一层，也不高亮「队长行」（Bug①）
       const rowCls = [isHead ? 'team-start' : '',
         m.chief ? 'bm-chief-row' : ((d.pay_mode === 'team' && m.leader) ? 'bm-leader-row' : '')]
         .filter(Boolean).join(' ');
       return '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
         '<td class="num bm-team">' + (isHead ? (m.team || 1) + ' 队' : '<span class="bm-dash">└</span>') + '</td>' +
-        '<td class="who bm-m-name" data-job="' + ESC(m.job || '—') + '">' + ESC(m.name || '（未填名字）') + tags + '</td>' +
+        '<td class="who bm-m-name" data-job="' + ESC(m.job || '—') + '"><span class="bm-m-name-main">' +
+          ESC(m.name || '（未填名字）') + tags + '</span>' + mTags + '</td>' +
         '<td>' + ESC(m.job || '—') + '</td>' +
         '<td class="num">' + (num(m.weight) || 0) + '</td>' +
         bmAmountCell(d, m, 'gold') +
         checkBox('gold', goldOn) +
         (hasRmb ? bmAmountCell(d, m, 'rmb') : '<td class="num">—</td>') +
         checkBox('rmb', rmbOn) +
-        '<td class="bm-m">' + mTags +
-          '<span class="bm-m-line">' +
-            '<button type="button" class="bm-m-amt" data-weight="' + (num(m.weight) || 0) + '">' + mobileAmt + '</button>' +
-            (mobileChk ? '<span class="bm-m-chk">' + mobileChk + '</span>' : '') +
-          '</span>' +
-        '</td>' +
+        '<td class="bm-m"><span class="bm-m-main">' + mobileLinesHtml + '</span></td>' +
         '</tr>';
     }).join('');
   })();
@@ -5170,11 +5206,13 @@ function openMemberPaySheet(d, mid) {
   const m = (d.members || []).find(x => x.id === mid);
   if (!m) return;
   const items = [];
-  if ((Number(m.gold_final) || 0) > 0) {
-    items.push({ key: 'gold', k: '金币', v: fmtG(m.gold_final) + ' 万', on: !!m.gold_paid });
+  const goldVal = memberDisplayAmount(d, m, 'gold');
+  const rmbVal = memberDisplayAmount(d, m, 'rmb');
+  if (goldVal > 0) {
+    items.push({ key: 'gold', k: '金币', v: fmtG(goldVal) + ' 万', on: !!m.gold_paid });
   }
-  if ((Number(m.rmb_final) || 0) > 0) {
-    items.push({ key: 'rmb', k: '人民币', v: '¥' + num(m.rmb_final).toFixed(2), on: !!m.rmb_paid });
+  if (rmbVal > 0) {
+    items.push({ key: 'rmb', k: '人民币', v: '¥' + num(rmbVal).toFixed(2), on: !!m.rmb_paid });
   }
   openPayConfirm({
     title: '确认已给', sub: m.name || '', items,
@@ -5397,7 +5435,10 @@ function bindDetailEvents(d) {
   // 手机：点角色名看职业、点金额看权重、两项都有时点「口/口」弹确认单
   if (window.matchMedia && window.matchMedia('(max-width: 620px)').matches) {
     $$('.bm-m-name', $('bmBody')).forEach(td => {
-      td.addEventListener('click', () => showAnchorTip(td, '职业：' + (td.dataset.job || '—')));
+      td.addEventListener('click', (ev) => {
+        if (ev.target && ev.target.closest && ev.target.closest('.bm-m-tags')) return;
+        showAnchorTip(td, '职业：' + (td.dataset.job || '—'));
+      });
     });
     $$('.bm-members-table .bm-m-amt', $('bmBody')).forEach(btn => {
       btn.addEventListener('click', () => showAnchorTip(btn, '权重：' + (btn.dataset.weight || '0')));
@@ -6040,12 +6081,19 @@ function teamTotalOf(d, team, which) {
   return num(v);
 }
 
-function bmAmountCell(d, m, which) {
+/* 团长付队长模式：队长实际从团长手里接的是整队税前总额（不是队长自己那份）。
+   编辑页 / 详情页桌面端都按这个口径显示；手机端也必须走同一个函数，否则队长金额会少一截。 */
+function memberDisplayAmount(d, m, which) {
   let val = which === 'gold' ? num(m.gold_final) : num(m.rmb_final);
   if (d.pay_mode === 'team' && m.leader) {
     const t = teamTotalOf(d, m.team, which);
     if (t !== null) val = t;
   }
+  return val;
+}
+
+function bmAmountCell(d, m, which) {
+  const val = memberDisplayAmount(d, m, which);
   if (val <= 0.004) return '<td class="num">—</td>';
   const isTeam = d.pay_mode === 'team';
   const payFrom = isTeam ? (m.leader ? '找团长' : '找队长') : '找团长';

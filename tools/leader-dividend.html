@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="../assets/site-nav.css?v=7">
     <script defer src="../assets/auth-state.js?v=6"></script>
     <script defer src="../assets/site-nav.js?v=7"></script>
-    <script defer src="../assets/bill-app.js?v=23"></script>
+    <script defer src="../assets/bill-app.js?v=24"></script>
     <!-- 首屏预取：bill-app.js 还在下载时就把第一个要用的请求发出去，脚本下载完直接用结果。
          ?bill= 直达详情就只预取详情（不预取查询列表）；?code= 预取查码；其他情况预取默认账单列表。
          参数必须和 bill-app.js 首次调用一致（列表：默认筛选 + limit 20 + 按主机决定 include_test）；
@@ -683,11 +683,20 @@
         }
         .split-btn.on { background: #eef2ff; border-color: #c7d2fe; color: var(--primary); font-weight: 600; }
         .team-divider-row td { padding: 3px 10px; background: #eef2ff; border-top: 1px dashed #c7d2fe; border-bottom: 1px dashed #c7d2fe; cursor: grab; user-select: none; }
+        .team-divider-row, .team-divider-row * {
+            -webkit-user-select: none; user-select: none;
+            -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+        }
+        /* 长按落在文字上也不要触发系统选字；删除按钮仍可单独点 */
+        .team-divider-row .divider-handle,
+        .team-divider-row .divider-name,
+        .team-divider-row .divider-hint { pointer-events: none; }
         .team-divider-row.dragging td { background: #e0e7ff; cursor: grabbing; }
         .divider-handle { color: var(--primary); font-weight: 700; margin-right: 6px; letter-spacing: 1px; }
         .divider-name { font-size: 0.72rem; color: var(--text-secondary); }
         .divider-remove { border: 1px solid #fecaca; background: #fff; color: #b91c1c; border-radius: 6px; font-size: 0.72rem; padding: 0 8px; cursor: pointer; margin-left: 8px; line-height: 1.7; }
-        .team-list .team-divider-row, .team-list .team-divider-row td { touch-action: none; }
+        /* 分界线允许纵向滑动列表；长按才进入拖动（见脚本里的 DIVIDER_HOLD_MS） */
+        .team-list .team-divider-row, .team-list .team-divider-row td { touch-action: pan-y; }
         .team-list tr td { transition: background-color 0.35s ease; }
 tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease; }
         
@@ -782,7 +791,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
             display: flex; align-items: center; gap: 6px;
             min-height: 46px; padding: 3px 6px 3px 8px;
             background: #eef2ff; border-top: 1px dashed #c7d2fe; border-bottom: 1px dashed #c7d2fe;
-            cursor: grab; user-select: none; touch-action: none;
+            cursor: grab; user-select: none; touch-action: pan-y;
         }
         html[data-theme="dark"] .team-m-cards .team-divider-row { background: #0e162f; border-color: #34456a; }
         .team-m-cards .team-divider-row.dragging { background: #e0e7ff; }
@@ -791,6 +800,8 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
         html[data-theme="dark"] .team-m-cards .team-divider-row.over-limit { background: #4a1f24; }
         .team-m-cards .team-divider-row .divider-handle { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 28px; margin: 0; font-size: .9rem; line-height: 1; }
         .team-m-cards .team-divider-row .divider-name { flex: 1 1 auto; min-width: 0; font-size: .72rem; }
+        .team-m-cards .team-divider-row .divider-hint { flex: none; padding: 2px 6px; border-radius: 999px; background: rgba(108,92,231,.12); color: var(--primary); font-size: .6rem; font-weight: 700; line-height: 1.35; white-space: nowrap; }
+        html[data-theme="dark"] .team-m-cards .team-divider-row .divider-hint { color: #c4b5fd; background: rgba(108,92,231,.24); }
         .team-m-cards .team-divider-row .divider-remove { flex: none; min-height: 40px; margin-left: 0; padding: 0 10px; font-size: .72rem; }
     }
     /* hidden 属性必须真的隐藏（.banner-el-tools 等 display 规则会盖掉 UA 默认值） */
@@ -1803,6 +1814,8 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .bm-bool { display: none; }
 /* 手机专用的合并单元格 / 简写，桌面一律隐藏 */
 .bm-m { display: none; }
+/* 手机一层人员行右上角的「找谁 / 可领」标签；桌面用金额格里的行内标签 */
+.bm-m-tags { display: none; }
 .bm-tn { display: none; }
 .bm-team-share svg, .bm-reissue svg { display: none; }
 .bm-code-text { display: none; }
@@ -2961,16 +2974,19 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     .bm-members-table tbody td:nth-child(6),
     .bm-members-table tbody td:nth-child(7),
     .bm-members-table tbody td:nth-child(8) { display: none; }
-    /* 姓名/团长/队长独占第一行，找谁/状态 + 金额 + 勾选框放第二行，避免右侧金额把姓名挤换行 */
+    /* 姓名独占第一行，找谁/状态放这一行右上角；金币 / 人民币各占一行，打勾框跟着各自那一行 */
+    .bm-members-table tbody td.bm-m-name { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+    .bm-m-name-main { flex: 1 1 auto; min-width: 0; }
     .bm-members-table tbody td.bm-m {
         grid-column: 1 / -1; grid-row: 2;
-        display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start;
-        gap: 4px 0; min-width: 0;
+        display: flex; flex-direction: row; align-items: center; justify-content: flex-end;
+        gap: 6px; min-width: 0;
     }
-    .bm-m-tags { display: inline-flex; align-items: center; gap: 4px; }
+    .bm-m-main { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; }
+    .bm-m-tags { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; flex: none; }
     .bm-m-tags .pay-from { font-size: .62rem; }
     .bm-m-tags .amt-tag { font-size: .58rem; padding: 0 5px; line-height: 15px; }
-    .bm-m-line { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; margin-left: auto; }
+    .bm-amt-line { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
     .bm-members-table .bm-team { font-size: .72rem; color: #94a3b8; font-weight: 600; }
     .bm-members-table tr.bm-chief-row .bm-team { color: #b91c1c; }
     .bm-members-table tr.bm-leader-row .bm-team { color: #b45309; }
@@ -3002,6 +3018,8 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
         display: inline-flex; align-items: center; gap: 2px;
         background: transparent; border: 0; padding: 2px; cursor: pointer;
     }
+    .bm-m-line-check { min-width: 28px; min-height: 28px; padding: 0; justify-content: center; }
+    .bm-m-line-check:disabled { opacity: .55; cursor: default; }
     .bm-m-pair i { font-style: normal; color: #cbd5e1; font-size: .8rem; }
 
     /* --- 各队小计：队号只留数字，分享码变图标 + 码，金额合并 --- */
@@ -3887,17 +3905,15 @@ html.m2-open, html.m2-open body { overflow: hidden; }
     /* 一层人员：姓名独占第一行，整行可点开二层；右侧只留一个箭头提示，不再做文字按钮 */
     .m1-person-row { cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .m1-person-row:active { opacity: .72; }
-    .m1-person-row .bm-m-name { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-    .m1-person-main { min-width: 0; }
+    .m1-person-row .bm-m-name { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+    .m1-person-main { flex: 1 1 auto; min-width: 0; }
     .m1-open-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--m1-muted); font: inherit; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .m1-open-btn svg { width: 16px; height: 16px; display: block; }
     .m1-open-btn:focus-visible { outline: 2px solid var(--m2-input-focus); outline-offset: 2px; }
-    .m1-paid-checks { display: inline-flex; align-items: center; gap: 1px; flex: none; }
     .m1-paid-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .m1-paid-btn .bm-m-box { flex: none; }
     .m1-paid-btn:active .bm-m-box { transform: scale(.92); }
     .m1-paid-btn:focus-visible { outline: 2px solid var(--m2-input-focus); outline-offset: -2px; }
-    .m1-paid-checks i { font-style: normal; color: var(--m1-muted); font-size: .8rem; }
 }
 @media (prefers-reduced-motion: reduce) {
     .m2-overlay, .m2-overlay.is-open, .m2-overlay.is-closing, .m2-overlay.is-open #m2Card, .m2-overlay.is-closing #m2Card, .m1-card, .m2-back, .m2-track, .m2-paid-box, .m2-paid-box::after { animation: none !important; transition: none !important; }
@@ -4193,7 +4209,7 @@ html.m2-open, html.m2-open body { overflow: hidden; }
         </div>
 
         <div class="action-buttons" id="actionButtons" style="display: none;">
-            <button class="action-btn" id="bsOpenBtn" type="button" hidden title="在查询页打开" aria-label="在查询页打开"><span data-icon="search" data-color="#636e72"></span><span class="action-label-full">在查询页打开</span><span class="action-label-short">查询页</span></button>
+            <button class="action-btn" id="bsOpenBtn" type="button" hidden title="在查询页打开" aria-label="在查询页打开"><span data-icon="search" data-color="#636e72"></span><span class="action-label-full">在查询页打开</span><span class="action-label-short">在查询页打开</span></button>
             <span class="folder-group" id="folderGroup" style="display:none;">
                 <button class="action-btn folder-switch" id="switchFolderBtn" type="button" title="修改保存目录">修改目录</button>
                 <button class="action-btn folder-save" id="exportFolderBtn" type="button">
@@ -4489,7 +4505,7 @@ html.m2-open, html.m2-open body { overflow: hidden; }
         <div class="paste-content team-window-content">
             <h4 style="margin:0 0 8px;"><span data-icon="users" data-color="#2d3436"></span> 队伍分配</h4>
             <p class="fixed-hint team-hint-desktop" style="margin-bottom:12px;">默认每 6 人一队、每队第一位为队长。拖动分界线可在成员之间调整队伍（拖动时可以先超过 6 人，点确定时会检查）；双击某位成员可在其前面插入新队伍；分界线右侧的「删除」可把两队合并。<b>名字为空（显示「—」）的人，点确定后会被自动删除。</b>确定后按队伍结算：团长先把队总额面对面交易给队长（扣交易税），队长再按权重分给队员。</p>
-            <p class="team-hint-mobile" id="teamHintMobile">按住 ⋮⋮ 分界线上下拖动调整队伍；点「删除」可合并两队；点「增加队伍分割线」新增一队。名字为空的行确定后会删掉。</p>
+            <p class="team-hint-mobile" id="teamHintMobile">长按 ⋮⋮ 分界线再上下拖动调整队伍；点「删除」可合并两队；点「增加队伍分割线」新增一队。名字为空的行确定后会删掉。</p>
             <div class="team-list" id="teamList"></div>
             <div class="team-actions">
                 <div class="team-actions-group">
@@ -6599,7 +6615,7 @@ html.m2-open, html.m2-open body { overflow: hidden; }
             if (mobileHint) {
                 mobileHint.textContent = teamChiefOnly
                     ? '点「设为团长」指定团长，点「确定」保存。名字为空的行确定后会删掉。'
-                    : '按住 ⋮⋮ 分界线上下拖动调整队伍；点「删除」可合并两队；点「增加队伍分割线」新增一队。名字为空的行确定后会删掉。';
+                    : '长按 ⋮⋮ 分界线再上下拖动调整队伍；点「删除」可合并两队；点「增加队伍分割线」新增一队。名字为空的行确定后会删掉。';
             }
             const rows = Array.from(generalPeopleBody.querySelectorAll('tr.g-person-row'));
             if (!rows.length) return;
@@ -6664,9 +6680,10 @@ html.m2-open, html.m2-open body { overflow: hidden; }
                     teamList.innerHTML = '<div class="team-m-cards">' + teamDraft.map((d, i) => {
                         let html = '';
                         if (i > 0 && d.groupStart) {
-                            html += `<div class="team-divider-row" data-idx="${i}" title="按住分界线上下拖动调整队伍">
+                            html += `<div class="team-divider-row" data-idx="${i}" title="长按分界线上下拖动调整队伍">
                                 <span class="divider-handle" aria-hidden="true">⋮⋮</span>
                                 <span class="divider-name">第 ${d.team} 队从这里开始</span>
+                                <span class="divider-hint">长按拖动</span>
                                 <button type="button" class="divider-remove" data-idx="${i}" title="删除这条分界线（和上一队合并）" aria-label="删除这条分界线">删除</button>
                             </div>`;
                         }
@@ -6778,35 +6795,121 @@ html.m2-open, html.m2-open body { overflow: hidden; }
             renderTeamList();
         });
 
-        // 拖动分界线
+        // 拖动分界线：鼠标按下即可拖；触摸要先长按，避免上下滑列表时误移动。
+        const DIVIDER_HOLD_MS = 350;
+        const DIVIDER_MOVE_SLOP = 10;
         let dividerDrag = null;
+        let dividerPress = null;
+        let dividerPointerTracking = false;
 
-        teamList.addEventListener('pointerdown', (e) => {
+        function trackDividerPointer() {
+            if (dividerPointerTracking) return;
+            dividerPointerTracking = true;
+            document.addEventListener('pointermove', onDividerPointerMove);
+            document.addEventListener('pointerup', onDividerPointerUp);
+            document.addEventListener('pointercancel', onDividerPointerCancel);
+        }
+        function untrackDividerPointer() {
+            if (!dividerPointerTracking) return;
+            dividerPointerTracking = false;
+            document.removeEventListener('pointermove', onDividerPointerMove);
+            document.removeEventListener('pointerup', onDividerPointerUp);
+            document.removeEventListener('pointercancel', onDividerPointerCancel);
+        }
+        function clearDividerPress() {
+            if (!dividerPress) return;
+            clearTimeout(dividerPress.timer);
+            dividerPress = null;
+        }
+        function cancelDividerPress() {
+            clearDividerPress();
+            if (!dividerDrag) untrackDividerPointer();
+        }
+
+        function onDividerPointerDown(e) {
             if (e.target.closest('.divider-remove')) return;
             const divider = e.target.closest('.team-divider-row');
-            if (!divider || dividerDrag) return;
-            e.preventDefault();
+            if (!divider || dividerDrag || dividerPress) return;
             const idx = parseInt(divider.dataset.idx);
+            if (e.pointerType === 'mouse') {
+                if (typeof e.button === 'number' && e.button !== 0) return;
+                e.preventDefault();
+                trackDividerPointer();
+                if (!beginDividerDrag(divider, idx, e.pointerId, e.clientY)) untrackDividerPointer();
+                return;
+            }
+            // 触摸 / 触控笔：先等长按；这期间上下滑动只滚动列表。
+            dividerPress = {
+                divider, idx, pointerId: e.pointerId,
+                startX: e.clientX, startY: e.clientY, timer: 0
+            };
+            trackDividerPointer();
+            dividerPress.timer = setTimeout(function () {
+                if (!dividerPress) return;
+                const p = dividerPress;
+                dividerPress = null;
+                if (!beginDividerDrag(p.divider, p.idx, p.pointerId, p.startY)) untrackDividerPointer();
+            }, DIVIDER_HOLD_MS);
+        }
+
+        function beginDividerDrag(divider, idx, pointerId, clientY) {
+            if (!divider || !divider.isConnected || dividerDrag) return false;
             const ghost = document.createElement('div');
             ghost.className = 'divider-ghost';
             document.body.appendChild(ghost);
             dividerDrag = {
-                idx, ghost, target: idx, lastY: e.clientY,
-                row: divider, pointerId: e.pointerId, raf: 0
+                idx, ghost, target: idx, lastY: clientY,
+                row: divider, pointerId: pointerId, raf: 0
             };
             divider.classList.add('dragging');
-            try { if (divider.setPointerCapture) divider.setPointerCapture(e.pointerId); } catch (err) {}
-            updateDividerGhost(e.clientY);
-            document.addEventListener('pointermove', onDividerMove);
-            document.addEventListener('pointerup', onDividerPointerUp);
-            document.addEventListener('pointercancel', onDividerPointerCancel);
+            try { if (divider.setPointerCapture) divider.setPointerCapture(pointerId); } catch (err) {}
+            updateDividerGhost(clientY);
             dividerDrag.raf = requestAnimationFrame(dividerAutoScroll);
-        });
+            return true;
+        }
 
-        function onDividerMove(e) {
-            if (!dividerDrag) return;
+        function onDividerPointerMove(e) {
+            if (dividerPress) {
+                if (e.pointerId !== dividerPress.pointerId) return;
+                if (Math.hypot(e.clientX - dividerPress.startX, e.clientY - dividerPress.startY) > DIVIDER_MOVE_SLOP) {
+                    cancelDividerPress();
+                }
+                return;
+            }
+            if (!dividerDrag || e.pointerId !== dividerDrag.pointerId) return;
             dividerDrag.lastY = e.clientY;
             updateDividerGhost(e.clientY);
+        }
+
+        // 长按进入拖动后，后续 touchmove 一律阻止默认，避免浏览器把拖动当成页面滚动。
+        function onDividerTouchMove(e) {
+            if (dividerDrag) {
+                if (e.cancelable) e.preventDefault();
+                return;
+            }
+            if (!dividerPress) return;
+            const t = e.touches && e.touches[0];
+            if (!t) return;
+            if (Math.hypot(t.clientX - dividerPress.startX, t.clientY - dividerPress.startY) > DIVIDER_MOVE_SLOP) {
+                cancelDividerPress();
+            }
+        }
+
+        function onDividerPointerUp(e) {
+            if (dividerPress) {
+                if (e.pointerId === dividerPress.pointerId) cancelDividerPress();
+                return;
+            }
+            if (!dividerDrag || e.pointerId !== dividerDrag.pointerId) return;
+            finishDividerDrag(true);
+        }
+        function onDividerPointerCancel(e) {
+            if (dividerPress) {
+                if (e.pointerId === dividerPress.pointerId) cancelDividerPress();
+                return;
+            }
+            if (!dividerDrag || e.pointerId !== dividerDrag.pointerId) return;
+            finishDividerDrag(false);
         }
 
         function updateDividerGhost(clientY) {
@@ -6853,9 +6956,7 @@ html.m2-open, html.m2-open body { overflow: hidden; }
             const drag = dividerDrag;
             dividerDrag = null;
             if (drag.raf) cancelAnimationFrame(drag.raf);
-            document.removeEventListener('pointermove', onDividerMove);
-            document.removeEventListener('pointerup', onDividerPointerUp);
-            document.removeEventListener('pointercancel', onDividerPointerCancel);
+            untrackDividerPointer();
             if (drag.ghost && drag.ghost.parentNode) drag.ghost.remove();
             teamList.querySelectorAll('.team-divider-row.dragging').forEach(el => el.classList.remove('dragging'));
             try {
@@ -6872,8 +6973,15 @@ html.m2-open, html.m2-open body { overflow: hidden; }
             }
         }
 
-        function onDividerPointerUp() { finishDividerDrag(true); }
-        function onDividerPointerCancel() { finishDividerDrag(false); }
+        teamList.addEventListener('pointerdown', onDividerPointerDown);
+        teamList.addEventListener('touchmove', onDividerTouchMove, { passive: false });
+        // 长按分界线时不要弹出系统文本选择 / 菜单（CSS 也加了 user-select: none）。
+        teamList.addEventListener('selectstart', (e) => {
+            if (e.target && e.target.closest && e.target.closest('.team-divider-row')) e.preventDefault();
+        });
+        teamList.addEventListener('contextmenu', (e) => {
+            if (e.target && e.target.closest && e.target.closest('.team-divider-row')) e.preventDefault();
+        });
 
         addDividerBtn.addEventListener('click', () => {
             // 在列表末尾附近插一条新分界线，用户再拖到需要的位置
@@ -8144,19 +8252,13 @@ html.m2-open, html.m2-open body { overflow: hidden; }
   function bmHasAmount(val) {
     return !!val && val !== '—';
   }
-  function bmMoneyHtml(goldVal, rmbVal) {
-    var parts = [];
-    if (bmHasAmount(goldVal)) {
-      parts.push('<span class="bm-money"><span class="bm-money-k">金币</span>' +
-        '<span class="bm-money-v">' + esc(goldVal + '万') + '</span></span>');
+  function bmMoneyLineHtml(kind, val) {
+    if (kind === 'gold') {
+      return '<span class="bm-money"><span class="bm-money-k">金币</span>' +
+        '<span class="bm-money-v">' + esc(val + '万') + '</span></span>';
     }
-    if (bmHasAmount(rmbVal)) {
-      parts.push('<span class="bm-money"><span class="bm-money-k">人民币</span>' +
-        '<span class="bm-money-v">' + esc('¥' + rmbVal) + '</span></span>');
-    }
-    return parts.length
-      ? parts.join('<span class="bm-money-sep" aria-hidden="true">/</span>')
-      : '<span class="bm-money"><span class="bm-money-v is-dash">—</span></span>';
+    return '<span class="bm-money"><span class="bm-money-k">人民币</span>' +
+      '<span class="bm-money-v">' + esc('¥' + val) + '</span></span>';
   }
   // 一段「找谁 + 可领/待售」；有已领勾时按查询页规则变成「已领 / 部分已领」
   function bmPayTagsHtml(infos, amountCount, paidCount) {
@@ -8192,21 +8294,25 @@ html.m2-open, html.m2-open body { overflow: hidden; }
     return '<button type="button" class="m1-paid-btn" role="checkbox" aria-checked="' + (on ? 'true' : 'false') + '" data-paid-field="' + field + '" aria-label="' + esc(label) + '">' +
       '<span class="bm-m-box' + (on ? ' is-on' : '') + '" aria-hidden="true"></span></button>';
   }
-  function bmPaidChecksHtml(goldOn, goldPaid, rmbOn, rmbPaid) {
-    var parts = [];
-    if (goldOn) parts.push(bmPaidCheckBtnHtml('gold', goldPaid, '金币已领'));
-    if (rmbOn) parts.push(bmPaidCheckBtnHtml('rmb', rmbPaid, '人民币已领'));
-    if (!parts.length) return '';
-    return '<span class="m1-paid-checks">' + parts.join('<i aria-hidden="true">/</i>') + '</span>';
+  function bmAmountLinesHtml(goldVal, goldPaid, rmbVal, rmbPaid) {
+    var lines = [];
+    if (bmHasAmount(goldVal)) {
+      lines.push('<span class="bm-amt-line">' + bmMoneyLineHtml('gold', goldVal) +
+        bmPaidCheckBtnHtml('gold', goldPaid, '金币已领') + '</span>');
+    }
+    if (bmHasAmount(rmbVal)) {
+      lines.push('<span class="bm-amt-line">' + bmMoneyLineHtml('rmb', rmbVal) +
+        bmPaidCheckBtnHtml('rmb', rmbPaid, '人民币已领') + '</span>');
+    }
+    return lines.length ? lines.join('') :
+      '<span class="bm-amt-line"><span class="bm-money"><span class="bm-money-v is-dash">—</span></span></span>';
   }
-  function personRowHtml(type, idx, name, teamHtml, nameTagsHtml, payTagsHtml, moneyHtml, checksHtml, rowClass) {
+  function personRowHtml(type, idx, name, teamHtml, nameTagsHtml, payTagsHtml, amountLinesHtml, rowClass) {
     return '<tr class="m1-person-row' + (rowClass ? ' ' + rowClass : '') + '" data-mtype="' + type + '" data-idx="' + idx + '">' +
       '<td class="num bm-team">' + teamHtml + '</td>' +
-      '<td class="who bm-m-name"><span class="m1-person-main">' + esc(name) + nameTagsHtml + '</span>' +
-        '<button type="button" class="m1-open-btn" aria-label="' + esc('打开编辑 ' + name) + '" title="打开编辑">' + ICON_CHEV + '</button></td>' +
-      '<td class="bm-m">' + payTagsHtml +
-        '<span class="bm-m-line"><span class="bm-m-amt">' + moneyHtml + '</span>' + checksHtml + '</span>' +
-      '</td>' +
+      '<td class="who bm-m-name"><span class="m1-person-main">' + esc(name) + nameTagsHtml + '</span>' + payTagsHtml + '</td>' +
+      '<td class="bm-m"><span class="bm-m-main">' + amountLinesHtml + '</span>' +
+      '<button type="button" class="m1-open-btn" aria-label="' + esc('打开编辑 ' + name) + '" title="打开编辑">' + ICON_CHEV + '</button></td>' +
     '</tr>';
   }
   function personTableHtml(type, rows, nameHeader, buildRow) {
@@ -8247,8 +8353,7 @@ html.m2-open, html.m2-open body { overflow: hidden; }
     return {
       html: personRowHtml('general', i, name, teamHtml, nameTags,
         bmPayTagsHtml([gold, rmb], amountCount, paidCount),
-        bmMoneyHtml(goldOn ? gold.val : '', rmbOn ? rmb.val : ''),
-        bmPaidChecksHtml(goldOn, goldPaid, rmbOn, rmbPaid), rowClass),
+        bmAmountLinesHtml(goldOn ? gold.val : '', goldPaid, rmbOn ? rmb.val : '', rmbPaid), rowClass),
       hasGold: goldOn,
       hasRmb: rmbOn
     };
@@ -8266,8 +8371,7 @@ html.m2-open, html.m2-open body { overflow: hidden; }
     return {
       html: personRowHtml('fixed', i, name, '', '',
         bmPaidStatusHtml(amountCount, paidCount),
-        bmMoneyHtml(goldOn ? gold : '', rmbOn ? rmb : ''),
-        bmPaidChecksHtml(goldOn, goldPaid, rmbOn, rmbPaid), ''),
+        bmAmountLinesHtml(goldOn ? gold : '', goldPaid, rmbOn ? rmb : '', rmbPaid), ''),
       hasGold: goldOn,
       hasRmb: rmbOn
     };
@@ -8286,8 +8390,7 @@ html.m2-open, html.m2-open body { overflow: hidden; }
     return {
       html: personRowHtml('house', i, name, '', '',
         bmPaidStatusHtml(amountCount, paidCount),
-        bmMoneyHtml(goldOn ? gold : '', rmbOn ? rmb : ''),
-        bmPaidChecksHtml(goldOn, goldPaid, rmbOn, rmbPaid), ''),
+        bmAmountLinesHtml(goldOn ? gold : '', goldPaid, rmbOn ? rmb : '', rmbPaid), ''),
       hasGold: goldOn,
       hasRmb: rmbOn
     };
@@ -9241,6 +9344,12 @@ html.m2-open, html.m2-open body { overflow: hidden; }
       var paidBtn = e.target.closest && e.target.closest('.m1-paid-btn');
       if (paidBtn && card.classList.contains('m1-person-row')) {
         e.preventDefault();
+        // 金币、人民币分两行时，点打勾先打开二层窗口，再在窗口里操作；
+        // 只有一行金额时仍保留直接打勾。
+        if (card.querySelectorAll('.m1-paid-btn').length > 1) {
+          openSheet(card.dataset.mtype, parseInt(card.dataset.idx, 10) || 0);
+          return;
+        }
         togglePersonPaid(card, paidBtn);
         return;
       }
