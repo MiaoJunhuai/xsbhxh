@@ -421,6 +421,27 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.41-1d',
+    date: '2026-12-20',
+    groups: [
+      {
+        type: 'bug', title: 'Bug 修复',
+        items: [
+          '修复手机端调整队伍窗口的分界线拖不动、拖动中被列表滚动打断、拖到名单底部后无法落位的问题：现在整条分界线都能按住拖动，拖到列表底部会自动继续滚动，松手后保留当前滚动位置。',
+          '修复手机端物品批量设置里「可领 / 待售」「均分 / 奶补」两个滑块选中后外框线被选中背景盖住、看起来断开的问题；现在整圈胶囊轮廓线连续。'
+        ]
+      },
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '手机端调整队伍窗口改为全屏卡片布局：姓名和职业横着排，团长、队长、删除按钮重新排开，不再把名字挤成竖排；说明文字收短，桌面端仍用表格。',
+          '手机端账单编辑页底部操作栏压成一行：查询页 / 修改目录 / 另存 / 云端最新状态并排显示；底栏高度降到约 53px，编辑页底部留白同步收短。为了塞进一行，「在查询页打开」「选择保存文件夹」在手机上分别显示为「查询页」「另存」，完整文案保留在 title / aria-label。',
+          '物品、通用人员、固定工资、家务人员四类二层编辑窗口底部新增小字「点击右上角按钮返回列表视图」。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.40-1d',
     date: '2026-12-20',
     groups: [
@@ -6923,8 +6944,10 @@ function updateFolderBtn() {
   const btn = $('exportFolderBtn');
   if (!btn) return;
   const name = dirHandle ? dirHandle.name : savedDirName;
+  const fullLabel = name ? '本地保存「' + ESC(name) + '」' : '选择保存文件夹';
   btn.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>' +
-    (name ? '本地保存「' + ESC(name) + '」' : '选择保存文件夹');
+    '<span class="action-label-full">' + fullLabel + '</span>' +
+    '<span class="action-label-short">另存</span>';
   btn.title = name ? ('当前保存位置：' + name + '（点一下就存一份进去）') : '第一次点会让你选一个文件夹';
 }
 

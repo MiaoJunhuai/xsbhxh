@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="../assets/site-nav.css?v=7">
     <script defer src="../assets/auth-state.js?v=6"></script>
     <script defer src="../assets/site-nav.js?v=7"></script>
-    <script defer src="../assets/bill-app.js?v=21"></script>
+    <script defer src="../assets/bill-app.js?v=22"></script>
     <!-- 首屏预取：bill-app.js 还在下载时就把第一个要用的请求发出去，脚本下载完直接用结果。
          ?bill= 直达详情就只预取详情（不预取查询列表）；?code= 预取查码；其他情况预取默认账单列表。
          参数必须和 bill-app.js 首次调用一致（列表：默认筛选 + limit 20 + 按主机决定 include_test）；
@@ -425,6 +425,7 @@
         .tax-info-popover p { margin: 7px 0; }
         .tax-info-popover p:last-child { margin-bottom: 0; }
         .action-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; justify-content: flex-end; }
+        .action-label-short { display: none; }
         .note { font-size: 0.8rem; color: var(--text-secondary); margin-top: 16px; text-align: center; }
         .note { line-height: 1.7; }
         .note p { margin: 3px 0; }
@@ -672,7 +673,10 @@
         .th-milk-switch { font-size: 0.74rem; }
         .general-hint { font-size: 0.74rem; color: var(--text-secondary); }
         .team-window-content { width: 880px; max-width: 94%; height: 92vh; display: flex; flex-direction: column; }
-        .team-window-content .team-list { flex: 1; max-height: none; }
+        .team-window-content .team-list { flex: 1; max-height: none; min-height: 0; }
+        .team-hint-mobile { display: none; }
+        .team-actions { display: flex; justify-content: space-between; margin-top: 14px; gap: 10px; flex-wrap: wrap; }
+        .team-actions-group { display: flex; gap: 8px; }
         .split-btn {
             border: 1px solid var(--border); background: #f8fafc; color: var(--text-secondary);
             border-radius: 6px; font-size: 0.74rem; padding: 3px 8px; cursor: pointer; font-family: inherit;
@@ -683,6 +687,7 @@
         .divider-handle { color: var(--primary); font-weight: 700; margin-right: 6px; letter-spacing: 1px; }
         .divider-name { font-size: 0.72rem; color: var(--text-secondary); }
         .divider-remove { border: 1px solid #fecaca; background: #fff; color: #b91c1c; border-radius: 6px; font-size: 0.72rem; padding: 0 8px; cursor: pointer; margin-left: 8px; line-height: 1.7; }
+        .team-list .team-divider-row, .team-list .team-divider-row td { touch-action: none; }
         .team-list tr td { transition: background-color 0.35s ease; }
 tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease; }
         
@@ -738,6 +743,56 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
         .fixed-table .f-gold-input, .fixed-table .f-rmb-input { width: 100%; text-align: right; }
         .fixed-table .f-note-input { width: 100%; }
         .general-summary { margin-bottom: 16px; }
+    @media (max-width: 620px) {
+        #teamWindow.paste-window { padding: 0; align-items: stretch; }
+        #teamWindow .team-window-content {
+            width: 100%; max-width: none; height: 100vh; height: 100dvh;
+            border-radius: 0; box-sizing: border-box;
+            padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));
+        }
+        #teamWindow .team-window-content > h4 { flex: none; }
+        #teamWindow .team-hint-desktop { display: none; }
+        #teamWindow .team-hint-mobile { display: block; flex: none; margin: 0 0 8px; color: var(--text-secondary); font-size: .74rem; line-height: 1.55; }
+        #teamWindow .team-window-content .team-list { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 0; }
+        #teamWindow .team-actions { flex: none; flex-direction: column; gap: 8px; margin-top: 10px; }
+        #teamWindow .team-actions-group { width: 100%; gap: 8px; }
+        #teamWindow .team-actions-group .btn { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; font-size: .78rem; white-space: nowrap; }
+        #teamWindow .team-actions-group--confirm { justify-content: flex-end; }
+        .team-m-cards { display: flex; flex-direction: column; }
+        .team-m-cards .team-person-row {
+            display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto 40px;
+            align-items: center; gap: 6px; padding: 7px 8px; min-width: 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .team-m-cards .team-person-row:last-child { border-bottom: 0; }
+        .team-m-cards .team-person-row.team-m-row--chief { grid-template-columns: 20px minmax(0, 1fr) auto; }
+        .team-m-cards .team-person-row.over-limit { background: #fecaca; }
+        html[data-theme="dark"] .team-m-cards .team-person-row.over-limit { background: #4a1f24; }
+        .m-team-idx { font-size: .68rem; line-height: 1; color: var(--text-secondary); text-align: center; font-variant-numeric: tabular-nums; }
+        .m-team-main { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+        .m-team-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; font-weight: 600; color: var(--text); }
+        .m-team-job { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .66rem; color: var(--text-secondary); }
+        .team-m-cards .team-chief-btn, .team-m-cards .team-captain-btn {
+            display: inline-flex; align-items: center; justify-content: center;
+            min-width: 60px; min-height: 40px; padding: 0 6px; margin: 0;
+            font-size: .68rem; line-height: 1.15; white-space: nowrap;
+        }
+        .team-m-cards .team-del-btn { width: 40px; min-height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 1rem; line-height: 1; }
+        .team-m-cards .team-divider-row {
+            display: flex; align-items: center; gap: 6px;
+            min-height: 46px; padding: 3px 6px 3px 8px;
+            background: #eef2ff; border-top: 1px dashed #c7d2fe; border-bottom: 1px dashed #c7d2fe;
+            cursor: grab; user-select: none; touch-action: none;
+        }
+        html[data-theme="dark"] .team-m-cards .team-divider-row { background: #0e162f; border-color: #34456a; }
+        .team-m-cards .team-divider-row.dragging { background: #e0e7ff; }
+        html[data-theme="dark"] .team-m-cards .team-divider-row.dragging { background: #172a4f; }
+        .team-m-cards .team-divider-row.over-limit { background: #fecaca; }
+        html[data-theme="dark"] .team-m-cards .team-divider-row.over-limit { background: #4a1f24; }
+        .team-m-cards .team-divider-row .divider-handle { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 28px; margin: 0; font-size: .9rem; line-height: 1; }
+        .team-m-cards .team-divider-row .divider-name { flex: 1 1 auto; min-width: 0; font-size: .72rem; }
+        .team-m-cards .team-divider-row .divider-remove { flex: none; min-height: 40px; margin-left: 0; padding: 0 10px; font-size: .72rem; }
+    }
     /* hidden 属性必须真的隐藏（.banner-el-tools 等 display 规则会盖掉 UA 默认值） */
 [hidden] { display: none !important; }
 </style>
@@ -2648,15 +2703,19 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     /* --- 底部操作栏：固定在视口底部（sticky 滚到最底会被说明文字顶掉），并让开 iPhone 横条 --- */
     #actionButtons.action-buttons {
         position: fixed; left: 0; right: 0; bottom: 0;
-        margin: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+        margin: 0; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); gap: 3px;
+        flex-wrap: nowrap;
         background: rgba(255,255,255,.96); backdrop-filter: blur(8px);
         border-top: 1px solid var(--border); z-index: 40;
         box-shadow: 0 -6px 18px rgba(15,23,42,.07);
     }
-    #paneEdit { padding-bottom: 168px; }
-    .action-buttons .action-btn { flex: 1 1 0; justify-content: center; }
-    .action-buttons .folder-group { flex: 1 1 100%; gap: 6px; }
-    .action-buttons .folder-group .action-btn { flex: 1 1 0; justify-content: center; }
+    #paneEdit { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+    /* 手机端底部只给一行：按钮按内容宽度共用一行；完整文案保留在 title / aria-label */
+    .action-buttons .action-btn { flex: 1 1 auto; min-width: 0; justify-content: center; padding: 0 4px; gap: 3px; font-size: .72rem; white-space: nowrap; }
+    .action-buttons .folder-group { flex: 1 1 auto; min-width: 0; gap: 0; }
+    .action-buttons .folder-group .action-btn { flex: 1 1 auto; min-width: 0; }
+    .action-buttons .action-label-full { display: none; }
+    .action-buttons .action-label-short { display: inline; }
 
     /* --- 登录条：一行放下；退出登录只留图标（G5） --- */
     .auth-bar { flex-wrap: nowrap; padding: 7px 9px; gap: 6px; }
@@ -3513,7 +3572,14 @@ html[data-theme="dark"] {
 /* 一层批量栏：直接克隆 PC 表头的控件（同 class、同结构、同选中样式），手机端只补触控高度 */
 .m1-batch-pc { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .m1-batch-pc > * { flex: none; }
-.m1-batch-pc .status-switch, .m1-batch-pc .milk-switch { border-radius: 999px; margin: 0; box-shadow: inset 0 1px 2px rgba(15,23,42,0.10), inset 0 0 0 1px rgba(15,23,42,0.04); min-height: 44px; }
+.m1-batch-pc .status-switch, .m1-batch-pc .milk-switch { position: relative; border-radius: 999px; margin: 0; box-shadow: inset 0 1px 2px rgba(15,23,42,0.10); min-height: 44px; }
+html[data-theme="dark"] .m1-batch-pc .status-switch,
+html[data-theme="dark"] .m1-batch-pc .milk-switch { box-shadow: inset 0 1px 2px rgba(0,0,0,0.35); }
+/* 外框线要盖在选中段上方；否则选中项的背景会把胶囊轮廓线吃掉，看起来像边缘线断了 */
+.m1-batch-pc .status-switch::after,
+.m1-batch-pc .milk-switch::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(15,23,42,0.04); pointer-events: none; z-index: 2; }
+html[data-theme="dark"] .m1-batch-pc .status-switch::after,
+html[data-theme="dark"] .m1-batch-pc .milk-switch::after { box-shadow: inset 0 0 0 1px #46536a; }
 /* 手机只增高了外框，选中段跟着拉到同高，避免外框底色在上下露出一截 */
 .m1-batch-pc .status-opt, .m1-batch-pc .milk-opt { align-self: stretch; }
 .m1-batch-pc .status-switch:disabled, .m1-batch-pc .milk-switch:disabled { cursor: default; opacity: .55; }
@@ -3580,6 +3646,7 @@ body.mode-house .m1-batch .m1-only-house { display: inline-flex !important; }
 .m2-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 12px 16px calc(20px + env(safe-area-inset-bottom)); touch-action: pan-y; }
 .m2-page { min-height: 100%; will-change: transform, opacity; }
 .m2-form { display: flex; flex-direction: column; gap: 14px; }
+.m2-list-hint { margin: -4px 0 0; text-align: center; font-size: .68rem; line-height: 1.55; color: var(--m2-label); }
 .m2-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .m2-label { font-size: .76rem; font-weight: 700; color: var(--m2-label); line-height: 1.35; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .m2-label-sub { font-weight: 500; font-size: .68rem; color: var(--m2-label); }
@@ -4005,11 +4072,11 @@ html.m2-open, html.m2-open body { overflow: hidden; }
         </div>
 
         <div class="action-buttons" id="actionButtons" style="display: none;">
-            <button class="action-btn" id="bsOpenBtn" type="button" hidden><span data-icon="search" data-color="#636e72"></span>在查询页打开</button>
+            <button class="action-btn" id="bsOpenBtn" type="button" hidden title="在查询页打开" aria-label="在查询页打开"><span data-icon="search" data-color="#636e72"></span><span class="action-label-full">在查询页打开</span><span class="action-label-short">查询页</span></button>
             <span class="folder-group" id="folderGroup" style="display:none;">
                 <button class="action-btn folder-switch" id="switchFolderBtn" type="button" title="修改保存目录">修改目录</button>
                 <button class="action-btn folder-save" id="exportFolderBtn" type="button">
-                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>另存到文件夹
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg><span class="action-label-full">另存到文件夹</span><span class="action-label-short">另存</span>
                 </button>
             </span>
             <button class="action-btn" id="saveAndUploadBtn"><span data-icon="cloudUp" data-color="#636e72"></span>保存并上传</button>
@@ -4300,14 +4367,15 @@ html.m2-open, html.m2-open body { overflow: hidden; }
     <div class="paste-window" id="teamWindow">
         <div class="paste-content team-window-content">
             <h4 style="margin:0 0 8px;"><span data-icon="users" data-color="#2d3436"></span> 队伍分配</h4>
-            <p class="fixed-hint" style="margin-bottom:12px;">默认每 6 人一队、每队第一位为队长。拖动分界线可在成员之间调整队伍（拖动时可以先超过 6 人，点确定时会检查）；双击某位成员可在其前面插入新队伍；分界线右侧的「删除」可把两队合并。<b>名字为空（显示「—」）的人，点确定后会被自动删除。</b>确定后按队伍结算：团长先把队总额面对面交易给队长（扣交易税），队长再按权重分给队员。</p>
+            <p class="fixed-hint team-hint-desktop" style="margin-bottom:12px;">默认每 6 人一队、每队第一位为队长。拖动分界线可在成员之间调整队伍（拖动时可以先超过 6 人，点确定时会检查）；双击某位成员可在其前面插入新队伍；分界线右侧的「删除」可把两队合并。<b>名字为空（显示「—」）的人，点确定后会被自动删除。</b>确定后按队伍结算：团长先把队总额面对面交易给队长（扣交易税），队长再按权重分给队员。</p>
+            <p class="team-hint-mobile" id="teamHintMobile">按住 ⋮⋮ 分界线上下拖动调整队伍；点「删除」可合并两队；点「增加队伍分割线」新增一队。名字为空的行确定后会删掉。</p>
             <div class="team-list" id="teamList"></div>
-            <div style="display:flex; justify-content:space-between; margin-top:14px; gap:10px; flex-wrap:wrap;">
-                <div style="display:flex; gap:8px;">
+            <div class="team-actions">
+                <div class="team-actions-group">
                     <button type="button" class="btn btn-secondary" id="autoTeamBtn">按 6 人一队重新分配</button>
                     <button type="button" class="btn btn-secondary" id="addDividerBtn">增加队伍分割线</button>
                 </div>
-                <div style="display:flex; gap:8px;">
+                <div class="team-actions-group team-actions-group--confirm">
                     <button type="button" class="btn btn-secondary" id="cancelTeamBtn">取消</button>
                     <button type="button" class="btn" id="confirmTeamBtn">确定</button>
                 </div>
@@ -6406,6 +6474,12 @@ html.m2-open, html.m2-open body { overflow: hidden; }
 
         function openTeamWindow(chiefOnly = false) {
             teamChiefOnly = !!chiefOnly;
+            const mobileHint = document.getElementById('teamHintMobile');
+            if (mobileHint) {
+                mobileHint.textContent = teamChiefOnly
+                    ? '点「设为团长」指定团长，点「确定」保存。名字为空的行确定后会删掉。'
+                    : '按住 ⋮⋮ 分界线上下拖动调整队伍；点「删除」可合并两队；点「增加队伍分割线」新增一队。名字为空的行确定后会删掉。';
+            }
             const rows = Array.from(generalPeopleBody.querySelectorAll('tr.g-person-row'));
             if (!rows.length) return;
             let prevTeam = null;
@@ -6448,7 +6522,49 @@ html.m2-open, html.m2-open body { overflow: hidden; }
             });
         }
 
+        function teamListIsNarrow() {
+            return !!(window.matchMedia && window.matchMedia('(max-width: 620px)').matches);
+        }
+
         function renderTeamList() {
+            const keepTop = teamWindow.classList.contains('show') ? teamList.scrollTop : 0;
+            if (teamListIsNarrow()) {
+                if (teamChiefOnly) {
+                    teamList.innerHTML = '<div class="team-m-cards">' + teamDraft.map((d, i) => `
+                        <div class="team-person-row team-m-row--chief" data-idx="${i}">
+                            <span class="m-team-idx">${i + 1}</span>
+                            <span class="m-team-main">
+                                <span class="m-team-name">${escapeHtml(d.name || '—')}</span>
+                                <span class="m-team-job">${escapeHtml(d.job || '—')}</span>
+                            </span>
+                            <button type="button" class="team-chief-btn${d.chief ? ' on' : ''}" data-idx="${i}" aria-pressed="${d.chief ? 'true' : 'false'}">${d.chief ? '团长' : '设为团长'}</button>
+                        </div>`).join('') + '</div>';
+                } else {
+                    teamList.innerHTML = '<div class="team-m-cards">' + teamDraft.map((d, i) => {
+                        let html = '';
+                        if (i > 0 && d.groupStart) {
+                            html += `<div class="team-divider-row" data-idx="${i}" title="按住分界线上下拖动调整队伍">
+                                <span class="divider-handle" aria-hidden="true">⋮⋮</span>
+                                <span class="divider-name">第 ${d.team} 队从这里开始</span>
+                                <button type="button" class="divider-remove" data-idx="${i}" title="删除这条分界线（和上一队合并）" aria-label="删除这条分界线">删除</button>
+                            </div>`;
+                        }
+                        html += `<div class="team-person-row" data-idx="${i}">
+                            <span class="m-team-idx">${i + 1}</span>
+                            <span class="m-team-main">
+                                <span class="m-team-name">${escapeHtml(d.name || '—')}</span>
+                                <span class="m-team-job">${escapeHtml(d.job || '—')}</span>
+                            </span>
+                            <button type="button" class="team-chief-btn${d.chief ? ' on' : ''}" data-idx="${i}" aria-pressed="${d.chief ? 'true' : 'false'}">${d.chief ? '团长' : '设为团长'}</button>
+                            <button type="button" class="team-captain-btn${d.leader ? ' on' : ''}" data-idx="${i}" aria-pressed="${d.leader ? 'true' : 'false'}">${d.leader ? '队长' : '设为队长'}</button>
+                            <button type="button" class="team-del-btn" data-idx="${i}" title="删除该成员" aria-label="删除 ${escapeHtml(d.name || '该成员')}">×</button>
+                        </div>`;
+                        return html;
+                    }).join('') + '</div>';
+                }
+                teamList.scrollTop = keepTop;
+                return;
+            }
             if (teamChiefOnly) {
                 teamList.innerHTML = `
                     <table>
@@ -6461,6 +6577,7 @@ html.m2-open, html.m2-open body { overflow: hidden; }
                                 <td class="team-op-cell"><button type="button" class="team-chief-btn${d.chief ? ' on' : ''}" data-idx="${i}">${d.chief ? '团长' : '设为团长'}</button></td>
                             </tr>`).join('')}</tbody>
                     </table>`;
+                teamList.scrollTop = keepTop;
                 return;
             }
             teamList.innerHTML = `
@@ -6470,7 +6587,7 @@ html.m2-open, html.m2-open body { overflow: hidden; }
                         let html = '';
                         if (i > 0 && d.groupStart) {
                             html += `<tr class="team-divider-row" data-idx="${i}" title="按住分界线上下拖动调整队伍">
-                                <td colspan="5">
+                                <td colspan="6">
                                     <span class="divider-handle">⋮⋮</span>
                                     <span class="divider-name">第 ${d.team} 队从这里开始</span>
                                     <button type="button" class="divider-remove" data-idx="${i}" title="删除这条分界线（和上一队合并）">删除</button>
@@ -6488,6 +6605,7 @@ html.m2-open, html.m2-open body { overflow: hidden; }
                         return html;
                     }).join('')}</tbody>
                 </table>`;
+            teamList.scrollTop = keepTop;
         }
 
         teamList.addEventListener('click', (e) => {
@@ -6545,34 +6663,44 @@ html.m2-open, html.m2-open body { overflow: hidden; }
         teamList.addEventListener('pointerdown', (e) => {
             if (e.target.closest('.divider-remove')) return;
             const divider = e.target.closest('.team-divider-row');
-            if (!divider) return;
+            if (!divider || dividerDrag) return;
             e.preventDefault();
             const idx = parseInt(divider.dataset.idx);
             const ghost = document.createElement('div');
             ghost.className = 'divider-ghost';
             document.body.appendChild(ghost);
-            dividerDrag = { idx, ghost, target: idx };
+            dividerDrag = {
+                idx, ghost, target: idx, lastY: e.clientY,
+                row: divider, pointerId: e.pointerId, raf: 0
+            };
             divider.classList.add('dragging');
+            try { if (divider.setPointerCapture) divider.setPointerCapture(e.pointerId); } catch (err) {}
             updateDividerGhost(e.clientY);
             document.addEventListener('pointermove', onDividerMove);
-            document.addEventListener('pointerup', onDividerUp, { once: true });
+            document.addEventListener('pointerup', onDividerPointerUp);
+            document.addEventListener('pointercancel', onDividerPointerCancel);
+            dividerDrag.raf = requestAnimationFrame(dividerAutoScroll);
         });
 
         function onDividerMove(e) {
             if (!dividerDrag) return;
+            dividerDrag.lastY = e.clientY;
             updateDividerGhost(e.clientY);
         }
 
         function updateDividerGhost(clientY) {
-            const rows = Array.from(teamList.querySelectorAll('tr.team-person-row'));
+            if (!dividerDrag) return;
+            const rows = Array.from(teamList.querySelectorAll('.team-person-row'));
+            if (rows.length < 2) return;
             let target = rows.length;
-            let lineY = 0;
             for (let i = 0; i < rows.length; i++) {
                 const r = rows[i].getBoundingClientRect();
-                if (clientY < r.top + r.height / 2) { target = i; lineY = r.top; break; }
-                lineY = r.bottom;
+                if (clientY < r.top + r.height / 2) { target = i; break; }
             }
+            // 第 0 位前面不能单独分队，最后一个人后面也不能再起一队；夹在合法落点之间
+            target = Math.max(1, Math.min(target, rows.length - 1));
             dividerDrag.target = target;
+            const lineY = rows[target].getBoundingClientRect().top;
             const rect = teamList.getBoundingClientRect();
             dividerDrag.ghost.style.top = (lineY - 2) + 'px';
             dividerDrag.ghost.style.left = (rect.left + 6) + 'px';
@@ -6580,20 +6708,51 @@ html.m2-open, html.m2-open body { overflow: hidden; }
             dividerDrag.ghost.style.display = 'block';
         }
 
-        function onDividerUp() {
-            document.removeEventListener('pointermove', onDividerMove);
+        function dividerAutoScroll() {
             if (!dividerDrag) return;
-            const { idx, target, ghost } = dividerDrag;
-            ghost.remove();
-            teamList.querySelectorAll('.team-divider-row.dragging').forEach(el => el.classList.remove('dragging'));
+            const rect = teamList.getBoundingClientRect();
+            const edge = 56;
+            let dy = 0;
+            if (dividerDrag.lastY < rect.top + edge) {
+                dy = -Math.min(18, Math.max(2, Math.ceil((rect.top + edge - dividerDrag.lastY) / 5)));
+            } else if (dividerDrag.lastY > rect.bottom - edge) {
+                dy = Math.min(18, Math.max(2, Math.ceil((dividerDrag.lastY - (rect.bottom - edge)) / 5)));
+            }
+            if (dy) {
+                const before = teamList.scrollTop;
+                const max = Math.max(0, teamList.scrollHeight - teamList.clientHeight);
+                teamList.scrollTop = Math.max(0, Math.min(max, before + dy));
+                if (teamList.scrollTop !== before) updateDividerGhost(dividerDrag.lastY);
+            }
+            dividerDrag.raf = requestAnimationFrame(dividerAutoScroll);
+        }
+
+        function finishDividerDrag(commit) {
+            if (!dividerDrag) return;
+            const drag = dividerDrag;
             dividerDrag = null;
-            if (target > 0 && target < teamDraft.length && target !== idx) {
-                teamDraft[idx].groupStart = false;
-                teamDraft[target].groupStart = true;
+            if (drag.raf) cancelAnimationFrame(drag.raf);
+            document.removeEventListener('pointermove', onDividerMove);
+            document.removeEventListener('pointerup', onDividerPointerUp);
+            document.removeEventListener('pointercancel', onDividerPointerCancel);
+            if (drag.ghost && drag.ghost.parentNode) drag.ghost.remove();
+            teamList.querySelectorAll('.team-divider-row.dragging').forEach(el => el.classList.remove('dragging'));
+            try {
+                if (drag.row && drag.pointerId != null && drag.row.hasPointerCapture && drag.row.hasPointerCapture(drag.pointerId)) {
+                    drag.row.releasePointerCapture(drag.pointerId);
+                }
+            } catch (err) {}
+            if (!commit) return;
+            if (drag.target > 0 && drag.target < teamDraft.length && drag.target !== drag.idx) {
+                teamDraft[drag.idx].groupStart = false;
+                teamDraft[drag.target].groupStart = true;
                 normalizeDraft();
                 renderTeamList();
             }
         }
+
+        function onDividerPointerUp() { finishDividerDrag(true); }
+        function onDividerPointerCancel() { finishDividerDrag(false); }
 
         addDividerBtn.addEventListener('click', () => {
             // 在列表末尾附近插一条新分界线，用户再拖到需要的位置
@@ -6617,8 +6776,8 @@ html.m2-open, html.m2-open body { overflow: hidden; }
         cancelTeamBtn.addEventListener('click', () => teamWindow.classList.remove('show'));
         // 超员队伍闪红定位
         function highlightOverTeam(teamNo) {
-            teamList.querySelectorAll('tr.over-limit').forEach(el => el.classList.remove('over-limit'));
-            const rows = Array.from(teamList.querySelectorAll('tr.team-person-row'));
+            teamList.querySelectorAll('.over-limit').forEach(el => el.classList.remove('over-limit'));
+            const rows = Array.from(teamList.querySelectorAll('.team-person-row'));
             let firstRow = null;
             let headIdx = -1;
             rows.forEach((tr, i) => {
@@ -6677,6 +6836,12 @@ html.m2-open, html.m2-open body { overflow: hidden; }
             arrangeTeamRows();
             calculateGeneral();
         });
+        const teamNarrowMQ = window.matchMedia('(max-width: 620px)');
+        const rerenderTeamOnNarrowChange = () => {
+            if (teamWindow.classList.contains('show')) renderTeamList();
+        };
+        if (teamNarrowMQ.addEventListener) teamNarrowMQ.addEventListener('change', rerenderTeamOnNarrowChange);
+        else if (teamNarrowMQ.addListener) teamNarrowMQ.addListener(rerenderTeamOnNarrowChange);
         openTeamBtn.addEventListener('click', () => openTeamWindow(false));
         document.getElementById('openChiefBtn').addEventListener('click', () => openTeamWindow(true));
 
@@ -8605,6 +8770,7 @@ html.m2-open, html.m2-open body { overflow: hidden; }
     else if (type === 'general') renderGeneralSheet(row, form);
     else if (type === 'fixed') renderFixedSheet(row, form);
     else if (type === 'house') renderHouseSheet(row, form);
+    form.appendChild(el('p', 'm2-list-hint', '点击右上角按钮返回列表视图'));
   }
   function sealGhostCard(ghost) {
     Array.prototype.forEach.call(
