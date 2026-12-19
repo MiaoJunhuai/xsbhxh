@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="../assets/site-nav.css?v=7">
     <script defer src="../assets/auth-state.js?v=6"></script>
     <script defer src="../assets/site-nav.js?v=7"></script>
-    <script defer src="../assets/bill-app.js?v=24"></script>
+    <script defer src="../assets/bill-app.js?v=25"></script>
     <!-- 首屏预取：bill-app.js 还在下载时就把第一个要用的请求发出去，脚本下载完直接用结果。
          ?bill= 直达详情就只预取详情（不预取查询列表）；?code= 预取查码；其他情况预取默认账单列表。
          参数必须和 bill-app.js 首次调用一致（列表：默认筛选 + limit 20 + 按主机决定 include_test）；
@@ -311,33 +311,44 @@
         .tax-popover th { font-weight: 600; color: var(--text-secondary); }
         .tax-popover .close-btn { position: absolute; top: 6px; right: 10px; cursor: pointer; font-weight: bold; color: #aaa; }
         .paste-window {
-            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); z-index: 200; justify-content: center; align-items: center;
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); z-index: 950; justify-content: center; align-items: center;
         }
         .paste-window.show { display: flex; }
         .paste-content { background: white; border-radius: 16px; padding: 24px; width: 450px; max-width: 90%; box-shadow: 0 24px 60px rgba(15,23,42,0.25); }
         .paste-content textarea { height: 200px; margin-bottom: 16px; }
         .import-modal { width: 540px; max-width: 92%; padding: 20px 22px; max-height: 92vh; overflow-y: auto; }
         .import-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-        .import-title { font-size: 1rem; font-weight: 700; color: #1f2937; display: flex; align-items: center; gap: 6px; }
-        .import-help {
-            width: 24px; height: 24px; border-radius: 50%; border: 1px solid #fcd34d; background: #fff;
-            display: inline-flex; align-items: center; justify-content: center;
-            cursor: pointer; padding: 0; margin-left: 4px; transition: 0.15s;
-        }
-        .import-help:hover { background: #fffbeb; border-color: #f59e0b; }
+        .import-title { font-size: 1rem; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 6px; }
         .import-mode { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-        .import-mode-label { font-size: 0.8rem; font-weight: 600; color: #475569; flex: none; }
-        .import-desc { font-size: 0.78rem; color: #64748b; line-height: 1.7; margin-bottom: 12px; }
+        .import-mode-label { font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); flex: none; }
+        .import-desc { font-size: 0.78rem; color: var(--text-secondary); line-height: 1.7; margin-bottom: 12px; }
         .import-desc p { margin: 2px 0; }
-        .import-example {
-            display: none; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px;
-            padding: 10px; margin-bottom: 12px;
+        .import-help-panel {
+            background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px;
+            padding: 10px 12px; margin-bottom: 12px; color: var(--text-secondary); line-height: 1.65;
         }
-        .import-example.show { display: block; }
-        .import-example-title { font-size: 0.74rem; color: #64748b; margin-bottom: 8px; }
-        .import-example img { width: 200px; margin: 0 auto; border-radius: 8px; display: block; }
+        .import-help-panel .import-desc { margin-bottom: 8px; }
+        .import-sample-title { font-size: 0.74rem; font-weight: 600; color: var(--text); margin: 8px 0 6px; }
+        .import-sample-note { font-size: 0.72rem; color: var(--text-secondary); margin: 6px 0 0; }
+        .import-sample-table-wrap {
+            border: 1px solid #e2e8f0; border-radius: 9px; background: #fff; overflow: hidden;
+        }
+        .import-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; }
+        .import-table th {
+            background: #f8fafc; color: var(--text-secondary); font-weight: 600; text-align: left;
+            padding: 7px 10px; border-bottom: 1px solid #e2e8f0;
+        }
+        .import-table td {
+            padding: 7px 10px; border-bottom: 1px solid #f1f5f9; color: var(--text); vertical-align: top;
+            word-break: break-word;
+        }
+        .import-table tbody tr:last-child td { border-bottom: 0; }
+        .import-table.import-table-two th:first-child, .import-table.import-table-two td:first-child { width: 40%; }
+        .import-input-label {
+            font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); margin: 0 0 4px;
+        }
         .import-actions { display: flex; justify-content: flex-end; gap: 8px; }
-        .import-modal textarea { height: 170px; margin-bottom: 14px; margin-top: 4px; }
+        .import-modal textarea { height: 112px; margin-bottom: 12px; margin-top: 0; }
         .add-person-wrap { margin-top: 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
         .people-card .add-person-wrap { margin: 0; padding: 12px 16px; background: #f8fafc; border-top: 1px solid #eef2f7; border-radius: 0 0 13px 13px; }
         .add-person-btn {
@@ -3505,6 +3516,10 @@ html[data-theme="dark"] .paste-content {
 html[data-theme="dark"] .paste-content h4 { color: var(--text); }
 html[data-theme="dark"] .paste-content .team-list { background: #151920; }
 html[data-theme="dark"] .team-list .team-select { background: #1c2028; color: #e8eaee; }
+html[data-theme="dark"] .import-help-panel,
+html[data-theme="dark"] .import-sample-table-wrap { background: #151920; border-color: #343c49; }
+html[data-theme="dark"] .import-table th { background: #171e24; border-bottom-color: #343c49; }
+html[data-theme="dark"] .import-table td { border-bottom-color: #2c323c; }
 
 /* 金属铭牌：深色卡片上原来的单层黑投影几乎看不见，改成接触阴影 + 环境阴影两层；
    大铭牌 / 小铭牌沿用自己的投影尺寸，保证牌子有“压在桌面上”的厚度感。
@@ -4469,7 +4484,7 @@ html.m2-open, html.m2-open body { overflow: hidden; }
     <div class="paste-window" id="pasteGeneralPeopleWindow">
         <div class="paste-content import-modal">
             <div class="import-head">
-                <div class="import-title"><span data-icon="userPlus" data-color="#2d3436"></span> 批量导入名单<button type="button" class="import-help" id="importExampleBtn" title="查看范例数据"><span data-icon="info" data-color="#b45309" data-size="14"></span></button></div>
+                <div class="import-title"><span data-icon="userPlus" data-color="#2d3436"></span> 批量导入名单</div>
             </div>
             <div class="import-mode">
                 <span class="import-mode-label">导入方式</span>
@@ -4478,21 +4493,42 @@ html.m2-open, html.m2-open body { overflow: hidden; }
                     <button type="button" class="pay-opt" data-import-mode="name">只导入角色名</button>
                 </div>
             </div>
-            <div class="import-desc" id="importDescBoth">
-                <p>· 从表格直接复制「职业」「游戏角色名」两列，整段粘贴即可（也可以直接在页面 Ctrl+V）。</p>
-                <p>· 「黑骑士（队长）」或「侠盗,团长」会自动识别，职业标记忽略，只保留职业本身。</p>
-                <p>· 每行生成一位人员，权重默认 1，导入后可随时调整。</p>
+            <div class="import-help-panel" id="importHelpPanel">
+                <div class="import-desc" id="importDescBoth">
+                    <p>· 从表格直接复制「职业」「游戏角色名」两列，整段粘贴即可（也可以直接在页面 Ctrl+V）。</p>
+                    <p>· 「黑骑士（队长）」或「侠盗,团长」会自动识别，职业标记忽略，只保留职业本身。</p>
+                    <p>· 每行生成一位人员，权重默认 1，导入后可随时调整。</p>
+                </div>
+                <div class="import-desc" id="importDescName" style="display:none">
+                    <p>· 每行只认游戏角色名，职业统一显示「—」，导入后可以在表格里逐个选。</p>
+                    <p>· 从表格复制时连「职业」列一起粘也行，只取每行最后一段当角色名。</p>
+                    <p>· 每行生成一位人员，权重默认 1，导入后可随时调整。</p>
+                </div>
+                <div class="import-sample-title">示例</div>
+                <div class="import-sample-table-wrap" id="importSampleBoth">
+                    <table class="import-table import-table-two">
+                        <thead><tr><th>职业</th><th>游戏角色名</th></tr></thead>
+                        <tbody>
+                            <tr><td>黑骑士（队长）</td><td>测试1</td></tr>
+                            <tr><td>主教</td><td>终是秋至</td></tr>
+                            <tr><td>侠盗,团长</td><td>刀个刀</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="import-sample-table-wrap" id="importSampleName" style="display:none">
+                    <table class="import-table">
+                        <thead><tr><th>游戏角色名</th></tr></thead>
+                        <tbody>
+                            <tr><td>测试1</td></tr>
+                            <tr><td>终是秋至</td></tr>
+                            <tr><td>刀个刀</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="import-sample-note">空行会保留占位；导入后名字为空的人，点确定分队时才会自动删除。</p>
             </div>
-            <div class="import-desc" id="importDescName" style="display:none">
-                <p>· 每行只认游戏角色名，职业统一显示「—」，导入后可以在表格里逐个选。</p>
-                <p>· 从表格复制时连「职业」列一起粘也行，只取每行最后一段当角色名。</p>
-                <p>· 每行生成一位人员，权重默认 1，导入后可随时调整。</p>
-            </div>
-            <div class="import-example" id="importExample">
-                <div class="import-example-title">范例数据：左列职业、右列游戏角色名（空行在分队时会占位保留，导入后删除），按图例复制粘贴即可</div>
-                <img src="../assets/paste-guide.png" alt="范例数据" loading="lazy" decoding="async">
-            </div>
-            <textarea id="pasteGeneralPeopleData" placeholder="黑骑士（队长）	蜀营游龙&#10;主教	Blizzard&#10;侠盗,团长	刀个刀"></textarea>
+            <label class="import-input-label" for="pasteGeneralPeopleData">粘贴名单</label>
+            <textarea id="pasteGeneralPeopleData" placeholder="从表格复制两列后粘贴到这里"></textarea>
             <div class="import-actions">
                 <button class="btn btn-secondary" id="cancelPasteGeneralPeopleBtn">取消</button>
                 <button class="btn" id="applyPasteGeneralPeopleBtn">应用并计算</button>
@@ -5777,23 +5813,38 @@ html.m2-open, html.m2-open body { overflow: hidden; }
             actionButtons.style.display = 'flex';
         }
 
-        // 税费说明浮窗
+        // 税费 / 支付方式说明浮窗：空间不够就往上翻，左右超出屏幕就平移回屏内
+        function positionTaxInfoPopover(popover) {
+            if (!popover) return;
+            popover.classList.remove('up');
+            popover.style.maxHeight = '';
+            popover.style.transform = '';
+            const wrap = popover.closest('.tax-info-wrap');
+            const btn = wrap && wrap.querySelector('.tax-info-btn');
+            if (!btn) return;
+            const btnRect = btn.getBoundingClientRect();
+            const panelHeight = popover.offsetHeight;
+            const spaceBelow = window.innerHeight - btnRect.bottom - 16;
+            const spaceAbove = btnRect.top - 16;
+            const up = panelHeight > spaceBelow && spaceAbove > spaceBelow;
+            if (up) popover.classList.add('up');
+            const available = Math.max(220, up ? spaceAbove : spaceBelow);
+            if (panelHeight > available) popover.style.maxHeight = available + 'px';
+            const rect = popover.getBoundingClientRect();
+            const vw = document.documentElement.clientWidth;
+            const margin = 20;
+            let dx = 0;
+            if (rect.right > vw - margin) dx = (vw - margin) - rect.right;
+            if (rect.left + dx < margin) dx = margin - rect.left;
+            if (dx) popover.style.transform = 'translateX(' + Math.round(dx) + 'px)';
+        }
         function toggleTaxInfo() {
             if (taxInfoPopover.classList.contains('show')) {
                 taxInfoPopover.classList.remove('show');
                 return;
             }
-            taxInfoPopover.classList.remove('up');
-            taxInfoPopover.style.maxHeight = '';
             taxInfoPopover.classList.add('show');
-            const btnRect = taxInfoBtn.getBoundingClientRect();
-            const panelHeight = taxInfoPopover.offsetHeight;
-            const spaceBelow = window.innerHeight - btnRect.bottom - 16;
-            const spaceAbove = btnRect.top - 16;
-            const up = panelHeight > spaceBelow && spaceAbove > spaceBelow;
-            if (up) taxInfoPopover.classList.add('up');
-            const available = Math.max(220, up ? spaceAbove : spaceBelow);
-            if (panelHeight > available) taxInfoPopover.style.maxHeight = available + 'px';
+            positionTaxInfoPopover(taxInfoPopover);
         }
         taxInfoBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -6551,6 +6602,15 @@ html.m2-open, html.m2-open body { overflow: hidden; }
             const nameOnly = document.getElementById('importDescName');
             if (both) both.style.display = m === 'name' ? 'none' : '';
             if (nameOnly) nameOnly.style.display = m === 'name' ? '' : 'none';
+            const sampleBoth = document.getElementById('importSampleBoth');
+            const sampleName = document.getElementById('importSampleName');
+            if (sampleBoth) sampleBoth.style.display = m === 'name' ? 'none' : '';
+            if (sampleName) sampleName.style.display = m === 'name' ? '' : 'none';
+            if (pasteGeneralPeopleData) {
+                pasteGeneralPeopleData.placeholder = m === 'name'
+                    ? '从表格复制名字后粘贴到这里'
+                    : '从表格复制两列后粘贴到这里';
+            }
         }
 
         function hasGeneralPoolItems() {
@@ -7232,9 +7292,6 @@ html.m2-open, html.m2-open body { overflow: hidden; }
         verticalizeSwitches();
         syncStatusHeader();
         syncTaxmodeHeader();
-        document.getElementById('importExampleBtn').addEventListener('click', () => {
-            document.getElementById('importExample').classList.toggle('show');
-        });
         pasteGeneralPeopleBtn.addEventListener('click', () => {
             pasteGeneralPeopleData.value = '';
             setImportMode('both');          // 每次打开都默认「职业 + 角色名」
@@ -7295,6 +7352,7 @@ html.m2-open, html.m2-open body { overflow: hidden; }
         generalTaxInfoBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             generalTaxInfoPopover.classList.toggle('show');
+            if (generalTaxInfoPopover.classList.contains('show')) positionTaxInfoPopover(generalTaxInfoPopover);
         });
         document.addEventListener('click', (e) => {
             if (!generalTaxInfoPopover.classList.contains('show')) return;
@@ -7304,11 +7362,15 @@ html.m2-open, html.m2-open body { overflow: hidden; }
         payModeInfoBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             payModeInfoPopover.classList.toggle('show');
+            if (payModeInfoPopover.classList.contains('show')) positionTaxInfoPopover(payModeInfoPopover);
         });
         document.addEventListener('click', (e) => {
             if (!payModeInfoPopover.classList.contains('show')) return;
             if (payModeInfoPopover.contains(e.target) || payModeInfoBtn.contains(e.target)) return;
             payModeInfoPopover.classList.remove('show');
+        });
+        window.addEventListener('resize', () => {
+            document.querySelectorAll('.tax-info-popover.show').forEach(positionTaxInfoPopover);
         });
 
         addItemBtn.addEventListener('click', () => addItem());
