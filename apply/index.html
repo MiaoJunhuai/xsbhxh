@@ -475,6 +475,23 @@
     line-height: 1.7;
   }
 
+  .apply-tip {
+    position: fixed;
+    z-index: 10001;
+    max-width: min(320px, calc(100vw - 16px));
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: #b91c1c;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.55;
+    text-align: left;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .24);
+    pointer-events: none;
+    word-break: break-word;
+  }
+
   .cap-loading {
     position: fixed;
     inset: 0;
@@ -654,7 +671,7 @@ html[data-theme="dark"] .option-label:has(input:checked) {
       <form id="quizForm" onsubmit="submitQuiz(event)">
         <div id="questionList"></div>
         <div class="submit-bar">
-          <button type="button" class="btn btn-secondary" onclick="if(confirm('确定要重新开始吗？当前答题内容会丢失。')) restartQuiz();">重新开始</button>
+          <button type="button" class="btn btn-secondary" onclick="if(confirm('确定要重新开始吗？当前答题内容会丢失。')) restartQuiz(this);">重新开始</button>
           <button type="submit" id="submitBtn" class="btn btn-primary">提交答卷</button>
         </div>
       </form>
@@ -754,7 +771,10 @@ async function callQuizRpc(name, payload) {
   let data = null;
   try { data = await res.json(); } catch (e) {}
   if (!res.ok) {
-    throw new Error((data && data.message) || "服务器开小差了，请稍后重试。");
+    const err = new Error((data && data.message) || "服务器开小差了，请稍后重试。");
+    err.status = res.status;
+    err.hint = data && data.hint;
+    throw err;
   }
   return data;
 }
@@ -779,6 +799,58 @@ async function fetchQuizQuestions() {
   } finally {
     quizFetching = false;
   }
+}
+
+let applyTipEl = null;
+let applyTipTimer = null;
+
+function hideApplyTip() {
+  clearTimeout(applyTipTimer);
+  applyTipTimer = null;
+  if (applyTipEl) {
+    applyTipEl.remove();
+    applyTipEl = null;
+  }
+}
+
+function isQuizRateLimitError(err) {
+  return !!err && (err.hint === "apply_quiz_rate_limit" ||
+    /操作太频繁|请求次数/.test(err.message || ""));
+}
+
+function showApplyTip(anchor, message) {
+  hideApplyTip();
+  const tip = document.createElement("div");
+  tip.className = "apply-tip";
+  tip.setAttribute("role", "alert");
+  tip.textContent = message || "操作太频繁，请稍后再试";
+  document.body.appendChild(tip);
+
+  const rect = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
+  if (rect && (rect.width || rect.height)) {
+    const tipRect = tip.getBoundingClientRect();
+    const vw = window.innerWidth || document.documentElement.clientWidth;
+    const vh = window.innerHeight || document.documentElement.clientHeight;
+    let left = rect.left + rect.width / 2 - tipRect.width / 2;
+    left = Math.max(8, Math.min(vw - tipRect.width - 8, left));
+    let top = rect.bottom + 8;
+    if (top + tipRect.height > vh - 8) top = rect.top - tipRect.height - 8;
+    top = Math.max(8, Math.min(vh - tipRect.height - 8, top));
+    tip.style.left = left + "px";
+    tip.style.top = top + "px";
+  } else {
+    tip.style.left = "50%";
+    tip.style.top = "80px";
+    tip.style.transform = "translateX(-50%)";
+  }
+
+  applyTipEl = tip;
+  applyTipTimer = setTimeout(function () {
+    if (applyTipEl === tip) {
+      tip.remove();
+      applyTipEl = null;
+    }
+  }, 6000);
 }
 
 /* =========================
@@ -892,6 +964,7 @@ async function startQuiz() {
     return;
   }
 
+  hideApplyTip();
   const oldText = startBtn.textContent;
   startBtn.disabled = true;
   startBtn.textContent = "正在抽题…";
@@ -902,14 +975,18 @@ async function startQuiz() {
     questions = await fetchQuizQuestions();
   } catch (e) {
     error = e;
-    console.error(e);
   }
 
   startBtn.disabled = false;
   startBtn.textContent = oldText;
 
   if (error || !questions) {
-    alert((error && error.message) || "抽题失败，请刷新页面重试。");
+    if (isQuizRateLimitError(error)) {
+      showApplyTip(startBtn, error.message || "操作太频繁，请稍后再试");
+    } else {
+      if (error) console.error(error);
+      alert((error && error.message) || "抽题失败，请刷新页面重试。");
+    }
     return;
   }
 
@@ -933,18 +1010,23 @@ async function startQuiz() {
 /* =========================
    重新答题
    ========================= */
-async function restartQuiz() {
+async function restartQuiz(anchor) {
   if (!state.nickname) {
     location.reload();
     return;
   }
 
+  hideApplyTip();
   let questions;
   try {
     questions = await fetchQuizQuestions();
   } catch (e) {
-    console.error(e);
-    alert(e && e.message ? e.message : "抽题失败，请重试。");
+    if (isQuizRateLimitError(e)) {
+      showApplyTip(anchor || document.activeElement, e.message || "操作太频繁，请稍后再试");
+    } else {
+      console.error(e);
+      alert(e && e.message ? e.message : "抽题失败，请重试。");
+    }
     return;
   }
 
@@ -1027,6 +1109,7 @@ async function submitQuiz(event) {
 
   state.answers = answers;
 
+  hideApplyTip();
   const oldText = submitBtn.textContent;
   submitBtn.disabled = true;
   submitBtn.textContent = "正在判分…";
@@ -1059,8 +1142,12 @@ async function submitQuiz(event) {
 
     scrollPageToTop();
   } catch (e) {
-    console.error(e);
-    alert(e && e.message ? e.message : "判分失败，请重试。");
+    if (isQuizRateLimitError(e)) {
+      showApplyTip(submitBtn, e.message || "操作太频繁，请稍后再试");
+    } else {
+      console.error(e);
+      alert(e && e.message ? e.message : "判分失败，请重试。");
+    }
   } finally {
     submitBtn.disabled = false;
     submitBtn.textContent = oldText;
@@ -1125,7 +1212,7 @@ function renderResult(correctCount, scoreText, pass, results, archetype) {
       </div>
       <div class="btn-row">
         <button id="captureBtn" class="btn btn-primary" onclick="captureResult()">一键截图</button>
-        <button class="btn btn-secondary" onclick="restartQuiz()">重新答题</button>
+        <button class="btn btn-secondary" onclick="restartQuiz(this)">重新答题</button>
       </div>
     </div>
   `;
