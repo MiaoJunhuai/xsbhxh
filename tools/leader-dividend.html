@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="../assets/site-nav.css?v=7">
     <script defer src="../assets/auth-state.js?v=6"></script>
     <script defer src="../assets/site-nav.js?v=7"></script>
-    <script defer src="../assets/bill-app.js?v=27"></script>
+    <script defer src="../assets/bill-app.js?v=28"></script>
     <!-- 首屏预取：bill-app.js 还在下载时就把第一个要用的请求发出去，脚本下载完直接用结果。
          ?bill= 直达详情就只预取详情（不预取查询列表）；?code= 预取查码；其他情况预取默认账单列表。
          参数必须和 bill-app.js 首次调用一致（列表：默认筛选 + limit 20 + 按主机决定 include_test）；
@@ -1084,10 +1084,12 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 }
 .bm-head-date .q-bill-date-main { font-size: 1.04rem; }
 .bm-head-date .q-bill-date-sub { font-size: .68rem; }
-.bm-head-main { grid-area: main; min-width: 0; }
+/* 抬头里的行距按外框算：标题 / 团长铭牌行 / 上传时间统一用 gap，不靠文字行高或 margin 凑。
+   铭牌行是 25px 的外框，flex 会让这段间距跟着外框走；改回 block + margin 时标题和铭牌会贴在一起。 */
+.bm-head-main { grid-area: main; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 /* 标题独占一行；上传时间降到团长信息下面，不再和标题抢位置 */
 .bm-head-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.bm-meta-row { margin-top: 4px; display: flex; align-items: center; gap: 8px; }
+.bm-meta-row { display: flex; align-items: center; gap: 8px; }
 .bm-updated { font-size: .7rem; color: #b0b8c4; white-space: nowrap; }
 .bm-sub { margin: 5px 0 0; font-size: .79rem; color: #8792a2; line-height: 1.6; }
 .bm-close {
@@ -1282,8 +1284,57 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .bm-tag { font-size: .7rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; margin-left: 6px; }
 .bm-tag.chief { background: #fee2e2; color: #b91c1c; }
 .bm-tag.leader { background: #fffbeb; color: #b45309; }
-.bm-check { width: 17px; height: 17px; accent-color: #16a34a; cursor: pointer; }
-.bm-check:disabled { accent-color: #cbd5e1; cursor: not-allowed; }
+/* 「已领」勾选框：页面和复制截图共用（截图克隆里 input 会换成 span.bm-check + is-on / is-disabled） */
+.bm-check {
+    --bm-check-border: #cbd5e1;
+    -webkit-appearance: none;
+    appearance: none;
+    display: inline-block;
+    position: relative;
+    width: 18px; height: 18px;
+    margin: 0; padding: 0;
+    box-sizing: border-box;
+    vertical-align: middle;
+    border: 1.5px solid var(--bm-check-border);
+    border-radius: 5px;
+    background-color: #fff;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 76% 76%;
+    cursor: pointer;
+}
+.bm-check:focus { box-shadow: none; outline: none; border-color: var(--bm-check-border); }
+.bm-check:focus-visible { outline: 2px solid rgba(22, 163, 74, .35); outline-offset: 2px; }
+.bm-check:checked,
+.bm-check.is-on {
+    --bm-check-border: #16a34a;
+    background-color: #16a34a;
+}
+/* 页面里的 input 用背景图画勾；截图克隆里的 span 用伪元素画勾
+   （html2canvas 不画 input 的勾，也画不出 span 的 SVG 背景图） */
+.bm-check:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.2 8.4l3.1 3.1 6.5-7.1' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.bm-check.is-on::after {
+    content: '';
+    position: absolute;
+    left: 38%; top: 20%;
+    width: 24%; height: 52%;
+    border: solid #fff;
+    border-width: 0 2px 2px 0;
+    box-sizing: border-box;
+    transform: rotate(45deg);
+}
+.bm-check:disabled,
+.bm-check.is-disabled {
+    --bm-check-border: #dbe3ec;
+    cursor: not-allowed;
+}
+.bm-check:disabled:checked,
+.bm-check.is-on.is-disabled {
+    --bm-check-border: #94a3b8;
+    background-color: #94a3b8;
+}
 .bm-code-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 8px; }
 .bm-code-row .tname { font-size: .82rem; color: #475569; font-weight: 600; min-width: 56px; }
 .bm-code {
@@ -3025,7 +3076,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     }
     .bm-m-box.is-on { border-color: #16a34a; background: #16a34a; position: relative; }
     .bm-m-box.is-on::after {
-        content: ''; position: absolute; left: 5px; top: 1px;
+        content: ''; position: absolute; left: 6.3px; top: 2.4px;
         width: 4px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0;
         transform: rotate(45deg);
     }
@@ -3553,6 +3604,36 @@ html[data-theme="dark"] .leader-name.npup-mini {
   html[data-theme="dark"] .bm-table tbody td { border-bottom: 0; }
   html[data-theme="dark"] .bm-table tbody tr:last-child,
   html[data-theme="dark"] .bm-items-table tbody tr:last-child { border-bottom: 0; }
+}
+
+/* 「已领」勾选框：深色下保留实底 + 白色对勾，避免已勾和空框都变成浅色方块 */
+html[data-theme="dark"] .bm-check {
+  --bm-check-border: #64748b;
+  background-color: #1c1c1c;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 76% 76%;
+}
+html[data-theme="dark"] .bm-check:checked,
+html[data-theme="dark"] .bm-check.is-on {
+  --bm-check-border: #22a37a;
+  background-color: #22a37a;
+}
+html[data-theme="dark"] .bm-check:disabled,
+html[data-theme="dark"] .bm-check.is-disabled {
+  --bm-check-border: #475569;
+}
+html[data-theme="dark"] .bm-check:disabled:checked,
+html[data-theme="dark"] .bm-check.is-on.is-disabled {
+  --bm-check-border: #64748b;
+  background-color: #64748b;
+}
+html[data-theme="dark"] .bm-m-box {
+  border-color: #64748b;
+}
+html[data-theme="dark"] .bm-m-box.is-on {
+  border-color: #22a37a;
+  background-color: #22a37a;
 }
 </style>
 <style id="m12Styles">

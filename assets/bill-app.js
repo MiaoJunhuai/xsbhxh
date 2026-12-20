@@ -426,6 +426,24 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.47-1d',
+    date: '2026-12-20',
+    groups: [
+      {
+        type: 'bug', title: 'Bug 修复',
+        items: [
+          '修复账单详情页「复制截图」里已领勾选框看不出勾选状态的问题：已勾是实底加白勾，未勾是空框，没有权限时是灰底白勾，浅色和深色都分得清，勾也居中了。'
+        ]
+      },
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '账单详情抬头里团长铭牌那一行的上下间距调整为一致：标题、团长名和上传时间不再一边贴一边空。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.46-1d',
     date: '2026-12-20',
     groups: [
@@ -4569,6 +4587,18 @@ function billLink(id) {
   return location.origin + location.pathname + '?bill=' + encodeURIComponent(id);
 }
 
+/* html2canvas 会把原生 checkbox 一律画成灰白方块，勾没勾看不出来。
+   截图克隆里把这些 input 换成同一套 .bm-check 的可视化方块（已勾绿底白勾 / 未勾空框），
+   和页面保持一致，也能沿用已领状态（disabled 的灰勾）。 */
+function drawShotChecks(root) {
+  root.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+    const mark = document.createElement('span');
+    mark.className = 'bm-check' + (cb.checked ? ' is-on' : '') + (cb.disabled ? ' is-disabled' : '');
+    mark.setAttribute('aria-hidden', 'true');
+    cb.replaceWith(mark);
+  });
+}
+
 /* 复制截图：把整张账单截成 PNG 写进剪贴板 */
 async function copyBillImage(btn) {
   const box = document.querySelector('#billModal .bill-modal-box');
@@ -4589,6 +4619,7 @@ async function copyBillImage(btn) {
     clone.style.boxShadow = 'none';
     // 截图里不要按钮、也不要「生成分享码」那段操作说明
     clone.querySelectorAll('.bm-close, .bm-bar, .bm-danger, .q-page, .bm-hint-share, .bm-sec-teamsum, .bm-checkin-btn').forEach(el => el.remove());
+    drawShotChecks(clone);
     document.body.appendChild(clone);
 
     const canvas = await html2canvas(clone, {
