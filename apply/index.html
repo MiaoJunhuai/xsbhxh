@@ -718,230 +718,6 @@ const ARCHETYPES = {
     desc: "还在熟悉规则。多看群公告、多问管理，很快就能上手。" }
 };
 
-/* =========================================================
-   及格后的身份类型：按分数段授予
-   说明：
-   1. 80 分及以上不再走性格标签，直接按分数段给身份；
-   2. 区间从高到低排列，命中第一个 score >= min 的档位；
-   3. 未及格仍使用下面的性格标签逻辑（萌新小白、温柔辅助等）。
-   ========================================================= */
-const SCORE_IDENTITIES = [
-  { min: 100, key: "scholar" },   // 学霸
-  { min: 95,  key: "bulletin" },  // 人形群公告
-  { min: 90,  key: "veteran" },   // 老江湖
-  { min: 85,  key: "steady" },    // 稳健老司机
-  { min: 80,  key: "squeezer" }   // 擦边怪
-];
-
-function computeScoreIdentity(score) {
-  for (const item of SCORE_IDENTITIES) {
-    if (score >= item.min - 1e-9) return item.key;
-  }
-  return null;
-}
-
-/* =========================================================
-   态度信号：及格了也按性格给身份的选择
-   说明：
-   1. 命中任意一条，身份类型就不再按分数段算，直接给对应性格；
-   2. 暴躁和 i人 同时命中时按条数多的走，条数相同按暴躁处理；
-   3. 不分及不及格，一律优先于分数段和性格标签。
-   ========================================================= */
-const ATTITUDE_SIGNALS = [
-  { qid: 11, idx: 0, key: "hothead" },  // 亲切问候他的家人
-  { qid: 11, idx: 2, key: "hothead" },  // 发"?"阴阳怪气把他逼走
-  { qid: 13, idx: 0, key: "hothead" },  // 复读机骂回去，顺便问候老妈
-  { qid: 13, idx: 1, key: "hothead" },  // 刷紫喇叭刷屏骂他
-  { qid: 11, idx: 3, key: "loner" },    // 截图发KOOK举报区然后生闷气
-  { qid: 13, idx: 3, key: "loner" }     // 马上下线躲在被窝里偷偷抹眼泪
-];
-
-/* 统计答题里命中的态度信号，返回要授予的性格 key */
-function detectAttitudeIdentity() {
-  const counts = { hothead: 0, loner: 0 };
-
-  state.questions.forEach(q => {
-    const sel = state.answers[q.id];
-    if (sel == null) return;
-    const origIdx = (q.origIndexMap && q.origIndexMap[sel] != null) ? q.origIndexMap[sel] : sel;
-    ATTITUDE_SIGNALS.forEach(sig => {
-      if (sig.qid === q.id && sig.idx === origIdx) counts[sig.key]++;
-    });
-  });
-
-  if (counts.hothead === 0 && counts.loner === 0) return null;
-  return counts.hothead >= counts.loner ? "hothead" : "loner";
-}
-
-/* 每题每个原始选项索引对应的性格标签
-   说明：newbie 是兜底标签，不参与主类型竞争 */
-const TRAIT_TABLE = {
-  1:  [["newbie"],            ["steady"],            ["slacker","newbie"], ["newbie","clown"]],
-  2:  [["hothead","loner"],   ["slacker"],           ["newbie","gentle"],  ["steady"]],
-  3:  [["newbie"],            ["newbie"],            ["steady"],           ["newbie"]],
-  4:  [["newbie"],            ["newbie"],            ["steady"],           ["newbie"]],
-  5:  [["hothead","slacker"], ["loner"],             ["slacker","loner"],  ["steady","gentle"]],
-  6:  [["slacker","clown"],   ["steady"],            ["slacker"],          ["hothead"]],
-  7:  [["newbie"],            ["clown"],             ["newbie","clown"],   ["steady"]],
-  8:  [["newbie"],            ["newbie","clown"],    ["newbie"],           ["steady","gentle"]],
-  9:  [["newbie","clown"],    ["newbie","loner"],    ["newbie"],           ["steady"]],
-  10: [["newbie","clown"],    ["newbie","clown"],    ["hothead"],          ["steady"]],
-  11: [["hothead"],           ["gentle","steady"],   ["hothead"],          ["loner"]],
-  12: [["newbie","gentle"],   ["newbie","clown"],    ["gentle","steady"],  ["newbie","clown"]],
-  13: [["hothead"],           ["hothead"],           ["gentle","steady"],  ["loner"]],
-  14: [["newbie","clown"],    ["steady","slacker"],  ["newbie","clown"],   ["newbie","clown"]],
-  15: [["newbie"],            ["newbie"],            ["steady"],           ["newbie"]],
-  16: [["newbie"],            ["newbie"],            ["steady"],           ["newbie","clown"]],
-  17: [["newbie","clown"],    ["steady"],            ["newbie","clown"],   ["newbie","clown"]],
-  18: [["newbie"],            ["newbie","clown"],    ["newbie"],           ["steady"]],
-  19: [["newbie"],            ["newbie"],            ["newbie","clown"],   ["steady"]],
-  20: [["newbie","gentle"],   ["steady"],            ["hothead"],          ["newbie"]],
-  21: [["newbie"],            ["newbie"],            ["newbie","gentle"],  ["steady"]],
-  22: [["newbie","gentle"],   ["newbie"],            ["steady"],           ["newbie","clown"]],
-  23: [["newbie"],            ["newbie","clown"],    ["steady"],           ["newbie","clown"]]
-};
-
-/* =========================================================
-   题库
-   ========================================================= */
-const BANK = [
-  { id: 1, type: "required",
-    q: "打远征时，大家俗称的“下绿包”，具体是指什么？",
-    opts: [
-      "天上会下绿色手提包雨",
-      "取消装备<宠物自动拾取道具>功能",
-      "下载一个叫做“绿包”的辅助软件，帮忙抢掉落物",
-      "地图靠下的位置有一个绿色的包裹，里面会出极品道具"
-    ], enc: 73 },
-  { id: 2, type: "required",
-    q: "远征Boss爆卡通常是如何分配的？",
-    opts: [
-      "所有人拼手速谁捡到就是谁的",
-      "不能手动捡取，只能上绿包看谁的宠物跑得快",
-      "副本中的人有序地站成一排，卡片掉的离谁最近就由谁来捡卡",
-      "主力队成员在<对所有人>频道中输入\"@roll\"进行随机点数PK，由团长判断并点名roll点数由高到低的玩家依次捡卡"
-    ], enc: 122 },
-  { id: 3, type: "required",
-    q: "远征中下线后，多少时间内再上线能重连回远征中？",
-    opts: ["30秒", "无限", "10分钟", "1分钟"], enc: 112 },
-  { id: 4, type: "required",
-    q: "远征重连有没有次数限制？没死亡和死亡后分别能重连几次？（狮子王除外）",
-    opts: [
-      "没死亡和死亡重连都只有1次",
-      "没死亡只有1次、死亡重连无限次",
-      "没死亡连无限次、死亡重连只有1次",
-      "没死亡和死亡重连都是无限次"
-    ], enc: 111 },
-  { id: 5, type: "required",
-    q: "本群的远征要如何报名？",
-    opts: ["在群里刷屏喊求组", "私聊找管理索要报名表", "守着群聊消息等别人发布", "在群公告置顶有报名表"], enc: 27 },
-  { id: 6, type: "required",
-    q: "我们群的“一条远征”规则中，填表的主力队队员迟到多少分钟视为迟到？",
-    opts: ["1天", "10分钟", "没有时间限制", "1秒钟"], enc: 16 },
-  { id: 7, type: "required",
-    q: "新手保护协会 和 新手保护组织 目前每周的会费是多少金币？",
-    opts: ["1000万", "21亿4748万3647", "200", "20万"], enc: 13 },
-  { id: 8, type: "required",
-    q: "哪两个职业，以及多少等级以下是不需要在两个新手保护家族交会费的？",
-    opts: [
-      "鬼剑士、神枪手；220级",
-      "铁匠、车头；120级",
-      "冰雷、刀飞；30级",
-      "冲锋队长、圣骑士；70级"
-    ], enc: 56 },
-  { id: 9, type: "required",
-    q: "在<对所有人>中输入什么可以查看当前地图的归属人？",
-    opts: ["@老A", "无法查看", "@巡查", "@归属"], enc: 55 },
-  { id: 10, type: "required",
-    q: "地图归属是什么意思？",
-    opts: [
-      "某人找老A买断了这张地图的所有权，想在这张图打怪必须找老A用更高的价格买下地图归属",
-      "只有角色名中带有\"属\"字的人才能在这张地图中刷怪",
-      "纯属玩家捏造的概念，游戏里没有地图归属这种说法",
-      "当前地图因为某人先来打怪了，所以地图暂时归他所有，除了他和他的队友以外其他人不能在这里抢怪"
-    ], enc: 34 },
-  { id: 11, type: "required",
-    q: "遇到有人无视归属抢怪，以下做法正确的是什么？",
-    opts: [
-      "亲切问候他的家人",
-      "先礼貌劝离，劝离无效的话，点商城上面的举报按钮举报，等巡查来处理他",
-      "马上发\"?\"以及阴阳怪气嘲讽他，把他逼走",
-      "截图发到KOOK举报区然后生闷气"
-    ], enc: 219 },
-  { id: 12, type: "required",
-    q: "远征中的“奶扫地”是什么意思？",
-    opts: [
-      "奶妈要及时扫干净地板上刀飞“敛财术”爆出来的金币，这是奶妈在远征中的主要责任",
-      "用道具“牛奶”铺满整个地面，作为贡品提高Boss掉落率，是大家约定俗成祈求丰收的一种仪式",
-      "队伍中有奶妈的情况下，远征打完了让奶妈捡取除了怪物卡以外的所有Boss掉落物",
-      "奶妈使用道具“扫帚”在远征开始前先把地面扫一遍，防止Boss使用推人技能的时候有玩家滑倒"
-    ], enc: 215 },
-  { id: 13, type: "required",
-    q: "在游戏中遇到有路人骂你时，怎样正确应对？",
-    opts: [
-      "做一个没有感情的复读机，他骂啥就骂回去，不要忘记问候他的老妈",
-      "刷紫喇叭刷屏骂他，绝不能落了下风，紫喇叭肯定是对的，并准备随时线下真实他",
-      "理性回复，不和他对骂，截图保留他骂人的相关证据发在KOOK举报区",
-      "马上下线躲在被窝里偷偷抹眼泪"
-    ], enc: 194 },
-  { id: 14, type: "required",
-    q: "“单挂”是什么意思？",
-    opts: [
-      "单纯进来体验一下挂掉是什么感觉",
-      "在远征中不进入主力队伍输出，而是单纯在一旁挂机，并通过下上线重连的方式规避伤害，主要目的是获得护肩经验或道具。",
-      "单依纯挂名赞助本场远征，是单依纯粉丝的应援广告行为",
-      "简单的挂在绳子上的意思"
-    ], enc: 248 },
-  { id: 15, type: "required",
-    q: "现在哪些图、线（频道）是无归属的？",
-    opts: [
-      "19-24线、Boss地图、以及个别场景过大的地图",
-      "23-28线、彩虹村地图、以及个别场景过大的地图",
-      "23-28线、Boss地图、以及个别场景过大的地图",
-      "19-24线、彩虹村地图、以及个别场景过大的地图"
-    ], enc: 244 },
-
-  { id: 16, type: "random",
-    q: "哪2个远征Boss会掉落用来增加血量上限的洗血圣杯？",
-    opts: ["红蜗牛王、蘑菇王", "九尾狐、大脚怪", "扎昆、黑龙", "伊利丹、死亡之翼"], enc: 227 },
-  { id: 17, type: "random",
-    q: "JJB指的是什么远征BOSS？",
-    opts: ["救酱爆", "进阶巴洛克", "猪猪侠", "鸡鸡爆"], enc: 153 },
-  { id: 18, type: "random",
-    q: "玩家俗称“猪闹”指的是什么？",
-    opts: [
-      "野猪很闹腾",
-      "灌水区的猪头诈骗事件很闹心",
-      "某个叫猪猪的玩家闹事",
-      "查乌（野猪）、帕普拉图斯（闹钟）这两个远征Boss"
-    ], enc: 138 },
-  { id: 19, type: "random",
-    q: "目前进入新手线（频道）的等级要求是小于等于多少级？",
-    opts: ["30", "220", "10", "140"], enc: 129 },
-  { id: 20, type: "random",
-    q: "新手线（频道）的特殊福利是什么？",
-    opts: [
-      "经验双倍、爆率双倍",
-      "刷怪更快更满、怪物卡爆率+100%、护肩经验+100%",
-      "可以随便开飞天外挂",
-      "没有归属"
-    ], enc: 190 },
-  { id: 21, type: "random",
-    q: "在<对所有人>中输入什么可以屏蔽掉喇叭和抽奖？",
-    opts: ["@屏蔽抽奖", "@屏蔽", "@屏蔽抽奖和喇叭", "@屏蔽喇叭"], enc: 171 },
-  { id: 22, type: "random",
-    q: "使用什么指令可以查询当前游戏角色各个远征的剩余挑战次数？",
-    opts: ["@远征次数查询", "@查询", "@boss查询", "@百度"], enc: 161 },
-  { id: 23, type: "random",
-    q: "除了勇士部落的麦吉以外，还有哪个NPC可以进到巴洛克副本门口？",
-    opts: [
-      "蚂蚁洞里的无意义的存在者",
-      "意大利的卡拉瓦乔",
-      "天空之城叫波达的狗",
-      "自由市场1洞"
-    ], enc: 348 }
-];
-
 /* =========================
    全局状态
    ========================= */
@@ -955,78 +731,54 @@ const state = {
 let isCapturing = false;
 
 /* =========================================================
-   Hash 层
+   后端接口（题库、正确答案、性格标签都在 Supabase）
    ========================================================= */
-const PEPPER = "XinShouBaoHu_2024#_v3_pepper";
-const HASH_ITERATIONS = 50;
-const CORRECT_HASHES = Object.create(null);
-let HASH_READY = false;
-let HASH_INIT_PROMISE = null;
+const QUIZ_API_URL = "https://xjyovpninpfztldqoddj.supabase.co";
+const QUIZ_API_KEY = "sb_publishable_uDRHXpUMaX9Wa2WJrqefrA_cK27Qqxl";
 
-function simpleHashHex(str) {
-  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-  for (let i = 0; i < str.length; i++) {
-    const ch = str.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 2654435761);
-    h2 = Math.imul(h2 ^ ch, 1597334677);
+async function callQuizRpc(name, payload) {
+  let res;
+  try {
+    res = await fetch(`${QUIZ_API_URL}/rest/v1/rpc/${name}`, {
+      method: "POST",
+      headers: {
+        "apikey": QUIZ_API_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload || {})
+    });
+  } catch (e) {
+    throw new Error("网络连接失败，请检查网络后重试。");
   }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507);
-  h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507);
-  h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (h2 >>> 0).toString(16).padStart(8, "0") +
-         (h1 >>> 0).toString(16).padStart(8, "0");
-}
 
-async function sha256Hex(str) {
-  if (window.crypto && window.crypto.subtle) {
-    const buf = new TextEncoder().encode(str);
-    const digest = await window.crypto.subtle.digest("SHA-256", buf);
-    return Array.from(new Uint8Array(digest))
-      .map(b => b.toString(16).padStart(2, "0"))
-      .join("");
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) {
+    throw new Error((data && data.message) || "服务器开小差了，请稍后重试。");
   }
-  return simpleHashHex(str);
+  return data;
 }
 
-async function iterHash(str) {
-  let h = str;
-  for (let i = 0; i < HASH_ITERATIONS; i++) {
-    h = await sha256Hex(h + "|" + PEPPER + "|" + i);
+let quizFetching = false;
+
+async function fetchQuizQuestions() {
+  if (quizFetching) throw new Error("正在抽题，请稍等。");
+  quizFetching = true;
+  try {
+    const data = await callQuizRpc("apply_quiz_start", {});
+    const list = data && Array.isArray(data.questions) ? data.questions : [];
+    const questions = list.map(item => ({
+      id: item.id,
+      type: item.type,
+      q: item.q,
+      displayOpts: (item.opts || []).map(o => o.text),
+      origIndexMap: (item.opts || []).map(o => o.origIndex)
+    }));
+    if (!questions.length) throw new Error("题库暂时取不到，请稍后重试。");
+    return questions;
+  } finally {
+    quizFetching = false;
   }
-  return h;
-}
-
-function makeSalt(qid) {
-  return "s" + qid + "_" + ((qid * 2654435761) % 1000003) + "_" + PEPPER.slice(0, 6);
-}
-
-function decryptAnswer(enc, qid) {
-  const idx = ((enc ^ 0x5A) - qid * 11 - 7);
-  return Number.isInteger(idx) ? idx : 0;
-}
-
-async function initCorrectHashes() {
-  if (HASH_READY) return;
-  for (const q of BANK) {
-    const correctIndex = decryptAnswer(q.enc, q.id);
-    const correctText = q.opts[correctIndex];
-    const salt = makeSalt(q.id);
-    CORRECT_HASHES[q.id] = await iterHash(`${correctText}|${salt}|${q.id}`);
-  }
-  HASH_READY = true;
-}
-
-function ensureHashesReady() {
-  if (!HASH_INIT_PROMISE) HASH_INIT_PROMISE = initCorrectHashes();
-  return HASH_INIT_PROMISE;
-}
-
-async function checkAnswerByText(qid, selectedText) {
-  if (!HASH_READY) await ensureHashesReady();
-  const salt = makeSalt(qid);
-  const userHash = await iterHash(`${selectedText}|${salt}|${qid}`);
-  return userHash === CORRECT_HASHES[qid];
 }
 
 /* =========================
@@ -1042,15 +794,6 @@ function escapeHtml(str) {
       "'": "&#39;"
     }[m];
   });
-}
-
-function shuffle(arr) {
-  const a = arr.slice();
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
 }
 
 function fillWatermark(container) {
@@ -1104,146 +847,6 @@ function hideLoading() {
   if (el) el.remove();
 }
 
-/* =========================================================
-   抽题 & 生成题目实例
-   ========================================================= */
-function buildQuestions() {
-  const required = BANK.filter(q => q.type === "required");
-  const randomPool = BANK.filter(q => q.type === "random");
-  const pickedRandom = shuffle(randomPool).slice(0, 5);
-  const combined = shuffle([...required, ...pickedRandom]);
-
-  return combined.map(q => {
-    const arr = q.opts.map((text, idx) => ({ text, origIndex: idx }));
-    const shuffledArr = shuffle(arr);
-
-    return {
-      ...q,
-      displayOpts: shuffledArr.map(x => x.text),
-      origIndexMap: shuffledArr.map(x => x.origIndex)
-    };
-  });
-}
-
-/* =========================================================
-   身份类型互斥组
-   说明：
-   1. 同一互斥组内的身份不能同时成为主类型和副类型。
-   2. 只把含义明确对立的类型放进同一组，避免过度限制正常的性格组合。
-   3. 如果互斥组内最高分并列，说明答题信号不明确，该组暂不授予身份。
-   4. 后续新增互斥关系时，只需要在下面增加一个 members 数组。
-   ========================================================= */
-const ARCHETYPE_EXCLUSIVE_GROUPS = [
-  {
-    name: "情绪处事风格",
-    members: ["gentle", "hothead"]
-  }
-];
-
-/* 分数相同时的固定排序，避免结果受答题顺序或对象插入顺序影响 */
-const ARCHETYPE_PRIORITY = [
-  "steady", "gentle", "hothead", "slacker", "loner", "clown"
-];
-
-/* 判断两个身份是否属于同一个互斥组 */
-function areArchetypesMutuallyExclusive(a, b) {
-  return ARCHETYPE_EXCLUSIVE_GROUPS.some(group =>
-    group.members.includes(a) && group.members.includes(b)
-  );
-}
-
-/* 对各互斥组进行仲裁：只保留组内得分最高的身份 */
-function resolveExclusiveArchetypeScores(scores) {
-  const resolved = { ...scores };
-
-  ARCHETYPE_EXCLUSIVE_GROUPS.forEach(group => {
-    const members = group.members.filter(key => (resolved[key] || 0) > 0);
-    if (members.length < 2) return;
-
-    const maxScore = Math.max(...members.map(key => resolved[key]));
-    const winners = members.filter(key => resolved[key] === maxScore);
-
-    if (winners.length === 1) {
-      // 有明确胜者：移除同组其他身份，避免主、副类型互相冲突。
-      members.forEach(key => {
-        if (key !== winners[0]) delete resolved[key];
-      });
-    } else {
-      // 最高分并列：不武断地偏向任意一方，整组暂不参与身份竞争。
-      members.forEach(key => delete resolved[key]);
-    }
-  });
-
-  return resolved;
-}
-
-/* =========================================================
-   身份类型计算
-   规则：
-   1. 命中态度信号（不管及不及格）→ 直接给 暴躁老哥 / i人
-   2. 及格且没命中态度信号 → 按分数段授予身份：
-      80 擦边怪 / 85 稳健老司机 / 90 老江湖 / 95 人形群公告 / 100 学霸
-   3. 未合格且没命中态度信号 → 走性格标签，并剔除 steady（及格专属身份）
-   4. newbie 作为兜底标签，不参与主类型竞争
-   5. 同一互斥组内只保留得分最高的身份；并列时该组不授予身份
-   6. 在所有非 newbie 标签中，最高分 >= 2 才算数
-   7. 副类型必须达到 2 分且不低于主类型的 60%，并且不能与主类型互斥
-   8. 否则回退为 newbie（萌新小白）
-   ========================================================= */
-function computeArchetype(pass, score) {
-  // 态度信号优先：选了暴躁 / i人 的选项，分数高低都按性格给身份。
-  const attitudeKey = detectAttitudeIdentity();
-  if (attitudeKey) {
-    return { primary: attitudeKey, secondary: null, scores: {}, pass };
-  }
-
-  if (pass) {
-    const identityKey = computeScoreIdentity(score);
-    if (identityKey) {
-      return { primary: identityKey, secondary: null, scores: {}, pass };
-    }
-  }
-
-  const scores = {};
-  state.questions.forEach(q => {
-    const sel = state.answers[q.id];
-    if (sel == null) return;
-    const origIdx = (q.origIndexMap && q.origIndexMap[sel] != null) ? q.origIndexMap[sel] : sel;
-    const row = TRAIT_TABLE[q.id];
-    const tags = row && row[origIdx] ? row[origIdx] : [];
-    tags.forEach(t => { scores[t] = (scores[t] || 0) + 1; });
-  });
-
-  if (!pass) delete scores.steady;
-
-  // newbie 只作为最终兜底，不与其他身份竞争。
-  delete scores.newbie;
-
-  // 先解决互斥关系，再进行主类型、副类型排序。
-  const compatibleScores = resolveExclusiveArchetypeScores(scores);
-  const priorityMap = Object.fromEntries(
-    ARCHETYPE_PRIORITY.map((key, index) => [key, index])
-  );
-  const sorted = Object.entries(compatibleScores).sort((a, b) =>
-    b[1] - a[1] ||
-    (priorityMap[a[0]] ?? Number.MAX_SAFE_INTEGER) -
-    (priorityMap[b[0]] ?? Number.MAX_SAFE_INTEGER)
-  );
-
-  if (!sorted.length || sorted[0][1] < 2) {
-    return { primary: "newbie", secondary: null, scores, pass };
-  }
-
-  const [pKey, pScore] = sorted[0];
-  const secondaryEntry = sorted.slice(1).find(([key, sScore]) =>
-    sScore >= 2 &&
-    sScore >= pScore * 0.6 &&
-    !areArchetypesMutuallyExclusive(pKey, key)
-  );
-  const secondary = secondaryEntry ? secondaryEntry[0] : null;
-
-  return { primary: pKey, secondary, scores, pass };
-}
 function buildArchetypeHtml(info) {
   const p = ARCHETYPES[info.primary] || ARCHETYPES.newbie;
   const s = info.secondary ? ARCHETYPES[info.secondary] : null;
@@ -1289,27 +892,31 @@ async function startQuiz() {
     return;
   }
 
-  if (!HASH_READY) {
-    const oldText = startBtn.textContent;
-    startBtn.disabled = true;
-    startBtn.textContent = "正在初始化…";
-    try {
-      await ensureHashesReady();
-    } catch (e) {
-      console.error(e);
-      alert("初始化失败，请刷新页面重试。");
-      startBtn.disabled = false;
-      startBtn.textContent = oldText;
-      return;
-    }
-    startBtn.disabled = false;
-    startBtn.textContent = oldText;
+  const oldText = startBtn.textContent;
+  startBtn.disabled = true;
+  startBtn.textContent = "正在抽题…";
+
+  let questions = null;
+  let error = null;
+  try {
+    questions = await fetchQuizQuestions();
+  } catch (e) {
+    error = e;
+    console.error(e);
+  }
+
+  startBtn.disabled = false;
+  startBtn.textContent = oldText;
+
+  if (error || !questions) {
+    alert((error && error.message) || "抽题失败，请刷新页面重试。");
+    return;
   }
 
   state.nickname = nickname;
   state.answers = {};
   state.results = [];
-  state.questions = buildQuestions();
+  state.questions = questions;
 
   document.getElementById("startScreen").classList.add("hidden");
   document.getElementById("quizScreen").classList.remove("hidden");
@@ -1326,15 +933,24 @@ async function startQuiz() {
 /* =========================
    重新答题
    ========================= */
-function restartQuiz() {
+async function restartQuiz() {
   if (!state.nickname) {
     location.reload();
     return;
   }
 
+  let questions;
+  try {
+    questions = await fetchQuizQuestions();
+  } catch (e) {
+    console.error(e);
+    alert(e && e.message ? e.message : "抽题失败，请重试。");
+    return;
+  }
+
   state.answers = {};
   state.results = [];
-  state.questions = buildQuestions();
+  state.questions = questions;
 
   document.getElementById("startScreen").classList.add("hidden");
   document.getElementById("quizScreen").classList.remove("hidden");
@@ -1416,24 +1032,27 @@ async function submitQuiz(event) {
   submitBtn.textContent = "正在判分…";
 
   try {
-    await ensureHashesReady();
+    const answerPayload = state.questions.map(q => ({
+      id: q.id,
+      idx: q.origIndexMap[state.answers[q.id]]
+    }));
+    const data = await callQuizRpc("apply_quiz_submit", { p_answers: answerPayload });
 
-    let correctCount = 0;
-    const results = [];
-    for (const q of state.questions) {
-      const selectedIndex = state.answers[q.id];
-      const selectedText = q.displayOpts[selectedIndex];
-      const ok = await checkAnswerByText(q.id, selectedText);
-      if (ok) correctCount++;
-      results.push({ qid: q.id, ok });
+    if (!data || typeof data.correct !== "number" ||
+        !Number.isFinite(Number(data.score)) ||
+        !Array.isArray(data.results) ||
+        data.results.length !== state.questions.length ||
+        !data.archetype || data.archetype.primary == null) {
+      throw new Error("判分结果异常，请重试。");
     }
 
-    const score = (correctCount * 100) / state.questions.length;
+    const results = data.results.map(r => ({ qid: r.qid, ok: r.ok === true }));
+    const score = Number(data.score);
     const scoreText = score.toFixed(2);
-    const pass = score >= PASS_SCORE - 1e-9;
+    const pass = data.passed === true;
 
     state.results = results;
-    renderResult(correctCount, scoreText, pass, results, score);
+    renderResult(data.correct, scoreText, pass, results, data.archetype);
 
     document.getElementById("quizScreen").classList.add("hidden");
     document.getElementById("resultScreen").classList.remove("hidden");
@@ -1441,7 +1060,7 @@ async function submitQuiz(event) {
     scrollPageToTop();
   } catch (e) {
     console.error(e);
-    alert("判分失败，请重试。");
+    alert(e && e.message ? e.message : "判分失败，请重试。");
   } finally {
     submitBtn.disabled = false;
     submitBtn.textContent = oldText;
@@ -1490,13 +1109,12 @@ function buildWrongListHtml(results) {
 /* =========================
    渲染结果
    ========================= */
-function renderResult(correctCount, scoreText, pass, results, score) {
+function renderResult(correctCount, scoreText, pass, results, archetype) {
   const content = document.getElementById("captureContent");
   const total = state.questions.length;
   const wrongListHtml = buildWrongListHtml(results);
 
-  const archetypeInfo = computeArchetype(pass, score);
-  const archetypeHtml = buildArchetypeHtml(archetypeInfo);
+  const archetypeHtml = buildArchetypeHtml(archetype);
 
   const actionsHtml = `
     <div class="inline-actions">
@@ -1911,8 +1529,6 @@ fillWatermark(document.getElementById("watermark"));
   const dEl = document.getElementById("bankDate");
   if (dEl) dEl.textContent = "题库更新 " + BANK_UPDATED_AT;
 })();
-
-ensureHashesReady().catch(err => console.error("hash init failed", err));
 
 (function initNicknameInput() {
   const input = document.getElementById("nicknameInput");
