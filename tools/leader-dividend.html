@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="../assets/site-nav.css?v=7">
     <script defer src="../assets/auth-state.js?v=6"></script>
     <script defer src="../assets/site-nav.js?v=7"></script>
-    <script defer src="../assets/bill-app.js?v=30"></script>
+    <script defer src="../assets/bill-app.js?v=31"></script>
     <!-- 首屏预取：bill-app.js 还在下载时就把第一个要用的请求发出去，脚本下载完直接用结果。
          ?bill= 直达详情就只预取详情（不预取查询列表）；?code= 预取查码；其他情况预取默认账单列表。
          参数必须和 bill-app.js 首次调用一致（列表：默认筛选 + limit 20 + 按主机决定 include_test）；
@@ -2640,7 +2640,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     h2 { font-size: 1.1rem; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
     .page-title-row { gap: 6px; margin-bottom: 2px; }
     .page-title-row > h2 { flex: 1 1 100%; }
-    .cert-btns { width: 100%; justify-content: flex-start; gap: 6px; }
+    .cert-btns { width: 100%; justify-content: flex-end; gap: 6px; }
     .cert-btn { font-size: .72rem; padding: 6px 9px; }
     .beta-badge { font-size: .58rem; }
 
