@@ -426,6 +426,19 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.49-1d',
+    date: '2026-12-20',
+    groups: [
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '管理员的「管理认证团长」入口移到「设置团长信息」窗口里；有人申请认证时，页面上的「设置团长信息」和窗口里的「管理认证团长」都会显示小红点。',
+          '「取消认证」改成强确认：点下后先看到红色警示说明影响，确认按钮要等 3 秒倒计时结束才能点，解锁后 15 秒不点会自动收起，中途可以取消。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.48-1d',
     date: '2026-12-20',
     groups: [
@@ -7229,6 +7242,8 @@ let certListRows = [];
 let certModalMode = '';   // admin 看列表 / self 走自己的流程
 let certModalIntent = ''; // redeem：从认证码链接进来，直接奔着兑换窗口
 let pendingCertRedeem = false; // 从兑换链接进来但还没登录，登录成功后自动再弹一次
+let certRevokeTick = null;     // 取消认证强确认：3 秒倒计时
+let certRevokeHide = null;     // 取消认证强确认：解锁后 15 秒自动收起
 
 async function loadCertState(force) {
   if (!Auth.isOn()) { certState = null; return null; }
@@ -7266,22 +7281,16 @@ async function openMyNameplateProgress() {
 
 function renderCertBtn() {
   const openBtn = $('certOpenBtn');
-  const adminBtn = $('certAdminBtn');
   if (!openBtn) return;
-  openBtn.classList.remove('is-certified');
-  if (adminBtn) { adminBtn.style.display = 'none'; adminBtn.classList.remove('is-admin'); }
+  openBtn.classList.remove('is-certified', 'has-dot');
+  openBtn.removeAttribute('title');
 
   if (!Auth.isOn()) { openBtn.textContent = '申请认证团长'; return; }
 
   const st = certState || {};
-  if (st.is_admin && adminBtn) {
-    adminBtn.style.display = '';
-    adminBtn.classList.add('is-admin');
-    adminBtn.textContent = '管理认证团长';
-    adminBtn.classList.toggle('has-dot', (st.pending_count || 0) > 0);
-    adminBtn.title = (st.pending_count || 0) > 0 ? ('有 ' + st.pending_count + ' 条新申请待处理') : '管理认证团长';
-  }
-  openBtn.classList.toggle('has-dot', !!(st.is_admin && (st.pending_count || 0) > 0));
+  const pending = !!(st.is_admin && (st.pending_count || 0) > 0);
+  openBtn.classList.toggle('has-dot', pending);
+  if (pending) openBtn.title = '有 ' + st.pending_count + ' 条新申请待处理';
   if (st.is_certified) {
     openBtn.classList.add('is-certified');
     openBtn.textContent = '设置团长信息';
@@ -7317,6 +7326,7 @@ function openCertModal(mode, intent) {
 }
 
 function closeCertModal() {
+  closeCertRevokeConfirm();
   const modal = $('certModal');
   if (modal) modal.classList.remove('is-open');
 }
@@ -7324,6 +7334,8 @@ function closeCertModal() {
 async function renderCertBody() {
   const body = $('certBody');
   if (!body) return;
+  closeCertRevokeConfirm();
+  setCertFooter(false);
 
   if (!Auth.isOn()) {
     const redeem = certModalIntent === 'redeem';
@@ -7348,10 +7360,13 @@ async function renderCertBody() {
   if (st.is_admin && certModalMode === 'admin') {
     $('certTitle').textContent = '管理认证团长';
     body.innerHTML = '<div class="cert-empty">正在读认证团长列表…</div>';
-    setCertFooter(true);
+    setCertFooter('apply');
     loadCertList();
     return;
   }
+
+  // 设置团长信息等自己的窗口：管理员也能从这里进「管理认证团长」；有申请时按钮带红点
+  if (st.is_admin) setCertFooter('entry');
 
   // 已认证：设置团长信息
   if (st.is_certified) {
@@ -7623,17 +7638,30 @@ async function saveCheckin(btn) {
   }
 }
 
-function setCertFooter(show) {
+function setCertFooter(kind) {
   const old = $('certFooter');
   if (old) old.remove();
-  if (!show) return;
+  if (!kind) return;
   const box = $('certModal') ? $('certModal').querySelector('.cert-box') : null;
   if (!box) return;
   const foot = document.createElement('div');
   foot.className = 'cert-foot';
   foot.id = 'certFooter';
-  foot.innerHTML = '<button type="button" class="cert-mini" id="certShowApply">管理认证申请</button>';
   box.appendChild(foot);
+
+  // 设置团长信息窗口：管理员从这里进管理列表；有人申请时按钮带红点
+  if (kind === 'entry') {
+    const pending = !!(certState && certState.is_admin && (certState.pending_count || 0) > 0);
+    foot.innerHTML = '<button type="button" class="cert-mini cert-admin-entry' + (pending ? ' has-dot' : '') +
+      '" id="certAdminEntry"' + (pending ? ' title="有 ' + certState.pending_count + ' 条新申请待处理"' : '') +
+      '>管理认证团长</button>';
+    const b = $('certAdminEntry');
+    if (b) b.addEventListener('click', () => { certModalMode = 'admin'; renderCertBody(); });
+    return;
+  }
+
+  // 管理认证团长列表底部：进入申请列表
+  foot.innerHTML = '<button type="button" class="cert-mini" id="certShowApply">管理认证申请</button>';
   $('certShowApply').addEventListener('click', () => {
     $('certTitle').textContent = '管理认证申请';
     $('certBody').innerHTML = '<div class="cert-empty">正在读申请列表…</div>';
@@ -7645,7 +7673,7 @@ function setCertFooter(show) {
       if (bb) bb.addEventListener('click', () => {
         $('certTitle').textContent = '管理认证团长';
         $('certBody').innerHTML = '<div class="cert-empty">正在读认证团长列表…</div>';
-        setCertFooter(true);
+        setCertFooter('apply');
         loadCertList();
       });
     }
@@ -7673,6 +7701,7 @@ async function saveContact() {
 async function loadCertList() {
   const body = $('certBody');
   if (!body) return;
+  closeCertRevokeConfirm();
   try {
     const res = await SB.rpc('leader_cert_list', {});
     const rows = (res && res.rows) || [];
@@ -7695,37 +7724,88 @@ async function loadCertList() {
     }).join('') + '</div>';
 
     $$('[data-revoke]', body).forEach(b => {
-      b.addEventListener('click', () => {
-        if (b.dataset.armed === '1') {
-          revokeCert(b.dataset.revoke, b.dataset.nick, b);
-          return;
-        }
-        b.dataset.armed = '1';
-        b.classList.add('armed');
-        b.textContent = '再点一次取消认证';
-        setTimeout(() => {
-          if (!b.isConnected) return;
-          b.dataset.armed = '0';
-          b.classList.remove('armed');
-          b.textContent = '取消认证';
-        }, 5000);
-      });
+      b.addEventListener('click', () => showCertRevokeConfirm(b.dataset.revoke, b.dataset.nick));
     });
   } catch (e) {
     body.innerHTML = '<div class="cert-empty">' + ESC(e.message || '读不到列表') + '</div>';
   }
 }
 
-async function revokeCert(userId, nick, btn) {
-  busy(btn, true, '处理中…');
-  try {
-    await SB.rpc('leader_cert_revoke', { p_user_id: userId });
-    toast('已取消 ' + nick + ' 的认证团长');
-    await loadCertList();
-  } catch (e) {
-    toast(e.message || '操作失败', 'err');
-    busy(btn, false);
+/* 取消认证：和删除账单同一套强确认
+ *   1) 点「取消认证」只弹红色警示条，不立刻取消
+ *   2) 确认按钮先灰 3 秒倒计时
+ *   3) 解锁后 15 秒不点自动收起；中途点「先不取消」或再点一次「取消认证」撤销 */
+function closeCertRevokeConfirm() {
+  if (certRevokeTick) { clearInterval(certRevokeTick); certRevokeTick = null; }
+  if (certRevokeHide) { clearTimeout(certRevokeHide); certRevokeHide = null; }
+  const bar = $('certRevokeBar');
+  if (bar) bar.remove();
+}
+
+function showCertRevokeConfirm(userId, nick) {
+  const old = $('certRevokeBar');
+  if (old && String(old.dataset.userId || '') === String(userId)) {
+    closeCertRevokeConfirm();
+    return;
   }
+  closeCertRevokeConfirm();
+  const box = $('certModal') ? $('certModal').querySelector('.cert-box') : null;
+  const head = box && box.querySelector('.cert-head');
+  if (!head) return;
+  head.insertAdjacentHTML('afterend',
+    '<div class="bm-danger cert-danger" id="certRevokeBar" data-user-id="' + ESC(userId) + '">' +
+      '<span class="bm-danger-ico">⚠</span>' +
+      '<span class="bm-danger-text">取消后 <b>' + ESC(nick || '该团长') + '</b> 不再是认证团长，账单上的认证徽章和铭牌不再显示；' +
+        '不会删除对方的账单，对方可以重新申请认证。</span>' +
+      '<span class="bm-danger-btns">' +
+        '<button type="button" class="auth-mini" id="certRevokeCancel">先不取消</button>' +
+        '<button type="button" class="auth-mini danger" id="certRevokeOk" disabled>请稍候 3</button>' +
+      '</span>' +
+    '</div>');
+  const okBtn = $('certRevokeOk');
+  const cancelBtn = $('certRevokeCancel');
+  if (!okBtn || !cancelBtn) return;
+
+  let left = 3;
+  certRevokeTick = setInterval(() => {
+    left--;
+    if (!okBtn.isConnected) { closeCertRevokeConfirm(); return; }
+    if (left > 0) { okBtn.textContent = '请稍候 ' + left; return; }
+    clearInterval(certRevokeTick); certRevokeTick = null;
+    okBtn.disabled = false;
+    okBtn.textContent = '确认取消认证';
+    try { okBtn.focus(); } catch (e) {}
+    certRevokeHide = setTimeout(() => {
+      const b = $('certRevokeOk');
+      if (b && b.isConnected && !b.disabled) closeCertRevokeConfirm();
+    }, 15000);
+  }, 1000);
+
+  cancelBtn.addEventListener('click', () => {
+    closeCertRevokeConfirm();
+    toast('已取消，认证状态没变');
+  });
+
+  okBtn.addEventListener('click', async () => {
+    if (okBtn.disabled) return;
+    if (certRevokeHide) { clearTimeout(certRevokeHide); certRevokeHide = null; }
+    busy(okBtn, true, '处理中…');
+    try {
+      await SB.rpc('leader_cert_revoke', { p_user_id: userId });
+      closeCertRevokeConfirm();
+      toast('已取消 ' + (nick || '该团长') + ' 的认证团长');
+      await loadCertList();
+    } catch (e) {
+      toast(e.message || '取消失败，稍后再试', 'err');
+      busy(okBtn, false);
+      if (okBtn.isConnected) {
+        certRevokeHide = setTimeout(() => {
+          const b = $('certRevokeOk');
+          if (b && b.isConnected && !b.disabled) closeCertRevokeConfirm();
+        }, 15000);
+      }
+    }
+  });
 }
 
 async function submitCertApply() {
@@ -7761,6 +7841,7 @@ async function submitCertApply() {
 async function loadApplyList() {
   const body = $('certBody');
   if (!body) return;
+  closeCertRevokeConfirm();
   try {
     const res = await SB.rpc('leader_apply_list', {});
     certListRows = (res && res.rows) || [];
@@ -8413,8 +8494,6 @@ function bindEvents() {
   if (pasteClose) pasteClose.addEventListener('click', closePasteModal);
   const certOpen = $('certOpenBtn');
   if (certOpen) certOpen.addEventListener('click', () => openCertModal('self'));
-  const certAdmin = $('certAdminBtn');
-  if (certAdmin) certAdmin.addEventListener('click', () => openCertModal('admin'));
   const certClose = $('certClose');
   if (certClose) certClose.addEventListener('click', closeCertModal);
   const pasteModalEl = $('pasteModal');
