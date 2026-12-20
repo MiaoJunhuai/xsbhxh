@@ -426,6 +426,18 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.46-1d',
+    date: '2026-12-20',
+    groups: [
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '手机端账单详情页的分配表和固定工资名单，点击姓名时不再重复弹出「职业」气泡；职业仍显示在名字下方，金额上的「权重」气泡保留。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.45-1d',
     date: '2026-12-20',
     groups: [
@@ -5063,7 +5075,7 @@ function renderFixedTable(d) {
         '<span class="bm-amt-line"><span class="bm-money"><span class="bm-money-v is-dash">—</span></span></span>';
       return '<tr>' +
         '<td>' + ESC(x.f.job || '—') + '</td>' +
-        '<td class="who bm-m-name" data-job="' + ESC(x.f.job || '—') + '"><span class="bm-m-name-main"><span class="bm-m-name-text">' +
+        '<td class="who bm-m-name"><span class="bm-m-name-main"><span class="bm-m-name-text">' +
           ESC(x.f.name || '—') + '</span>' + (jobTxt ? '<span class="bm-m-job">' + ESC(jobTxt) + '</span>' : '') + '</span></td>' +
         '<td class="num">' + (num(x.f.gold) ? num(x.f.gold).toFixed(2) : '—') + '</td>' +
         cell(x, 'gold') +
@@ -5154,7 +5166,7 @@ function renderMembersTable(d) {
       const jobTxt = visibleJob(m.job);
       return '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
         '<td class="num bm-team">' + (isHead ? (m.team || 1) + ' 队' : '<span class="bm-dash">└</span>') + '</td>' +
-        '<td class="who bm-m-name" data-job="' + ESC(m.job || '—') + '"><span class="bm-m-name-main"><span class="bm-m-name-text">' +
+        '<td class="who bm-m-name"><span class="bm-m-name-main"><span class="bm-m-name-text">' +
           ESC(m.name || '（未填名字）') + tags + '</span>' +
           (jobTxt ? '<span class="bm-m-job">' + ESC(jobTxt) + '</span>' : '') + '</span>' + mTags + '</td>' +
         '<td>' + ESC(m.job || '—') + '</td>' +
@@ -5518,14 +5530,8 @@ function bindDetailEvents(d) {
     });
   });
 
-  // 手机：点角色名看职业、点金额看权重、两项都有时点「口/口」弹确认单
+  // 手机：点金额看权重，两项都有时点「口/口」弹确认单
   if (window.matchMedia && window.matchMedia('(max-width: 620px)').matches) {
-    $$('.bm-m-name', $('bmBody')).forEach(td => {
-      td.addEventListener('click', (ev) => {
-        if (ev.target && ev.target.closest && ev.target.closest('.bm-m-tags')) return;
-        showAnchorTip(td, '职业：' + (td.dataset.job || '—'));
-      });
-    });
     $$('.bm-members-table .bm-m-amt', $('bmBody')).forEach(btn => {
       btn.addEventListener('click', () => showAnchorTip(btn, '权重：' + (btn.dataset.weight || '0')));
     });
