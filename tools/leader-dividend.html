@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="../assets/site-nav.css?v=7">
     <script defer src="../assets/auth-state.js?v=6"></script>
     <script defer src="../assets/site-nav.js?v=7"></script>
-    <script defer src="../assets/bill-app.js?v=25"></script>
+    <script defer src="../assets/bill-app.js?v=26"></script>
     <!-- 首屏预取：bill-app.js 还在下载时就把第一个要用的请求发出去，脚本下载完直接用结果。
          ?bill= 直达详情就只预取详情（不预取查询列表）；?code= 预取查码；其他情况预取默认账单列表。
          参数必须和 bill-app.js 首次调用一致（列表：默认筛选 + limit 20 + 按主机决定 include_test）；
@@ -1827,6 +1827,8 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .bm-m { display: none; }
 /* 手机一层人员行右上角的「找谁 / 可领」标签；桌面用金额格里的行内标签 */
 .bm-m-tags { display: none; }
+/* 手机端名字下面的职业；桌面已经有独立职业列，不重复显示 */
+.bm-m-job { display: none; }
 .bm-tn { display: none; }
 .bm-team-share svg, .bm-reissue svg { display: none; }
 .bm-code-text { display: none; }
@@ -2036,13 +2038,14 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .bs-icon.bs-scroll { border-radius: 3px; position: relative; }
 
 .banner-el { position: absolute; transform-origin: center center; cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; line-height: 1.15; font-family: "STKaiti","KaiTi","Kaiti SC","XSB Banner Kai","Noto Serif SC",serif; font-weight: 800; text-align: center; padding: 2px 3px; border-radius: 3px; }
-/* 竖排元素的外层也要 vertical-rl：Safari 对「横写绝对定位外层 + 竖写子块」会算错外层宽度，
-   文字被推到右边、坐标和电脑端不一致（WebKit bug 284295）。 */
-.banner-el.is-v { writing-mode: vertical-rl; }
-/* 外层竖排后高度会受可用空间影响，竖排文字不自动折行（只保留手动换行），否则一列会被拆成两列。 */
-.banner-el.is-v .banner-el-content { white-space: pre; }
-/* 选中 / 删除控制点仍按横排显示，不受外层竖排继承影响 */
-.banner-el .banner-el-handle, .banner-el .banner-el-rotate, .banner-el .banner-el-del { writing-mode: horizontal-tb; }
+/* 竖排不再依赖 writing-mode：iOS Safari 对竖排外层的宽度 / padding 计算不稳定，
+   文字会被推到右边。改成每个字一块从上往下排，跨浏览器位置一致；外层宽度仍由 JS 按列数显式设置。 */
+.banner-el.is-v .banner-el-content {
+    display: flex; flex-direction: row-reverse; align-items: center; justify-content: center;
+    max-width: none; white-space: normal; word-break: normal; letter-spacing: 0;
+}
+.banner-vcol { display: flex; flex-direction: column; align-items: center; flex: none; }
+.banner-vch { display: block; width: 1.15em; height: 1.08em; line-height: 1.08em; text-align: center; white-space: pre; }
 .banner-el.is-selected { outline: 1.5px dashed rgba(255,255,255,.92); outline-offset: 4px; }
 .banner-el-content { display: block; white-space: pre-wrap; word-break: break-word; max-width: 250px; text-shadow: 0 2px 4px rgba(0,0,0,.4); pointer-events: none; }
 .banner-el .banner-el-handle, .banner-el .banner-el-rotate { position: absolute; width: 13px; height: 13px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); z-index: 5; }
@@ -2562,10 +2565,9 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .q-bill-meta > span > b { display: inline-flex; align-items: center; }
 .leader-rate-pill.is-bill { background: #f0f9ff; border-color: #bae6fd; color: #0369a1; }
 
-/* 锦旗元素：竖排 / 导出时隐藏控制点 */
+/* 锦旗元素：导出时隐藏控制点 */
 .banner-check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); font-weight: 600; }
 .banner-check input { width: 14px; height: 14px; accent-color: #6c5ce7; }
-.banner-el.is-v .banner-el-content { writing-mode: vertical-rl; text-orientation: upright; letter-spacing: .08em; }
 .banner-canvas.is-exporting .banner-el { outline: none !important; }
 .banner-canvas.is-exporting .banner-el-handle,
 .banner-canvas.is-exporting .banner-el-rotate,
@@ -2988,6 +2990,8 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     /* 姓名独占第一行，找谁/状态放这一行右上角；金币 / 人民币各占一行，打勾框跟着各自那一行 */
     .bm-members-table tbody td.bm-m-name { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
     .bm-m-name-main { flex: 1 1 auto; min-width: 0; }
+    .bm-m-name-text { display: block; min-width: 0; }
+    .bm-m-job { display: block; margin-top: 2px; font-size: .66rem; font-weight: 600; line-height: 1.25; color: var(--m1-muted); }
     .bm-members-table tbody td.bm-m {
         grid-column: 1 / -1; grid-row: 2;
         display: flex; flex-direction: row; align-items: center; justify-content: flex-end;
@@ -3093,8 +3097,8 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     .bm-fixed-table td:nth-child(6) { display: none; }
     .bm-fixed-table td:nth-child(2) {
         grid-area: name; min-width: 0;
-        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
+    .bm-fixed-table .bm-m-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .bm-fixed-table td.bm-m {
         grid-area: amt; display: flex; align-items: center; justify-content: flex-end; gap: 8px;
     }
@@ -3922,6 +3926,7 @@ html.m2-open, html.m2-open body { overflow: hidden; }
     .m1-person-row:active { opacity: .72; }
     .m1-person-row .bm-m-name { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
     .m1-person-main { flex: 1 1 auto; min-width: 0; }
+    .m1-person-job { display: block; margin-top: 2px; font-size: .66rem; font-weight: 600; line-height: 1.25; color: var(--m1-muted); }
     .m1-open-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--m1-muted); font: inherit; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .m1-open-btn svg { width: 16px; height: 16px; display: block; }
     .m1-open-btn:focus-visible { outline: 2px solid var(--m2-input-focus); outline-offset: 2px; }
@@ -7904,6 +7909,11 @@ html.m2-open, html.m2-open body { overflow: hidden; }
     if (n == null || !isFinite(n) || Math.abs(n) <= 0.004) return '—';
     return n.toFixed(2);
   }
+  // 手机上名字下面显示职业；空值或占位符（— / -）不显示，免得多出一行空值。
+  function mobileJobText(raw) {
+    var s = raw == null ? '' : String(raw).trim();
+    return /^[-—–－]+$/.test(s) ? '' : s;
+  }
   function comboOpenNow() { return (typeof comboState !== 'undefined') && !!comboState.open; }
   function initCompactLabels() {
     Object.keys(COMPACT_LABELS).forEach(function (id) {
@@ -8369,10 +8379,12 @@ html.m2-open, html.m2-open body { overflow: hidden; }
     return lines.length ? lines.join('') :
       '<span class="bm-amt-line"><span class="bm-money"><span class="bm-money-v is-dash">—</span></span></span>';
   }
-  function personRowHtml(type, idx, name, teamHtml, nameTagsHtml, payTagsHtml, amountLinesHtml, rowClass) {
+  function personRowHtml(type, idx, name, teamHtml, nameTagsHtml, payTagsHtml, amountLinesHtml, rowClass, jobText) {
     return '<tr class="m1-person-row' + (rowClass ? ' ' + rowClass : '') + '" data-mtype="' + type + '" data-idx="' + idx + '">' +
       '<td class="num bm-team">' + teamHtml + '</td>' +
-      '<td class="who bm-m-name"><span class="m1-person-main">' + esc(name) + nameTagsHtml + '</span>' + payTagsHtml + '</td>' +
+      '<td class="who bm-m-name"><span class="m1-person-main">' + esc(name) + nameTagsHtml +
+      (jobText ? '<span class="m1-person-job">' + esc(jobText) + '</span>' : '') +
+      '</span>' + payTagsHtml + '</td>' +
       '<td class="bm-m"><span class="bm-m-main">' + amountLinesHtml + '</span>' +
       '<button type="button" class="m1-open-btn" aria-label="' + esc('打开编辑 ' + name) + '" title="打开编辑">' + ICON_CHEV + '</button></td>' +
     '</tr>';
@@ -8394,6 +8406,7 @@ html.m2-open, html.m2-open body { overflow: hidden; }
   }
   function generalPersonRowHtml(row, i, seenTeams) {
     var name = ((row.querySelector('.g-name-input') || {}).value || '').trim() || '—';
+    var jobText = mobileJobText((row.querySelector('.g-job-select') || {}).value || '');
     var team = parseInt(row.dataset.team, 10) || 1;
     var isHead = !seenTeams[team];
     if (isHead) seenTeams[team] = true;
@@ -8415,13 +8428,14 @@ html.m2-open, html.m2-open body { overflow: hidden; }
     return {
       html: personRowHtml('general', i, name, teamHtml, nameTags,
         bmPayTagsHtml([gold, rmb], amountCount, paidCount),
-        bmAmountLinesHtml(goldOn ? gold.val : '', goldPaid, rmbOn ? rmb.val : '', rmbPaid), rowClass),
+        bmAmountLinesHtml(goldOn ? gold.val : '', goldPaid, rmbOn ? rmb.val : '', rmbPaid), rowClass, jobText),
       hasGold: goldOn,
       hasRmb: rmbOn
     };
   }
   function fixedPersonRowHtml(row, i) {
     var name = ((row.querySelector('.f-name-input') || {}).value || '').trim() || '—';
+    var jobText = mobileJobText((row.querySelector('.f-job-select') || {}).value || '');
     var checks = row.querySelectorAll('.paid-check');
     var gold = fmtAmt((row.querySelector('.f-gold-input') || {}).value || '');
     var rmb = fmtAmt((row.querySelector('.f-rmb-input') || {}).value || '');
@@ -8433,7 +8447,7 @@ html.m2-open, html.m2-open body { overflow: hidden; }
     return {
       html: personRowHtml('fixed', i, name, '', '',
         bmPaidStatusHtml(amountCount, paidCount),
-        bmAmountLinesHtml(goldOn ? gold : '', goldPaid, rmbOn ? rmb : '', rmbPaid), ''),
+        bmAmountLinesHtml(goldOn ? gold : '', goldPaid, rmbOn ? rmb : '', rmbPaid), '', jobText),
       hasGold: goldOn,
       hasRmb: rmbOn
     };
@@ -8452,7 +8466,7 @@ html.m2-open, html.m2-open body { overflow: hidden; }
     return {
       html: personRowHtml('house', i, name, '', '',
         bmPaidStatusHtml(amountCount, paidCount),
-        bmAmountLinesHtml(goldOn ? gold : '', goldPaid, rmbOn ? rmb : '', rmbPaid), ''),
+        bmAmountLinesHtml(goldOn ? gold : '', goldPaid, rmbOn ? rmb : '', rmbPaid), '', ''),
       hasGold: goldOn,
       hasRmb: rmbOn
     };

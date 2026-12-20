@@ -70,6 +70,11 @@ function preloadNameplateArt() {
 }
 const fmtG = (v) => { const n = num(v); return n > 0.004 ? n.toFixed(2) : '—'; };
 const fmtR = (v) => { const n = num(v); return n > 0.004 ? '¥' + n.toFixed(2) : '—'; };
+/* 手机端名字下面显示职业；空值 / 占位符（— / -）不显示，免得多出一行空值。 */
+function visibleJob(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  return /^[-—–－]+$/.test(s) ? '' : s;
+}
 /* 手机端合并金额：和编辑页一层共用 .bm-money 样式，明确写出「金币 / 人民币」 */
 function mobileMoneyHtml(goldVal, rmbVal) {
   const parts = [];
@@ -420,6 +425,24 @@ function openBugReport() {
  * 新的一版加在数组最前面（弹窗从最上面往下排），版本号和发布 commit 说明一致
  * ============================================================ */
 const CHANGELOG = [
+  {
+    version: 'v0.6.45-1d',
+    date: '2026-12-20',
+    groups: [
+      {
+        type: 'bug', title: 'Bug 修复',
+        items: [
+          '修复 iPhone 上锦旗竖排文字横向偏移的问题：竖排文字改成逐字排列，不再依赖 Safari 的竖排布局计算；竖排中心仍和保存的坐标一致。'
+        ]
+      },
+      {
+        type: 'ux', title: '优化体验',
+        items: [
+          '手机端账单编辑页一层人员列表和账单详情页的分配表、固定工资人员列表，名字下方显示职业；职业为空、— 或 - 时不显示。'
+        ]
+      }
+    ]
+  },
   {
     version: 'v0.6.44-1d',
     date: '2026-12-20',
@@ -1581,13 +1604,50 @@ function bannerClamp(v, a, b) {
   return Math.min(b, Math.max(a, v));
 }
 
-/* 竖排元素的显式宽度 = 一列的宽（字号 × 行高 1.15）× 换行后的列数。
- * Safari 对「横写绝对定位外层 + 竖写子块」会算错外层宽度（WebKit bug 284295），
- * 给外层一个明确宽度，配合 index.html 的 .banner-el.is-v 外层竖排，跨浏览器坐标就一致。 */
+/* 竖排外层宽度 = 一列宽（字号 × 行高 1.15）× 换行后的列数。
+ * 竖排本身改成逐字块（不走 writing-mode），宽度仍按这个值显式设给外层，
+ * 让选中框、拖拽中心和各浏览器显示位置都一致。 */
 function bannerVerticalWidth(el) {
   const size = Number(el && el.size) || 20;
   const cols = Math.max(1, String((el && el.content) || '').split('\n').length);
   return (size * 1.15 * cols) + 'px';
+}
+
+/* 按字素拆字：带 ZWJ 的 emoji / 组合字符不会被拆成好几格。 */
+function bannerGraphemes(line) {
+  if (window.Intl && Intl.Segmenter) {
+    try {
+      const seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+      return Array.from(seg.segment(line), function (s) { return s.segment; });
+    } catch (e) {}
+  }
+  return Array.from(line);
+}
+
+/* 竖排：每列一个字块从上往下排，列从右往左。不依赖 Safari 有问题的 writing-mode 宽度计算。
+ * 签名相同的重复调用（拖动时）不重建 DOM。 */
+function paintBannerText(span, el) {
+  if (!span) return;
+  const raw = String((el && el.content) || '').slice(0, 40);
+  const sig = (el && el.vertical ? 'v' : 'h') + '|' + raw;
+  if (span.dataset.bannerTextSig === sig) return;
+  span.dataset.bannerTextSig = sig;
+  span.textContent = '';
+  if (!el || !el.vertical) {
+    span.textContent = raw;
+    return;
+  }
+  raw.split('\n').forEach(function (line) {
+    const col = document.createElement('span');
+    col.className = 'banner-vcol';
+    bannerGraphemes(line).forEach(function (ch) {
+      const cell = document.createElement('span');
+      cell.className = 'banner-vch';
+      cell.textContent = ch;
+      col.appendChild(cell);
+    });
+    span.appendChild(col);
+  });
 }
 
 function renderFlagEls(canvas, elements, opts) {
@@ -1606,7 +1666,7 @@ function renderFlagEls(canvas, elements, opts) {
 
     const span = document.createElement('span');
     span.className = 'banner-el-content';
-    span.textContent = String(el.content || '').slice(0, 40);
+    paintBannerText(span, el);
     span.style.fontSize = (Number(el.size) || 20) + 'px';
     span.style.color = /^#[0-9a-f]{6}$/i.test(el.color || '') ? el.color : '#fef3c7';
     div.appendChild(span);
@@ -1667,10 +1727,12 @@ function bannerUpdateElDom() {
   div.style.left = el.x + '%';
   div.style.top = el.y + '%';
   div.style.transform = 'translate(-50%,-50%) rotate(' + (el.rotate || 0) + 'deg)';
+  div.classList.toggle('is-v', !!el.vertical);
   if (el.vertical) div.style.width = bannerVerticalWidth(el);
+  else div.style.removeProperty('width');
   const sp = div.querySelector('.banner-el-content');
   if (sp) {
-    sp.textContent = el.content;
+    paintBannerText(sp, el);
     sp.style.fontSize = el.size + 'px';
     sp.style.color = el.color || '#fef3c7';
   }
@@ -4975,6 +5037,7 @@ function renderFixedTable(d) {
     '</tr></thead><tbody>' + rows.map(x => {
       const gOn = num(x.f.gold) > 0;
       const rOn = num(x.f.rmb) > 0;
+      const jobTxt = visibleJob(x.f.job);
       const lineCheck = (field, on) => {
         if (gOn && rOn) {
           return '<button type="button" class="bm-m-pair bm-m-line-check" data-fixed-pair="' + x.idx + '"' +
@@ -5000,7 +5063,8 @@ function renderFixedTable(d) {
         '<span class="bm-amt-line"><span class="bm-money"><span class="bm-money-v is-dash">—</span></span></span>';
       return '<tr>' +
         '<td>' + ESC(x.f.job || '—') + '</td>' +
-        '<td class="who bm-m-name" data-job="' + ESC(x.f.job || '—') + '">' + ESC(x.f.name || '—') + '</td>' +
+        '<td class="who bm-m-name" data-job="' + ESC(x.f.job || '—') + '"><span class="bm-m-name-main"><span class="bm-m-name-text">' +
+          ESC(x.f.name || '—') + '</span>' + (jobTxt ? '<span class="bm-m-job">' + ESC(jobTxt) + '</span>' : '') + '</span></td>' +
         '<td class="num">' + (num(x.f.gold) ? num(x.f.gold).toFixed(2) : '—') + '</td>' +
         cell(x, 'gold') +
         '<td class="num">' + (num(x.f.rmb) ? '¥' + num(x.f.rmb).toFixed(2) : '—') + '</td>' +
@@ -5087,10 +5151,12 @@ function renderMembersTable(d) {
       const rowCls = [isHead ? 'team-start' : '',
         m.chief ? 'bm-chief-row' : ((d.pay_mode === 'team' && m.leader) ? 'bm-leader-row' : '')]
         .filter(Boolean).join(' ');
+      const jobTxt = visibleJob(m.job);
       return '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
         '<td class="num bm-team">' + (isHead ? (m.team || 1) + ' 队' : '<span class="bm-dash">└</span>') + '</td>' +
-        '<td class="who bm-m-name" data-job="' + ESC(m.job || '—') + '"><span class="bm-m-name-main">' +
-          ESC(m.name || '（未填名字）') + tags + '</span>' + mTags + '</td>' +
+        '<td class="who bm-m-name" data-job="' + ESC(m.job || '—') + '"><span class="bm-m-name-main"><span class="bm-m-name-text">' +
+          ESC(m.name || '（未填名字）') + tags + '</span>' +
+          (jobTxt ? '<span class="bm-m-job">' + ESC(jobTxt) + '</span>' : '') + '</span>' + mTags + '</td>' +
         '<td>' + ESC(m.job || '—') + '</td>' +
         '<td class="num">' + (num(m.weight) || 0) + '</td>' +
         bmAmountCell(d, m, 'gold') +
