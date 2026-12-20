@@ -205,11 +205,97 @@
     }
     .acct-back a { color: #8b7a5e; text-decoration: none; }
     .acct-back a:hover { color: #4e3e2b; }
+
+    /* ===== 管理员工具 ===== */
+    .acct-admin {
+      --adm-bg: rgba(139, 110, 60, .07);
+      --adm-border: rgba(139, 110, 60, .3);
+      --adm-title: #96690a;
+      --adm-link-bg: #fffaf0;
+      --adm-link-border: rgba(139, 110, 60, .3);
+      --adm-link-fg: #3f3122;
+      --adm-link-hover-bg: #fff;
+      --adm-link-hover-border: #b8860b;
+      --adm-tip: #8b7a5e;
+      --adm-focus: #96690a;
+      margin: 14px 0 4px;
+      padding: 12px;
+      background: var(--adm-bg);
+      border: 1px dashed var(--adm-border);
+      border-radius: 10px;
+    }
+    .acct-admin[hidden] { display: none; }
+    .acct-admin-title {
+      margin-bottom: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.4;
+      color: var(--adm-title);
+      letter-spacing: .04em;
+    }
+    .acct-admin-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 46px;
+      padding: 10px 12px;
+      background: var(--adm-link-bg);
+      border: 1px solid var(--adm-link-border);
+      border-radius: 10px;
+      color: var(--adm-link-fg);
+      font-size: 13.5px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background-color .16s ease, border-color .16s ease;
+    }
+    .acct-admin-link:hover {
+      background: var(--adm-link-hover-bg);
+      border-color: var(--adm-link-hover-border);
+    }
+    .acct-admin-link:focus-visible {
+      outline: 2px solid var(--adm-focus);
+      outline-offset: 2px;
+    }
+    .acct-admin-link-main {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .acct-admin-ico {
+      width: 18px;
+      height: 18px;
+      flex: none;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .acct-admin-tip {
+      margin-top: 8px;
+      font-size: 11.5px;
+      line-height: 1.55;
+      color: var(--adm-tip);
+    }
 </style>
   <link rel="stylesheet" href="../assets/site-nav.css?v=7">
   <style data-xsb-dark id="xsbDark">html[data-theme="dark"] body{background:linear-gradient(160deg,#2e2717 0%,#312a1b 100%);color:#e6dcd1}html[data-theme="dark"] .acct-card{background:#2f240e;border:1px solid rgba(98,82,55,0.28)}html[data-theme="dark"] .acct-title{color:#e9e0d6}html[data-theme="dark"] .acct-sub{color:#d3cbbd}html[data-theme="dark"] .acct-mode{color:#d8cfc3;border:1px solid rgba(98,82,55,0.3)}html[data-theme="dark"] .acct-input{color:#ebdfcf;background:#1c1c1c;border:1px solid rgba(98,82,55,0.35)}html[data-theme="dark"] .acct-input:focus{border-color:#6f5b2a}html[data-theme="dark"] .acct-code-btn{color:#f7e1b2;background:#2c2311;border:1px solid rgba(98,82,55,0.35)}html[data-theme="dark"] .acct-code-btn:hover{border-color:#6f5b2a;color:#f8e4bc}html[data-theme="dark"] .acct-msg{color:#d8cfc3}html[data-theme="dark"] .acct-msg.is-err{color:#f0b5a9}html[data-theme="dark"] .acct-msg.is-ok{color:#c5e6d2}html[data-theme="dark"] .acct-forgot{color:#f7e1b2}html[data-theme="dark"] .acct-forgot:hover{color:#f8e4bc}html[data-theme="dark"] .acct-note{color:#cec7b8}html[data-theme="dark"] .acct-row{color:#d3cbbd;border-bottom:1px dashed rgba(98,82,55,0.22)}html[data-theme="dark"] .acct-row b{color:#e9e0d6}html[data-theme="dark"] .acct-logout{color:#f3c0b6;border:1px solid rgba(108,51,45,0.28)}html[data-theme="dark"] .acct-rename{color:#f7e1b2;border-color:rgba(111,89,42,0.32)}html[data-theme="dark"] .acct-nickedit{border:1px dashed rgba(98,82,55,0.3)}html[data-theme="dark"] .acct-game{border:1px solid rgba(98,82,55,0.16)}html[data-theme="dark"] .acct-game-title{color:#f7e1b2}html[data-theme="dark"] .acct-back a{color:#d3cbbd}html[data-theme="dark"] .acct-back a:hover{color:#e6dcd1}</style>
 <style data-xsb-dark-manual id="xsbDarkManual">
 /* 账号页：颜色全部为字面量，主要由自动深色覆盖处理 */
+html[data-theme="dark"] .acct-admin {
+  --adm-bg: rgba(139, 110, 60, .10);
+  --adm-border: rgba(98, 82, 55, .3);
+  --adm-title: #f7e1b2;
+  --adm-link-bg: #2c2311;
+  --adm-link-border: rgba(98, 82, 55, .35);
+  --adm-link-fg: #f7e1b2;
+  --adm-link-hover-bg: #332916;
+  --adm-link-hover-border: #6f5b2a;
+  --adm-tip: #cec7b8;
+  --adm-focus: #f7e1b2;
+}
 </style>
 </head>
 <body>
@@ -268,6 +354,25 @@
         <div class="acct-row"><span>下次结账</span><b id="acctLeaderCheckin">—</b></div>
       </div>
       <div class="acct-row"><span>登录状态</span><b id="acctClaim">—</b></div>
+      <section class="acct-admin" id="acctAdminTools" hidden aria-labelledby="acctAdminTitle">
+        <h2 class="acct-admin-title" id="acctAdminTitle">管理员工具</h2>
+        <a class="acct-admin-link" id="acctAdminMonitor" href="http://127.0.0.1:8787/" target="_blank" rel="noopener" title="在新标签页打开后端资源监控">
+          <span class="acct-admin-link-main">
+            <svg class="acct-admin-ico" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="6" rx="2"></rect>
+              <rect x="3" y="14" width="18" height="6" rx="2"></rect>
+              <path d="M7 7h.01M7 17h.01"></path>
+            </svg>
+            <span>后端资源监控</span>
+          </span>
+          <svg class="acct-admin-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14 4h6v6"></path>
+            <path d="M20 4 10 14"></path>
+            <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path>
+          </svg>
+        </a>
+        <p class="acct-admin-tip" id="acctAdminTip">先在电脑上运行监控服务；手机和其他设备打不开。</p>
+      </section>
       <div class="acct-nickedit" id="acctNickEdit" hidden>
         <input type="text" id="acctNickNew" class="acct-input" placeholder="新昵称（1~12 个字）" maxlength="12" spellcheck="false">
         <div class="acct-msg" id="acctNickMsg"></div>
@@ -434,6 +539,9 @@
   var nickMsgEl = document.getElementById('acctNickMsg');
   var nickSaveEl = document.getElementById('acctNickSave');
   var renameBtn = document.getElementById('acctRenameBtn');
+  var adminToolsEl = document.getElementById('acctAdminTools');
+  var monitorLinkEl = document.getElementById('acctAdminMonitor');
+  var monitorTipEl = document.getElementById('acctAdminTip');
   var profile = null;
   var mode = 'login';
 
@@ -539,6 +647,7 @@
     [leaderCertEl, leaderBillsEl, leaderCheckinEl].forEach(function (el) {
       if (el) el.textContent = '—';
     });
+    if (adminToolsEl) adminToolsEl.hidden = true;
   }
 
   function leaderCheckinText(st) {
@@ -557,7 +666,8 @@
     postJson('/rest/v1/rpc/leader_my_stats', {})
       .then(function (res) { return res.ok ? res.json() : null; })
       .then(function (st) {
-        if (!st || !st.logged) { resetLeaderStats(); return; }
+        if (!st || !st.logged || AUTH.state() !== 'on') { resetLeaderStats(); return; }
+        if (adminToolsEl) adminToolsEl.hidden = !st.is_admin;
         if (leaderCertEl) {
           var cert = st.is_certified
             ? ('认证团长' + (st.is_admin ? '（管理员）' : ''))
@@ -736,6 +846,35 @@
     if (authViewEl) authViewEl.hidden = false;
     render();
   });
+
+  // 管理员工具：新窗口打开本机监控页，并把当前管理员登录态交给它验证。
+  // 本机页面会用这个登录态调用 leader_my_status 确认是本管理员后，才建立只属于本机的监控会话。
+  if (monitorLinkEl) {
+    monitorLinkEl.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      var target = monitorLinkEl.getAttribute('href') || '';
+      var targetOrigin = '';
+      try { targetOrigin = new URL(target, location.href).origin; } catch (e) { return; }
+      var w = window.open(target, '_blank');
+      if (!w) {
+        if (monitorTipEl) monitorTipEl.textContent = '浏览器拦住了新窗口，请允许弹窗后再点一次。';
+        return;
+      }
+      var onMsg = function (e) {
+        if (e.source !== w || e.origin !== targetOrigin) return;
+        if (!e.data || e.data.type !== 'xsb-monitor-auth-request') return;
+        var token = (AUTH && AUTH.state() === 'on') ? AUTH.token() : '';
+        try { w.postMessage({ type: 'xsb-monitor-token', token: token }, targetOrigin); } catch (err) {}
+      };
+      window.addEventListener('message', onMsg);
+      var watcher = setInterval(function () {
+        if (w.closed) {
+          clearInterval(watcher);
+          window.removeEventListener('message', onMsg);
+        }
+      }, 3000);
+    });
+  }
 
   signupFlow = (window.XSB_SIGNUP && typeof window.XSB_SIGNUP.create === 'function') ? window.XSB_SIGNUP.create({
     emailEl: emailEl, passwordEl: passEl, nicknameEl: nickEl,
