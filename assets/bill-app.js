@@ -426,6 +426,18 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.48-1d',
+    date: '2026-12-20',
+    groups: [
+      {
+        type: 'bug', title: 'Bug 修复',
+        items: [
+          '修复账单编辑页和详情页给金额打勾后，状态标签没有立刻从「可领」变成「已领」的问题：现在单勾、取消勾选和两项金额分开勾都会立即刷新（部分已领 / 已领）。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.47-1d',
     date: '2026-12-20',
     groups: [
@@ -4698,6 +4710,47 @@ function statusPill(bill) {
   return '<span class="bst-pill ' + cls + '">' + t + '</span>';
 }
 
+/* 打勾成功后，只更新这一行的金额状态标签（电脑端每项一个、手机端合并一个），不整表重绘 */
+function syncDetailPaidLabels(tr, d, m) {
+  if (!tr || !d || !m) return;
+  // 电脑端：金币 / 人民币金额格里的「可领 / 已领」标签
+  tr.querySelectorAll('.bm-amt').forEach(amt => {
+    const cell = amt.closest('td');
+    const chkTd = cell && cell.nextElementSibling;
+    const cb = chkTd && chkTd.querySelector('.bm-check[data-field]');
+    if (!cb) return;
+    const paid = cb.dataset.field === 'gold' ? !!m.gold_paid : !!m.rmb_paid;
+    const tag = amt.querySelector('.bm-amt-top .amt-tag');
+    if (!tag) return;
+    const label = paid ? '已领' : (d.status === 'pending' ? '待售' : '可领');
+    tag.className = 'amt-tag ' + (paid ? 'tag-done' : (label === '待售' ? 'tag-sell' : 'tag-claim'));
+    tag.textContent = label;
+  });
+  // 手机端：姓名格右上角的合并状态（两项金额都有但只勾一项时是「部分已领」）
+  const mTag = tr.querySelector('.bm-m-tags .amt-tag');
+  if (mTag) {
+    const hasRmb = num(d.total_rmb) > 0;
+    const goldOn = memberDisplayAmount(d, m, 'gold') > 0;
+    const rmbOn = hasRmb && memberDisplayAmount(d, m, 'rmb') > 0;
+    const amountCount = (goldOn ? 1 : 0) + (rmbOn ? 1 : 0);
+    const paidCount = (goldOn && m.gold_paid ? 1 : 0) + (rmbOn && m.rmb_paid ? 1 : 0);
+    let label = d.status === 'pending' ? '待售' : '可领';
+    let cls = label === '待售' ? 'tag-sell' : 'tag-claim';
+    if (paidCount) {
+      const allPaid = paidCount >= amountCount;
+      label = allPaid ? '已领' : '部分已领';
+      cls = allPaid ? 'tag-done' : 'tag-part';
+    }
+    mTag.className = 'amt-tag ' + cls;
+    mTag.textContent = label;
+  }
+  // 同一行有电脑 / 手机两套勾选框时，一起同步，切换窗口宽度不会看到旧状态
+  tr.querySelectorAll('.bm-check[data-mid]').forEach(cb => {
+    if (cb.dataset.field === 'gold') cb.checked = !!m.gold_paid;
+    else if (cb.dataset.field === 'rmb') cb.checked = !!m.rmb_paid;
+  });
+}
+
 /* 勾完一个人，只刷新数据条，不整表重绘 */
 function updateDetailFacts(d) {
   const bar = $('bmBar');
@@ -5548,7 +5601,8 @@ function bindDetailEvents(d) {
         if (m) { if (field === 'gold') m.gold_paid = res.gold_paid; else m.rmb_paid = res.rmb_paid; }
         d.unsettled_gold = res.unsettled_gold;
         d.unsettled_rmb = res.unsettled_rmb;
-        // 只刷新状态栏，避免整表重绘
+        // 只刷新这一行的状态标签和数据条，避免整表重绘
+        syncDetailPaidLabels(cb.closest('tr'), d, m);
         updateDetailFacts(d);
         toast(want ? '记下了：已给' : '已取消勾选');
         loadCloud(ST.query.page || 1);
@@ -8294,6 +8348,11 @@ function bindEvents() {
     paneEdit.addEventListener('change', (ev) => {
       if (isNoise(ev.target)) return;
       markDirty();
+      // 打勾后立刻重算编辑页的「可领 / 已领」标签（不用等下次改金额）
+      if (ev.target && ev.target.closest && ev.target.closest('.paid-check') &&
+          typeof calculateGeneral === 'function') {
+        calculateGeneral();
+      }
     });
     // 滑块（可领/待售、均分/奶补、交易税）和下拉、增删行都只有 click，没有 input/change
     paneEdit.addEventListener('click', (ev) => {

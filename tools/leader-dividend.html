@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="../assets/site-nav.css?v=7">
     <script defer src="../assets/auth-state.js?v=6"></script>
     <script defer src="../assets/site-nav.js?v=7"></script>
-    <script defer src="../assets/bill-app.js?v=28"></script>
+    <script defer src="../assets/bill-app.js?v=29"></script>
     <!-- 首屏预取：bill-app.js 还在下载时就把第一个要用的请求发出去，脚本下载完直接用结果。
          ?bill= 直达详情就只预取详情（不预取查询列表）；?code= 预取查码；其他情况预取默认账单列表。
          参数必须和 bill-app.js 首次调用一致（列表：默认筛选 + limit 20 + 按主机决定 include_test）；
@@ -6360,7 +6360,13 @@ html.m2-open, html.m2-open body { overflow: hidden; }
                     if (!m) return;
                     const txt = m.textContent.trim();
                     const isDash = txt === '—';
-                    const tagClass = amtTag === '待售' ? 'tag-sell' : 'tag-claim';
+                    const payTd = cell.nextElementSibling;
+                    const cb = payTd ? payTd.querySelector('.paid-check') : null;
+                    if (cb) cb.style.display = isDash ? 'none' : '';
+                    // 打过勾的金额这一项直接显示「已领」，不再等下次重算才改
+                    const paid = !!(cb && cb.checked && !isDash);
+                    const tagText = paid ? '已领' : amtTag;
+                    const tagClass = paid ? 'tag-done' : (amtTag === '待售' ? 'tag-sell' : 'tag-claim');
                     const pfEl = m.querySelector('.pay-from');
                     let pfHtml = pfEl ? pfEl.outerHTML : '';
                     let valText = m.textContent.replace(pfEl ? pfEl.textContent : '', '').trim();
@@ -6369,14 +6375,11 @@ html.m2-open, html.m2-open body { overflow: hidden; }
                         const pf = useTeam ? (p.leader ? '找团长' : '找队长') : '找团长';
                         pfHtml = `<span class="pay-from ${useTeam && !p.leader ? 'pay-member' : 'pay-leader'}">${pf}</span>`;
                     }
-                    const top = pfHtml + (amtTag ? `<span class="amt-tag ${tagClass}">${amtTag}</span>` : '');
+                    const top = pfHtml + (tagText ? `<span class="amt-tag ${tagClass}">${tagText}</span>` : '');
                     if (top) {
                         m.innerHTML = `<span class="amt-top">${top}</span><span class="amt-val">${valText || '—'}</span>`;
                         m.classList.add('amt-two-line');
                     }
-                    const payTd = cell.nextElementSibling;
-                    const cb = payTd ? payTd.querySelector('.paid-check') : null;
-                    if (cb) cb.style.display = isDash ? 'none' : '';
                 });
                 // 成员列：统一重建（前缀固定宽度 + 胶囊列），保证各行胶囊对齐
                 p.tr.classList.toggle('chief-row', !!p.chief);
