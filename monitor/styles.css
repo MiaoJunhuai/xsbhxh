@@ -568,6 +568,8 @@ body.auth-locked { padding-bottom: 0; }
 .trend-error > .icon { width: 18px; height: 18px; flex: 0 0 auto; color: var(--warn); }
 .trend-error-text { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 .trend-error .btn { flex: 0 0 auto; }
+.trend-source { padding: 10px 12px; border: 1px solid var(--warn); border-radius: 10px; background: var(--warn-soft); color: var(--text); font-size: 12.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.trend-source[hidden] { display: none; }
 .trend-chart { width: 100%; min-height: 220px; }
 .trend-chart[hidden] { display: none; }
 .trend-svg { display: block; width: 100%; height: auto; overflow: visible; }

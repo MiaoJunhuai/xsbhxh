@@ -445,7 +445,7 @@
     return { key: def.key, meter: def.meter, label: def.label, unit: def.unit, aggregation: aggregation, variants: variants };
   }
 
-  async function fetchTrendsOnline(token) {
+  async function fetchOfficialTrendsOnline(token) {
     if (isOrgCacheFor(token) && orgCache.blockedUntil > Date.now() && orgCache.blockedError) {
       throw orgCache.blockedError;
     }
@@ -477,6 +477,76 @@
         orgCache.blockedError = e;
       }
       throw e;
+    }
+  }
+
+  var SELF_TREND_METRICS = [
+    { key: 'db', field: 'dbBytes', label: '数据库存储', unit: 'byte', limit: LIMITS.databaseBytes },
+    { key: 'storage', field: 'storageBytes', label: '文件存储', unit: 'byte', limit: LIMITS.fileStorageBytes },
+    { key: 'mau', field: 'mau', label: '月活用户', unit: 'user', limit: LIMITS.mau }
+  ];
+
+  // 官方组织用量失败时用本站自记录快照拼成同样的日 / 周结构。
+  // 自记录只覆盖数据库、文件存储和月活近似值；出站流量没有自记录，不能补一个估算值。
+  function buildSelfTrends(history, officialError) {
+    var rawRows = history && Array.isArray(history.rows) ? history.rows.slice() : [];
+    var rows = rawRows.filter(function (r) {
+      return r && /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || ''));
+    }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+    if (!rows.length) return null;
+
+    var metrics = {};
+    SELF_TREND_METRICS.forEach(function (def) {
+      var daily = rows.map(function (r) { return { date: String(r.date), value: num(r[def.field]) }; });
+      metrics[def.key] = {
+        key: def.key,
+        meter: 'self_recorded',
+        label: def.label,
+        unit: def.unit,
+        aggregation: 'last',
+        daily: daily,
+        weekly: groupUtcWeeks(daily, 'last'),
+        summary: daily.length ? daily[daily.length - 1].value : null,
+        limit: def.limit
+      };
+    });
+
+    var firstDate = rows[0].date;
+    var lastDate = rows[rows.length - 1].date;
+    var endDate = new Date(lastDate + 'T00:00:00Z');
+    endDate.setUTCDate(endDate.getUTCDate() + 1);
+    return {
+      configured: true,
+      ok: true,
+      source: 'self-recorded',
+      sourceLabel: '自记录快照',
+      error: null,
+      officialError: friendlyTrendError(officialError),
+      org: officialError && officialError.orgSlug ? { slug: officialError.orgSlug, name: '' } : null,
+      window: { start: firstDate + 'T00:00:00Z', end: endDate.toISOString(), days: rows.length },
+      metrics: metrics,
+      selfRecorded: { days: rows.length, firstDate: firstDate, lastDate: lastDate },
+      generatedAt: new Date().toISOString()
+    };
+  }
+
+  async function fetchSelfTrendsOnline(token, officialError) {
+    var history;
+    try {
+      history = await rpc('monitor_metric_history', {}, token);
+    } catch (e) {
+      return null;
+    }
+    return buildSelfTrends(history, officialError);
+  }
+
+  async function fetchTrendsOnline(token) {
+    try {
+      return await fetchOfficialTrendsOnline(token);
+    } catch (officialError) {
+      var fallback = await fetchSelfTrendsOnline(token, officialError);
+      if (fallback) return fallback;
+      throw officialError;
     }
   }
 
@@ -582,6 +652,7 @@
   window.XSB_MONITOR_ONLINE_API = {
     parseApiCounts: parseApiCounts,
     normalizeTrendMeter: normalizeTrendMeter,
+    buildSelfTrends: buildSelfTrends,
     groupUtcWeeks: groupUtcWeeks,
     getTrendWindow: getTrendWindow,
     friendlyMgmtError: friendlyMgmtError,

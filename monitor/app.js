@@ -21,7 +21,7 @@
     db: '数据库存储：账单、账号、游戏记录等数据加起来占用的空间。\n免费额度 500 MB，剩余 = 500 MB − 已用。',
     storage: '文件存储：上传的图片、附件等文件占用的空间。\n免费额度 1 GB；“个文件”是已上传的文件数量。',
     mau: '月活用户：最近 30 天内登录或注册过的账号数量，不是同时在线人数。\n这里按登录 / 注册时间近似统计；免费额度 50,000 人。',
-    egress: '出站流量：后端发给访客的数据总量，每月免费 5 GB（缓存出站另 5 GB）。\n管理 API 可用时会显示最近 30 天的未缓存 / 缓存用量；准确账单月数字以官方控制台为准。\n如果卡片显示「官方接口暂未开放」，是 Supabase 的 Alpha 用量接口还没对你的组织开放，不是 Token 权限问题；接口请求数据不受影响。',
+    egress: '出站流量：后端发给访客的数据总量，每月免费 5 GB（缓存出站另 5 GB）。\n管理 API 可用时会显示最近 30 天的未缓存 / 缓存用量；准确账单月数字以官方控制台为准。\n如果卡片显示「官方接口暂未开放」，是 Supabase 的 Alpha 用量接口还没对你的组织开放，不是 Token 权限问题；接口请求数据不受影响。\n官方接口不可用时，数据库、文件存储、月活会显示本站每天自记录的快照（不是官方账单口径）；出站流量没有自记录，仍显示暂不可用。',
     schema: '数据库里的数据按用途分类（称为 schema）。\n“系统开销”是数据库自身运行需要的空间，不是业务数据。',
     tables: '表是存同一类数据的表格，行数就是记录条数（带 ≈ 的是估算值）。\n占用大小包含索引。表名是程序里的名字，这里只读，不会修改任何东西。',
     runtime: '登录用户 = 注册账号总数；近 30 天活跃 ≈ 月活，两者算法略有不同。\n活跃连接是此刻数据库正在处理的连接数，不是用户数；“已运行”是数据库服务连续运行了多久。',
@@ -723,11 +723,12 @@
     } else {
       if (limitEl) {
         limitEl.removeAttribute('title');
-        if (trends && trends.configured && trends.error) {
-          if (trends.error.code === 'usage-endpoint-unavailable') {
+        var cardErr = trends && (trends.officialError || trends.error);
+        if (trends && trends.configured && cardErr) {
+          if (cardErr.code === 'usage-endpoint-unavailable') {
             limitEl.textContent = '官方接口暂未开放';
             limitEl.title = 'Supabase 的组织用量接口（Alpha）当前还没有对你的组织开放；接口请求数据可以正常使用。';
-          } else if (trends.error.status === 403) {
+          } else if (cardErr.status === 403) {
             limitEl.textContent = '需要组织级 Token';
           } else {
             limitEl.textContent = '用量读取失败';
@@ -810,6 +811,39 @@
       err.appendChild(btn);
     }
     err.hidden = false;
+  }
+
+  function setTrendSource(text) {
+    var node = document.getElementById('trendSource');
+    if (!node) return;
+    if (text) {
+      node.textContent = text;
+      node.hidden = false;
+    } else {
+      node.hidden = true;
+      node.textContent = '';
+    }
+  }
+
+  function selfTrendSourceText(trends, key) {
+    var why = trends && trends.officialError && trends.officialError.code === 'usage-endpoint-unavailable'
+      ? '官方组织用量接口暂未开放'
+      : '官方用量接口当前不可用';
+    if (key === 'egress') {
+      return '数据来源：自记录快照（不包含出站流量）。' + why + '，恢复后会自动切回官方用量。';
+    }
+    var info = trends && trends.selfRecorded;
+    var since = info && info.firstDate
+      ? '从 ' + info.firstDate + ' 开始，已有 ' + info.days + ' 天'
+      : '每天 UTC 00:05 自动采集';
+    return '数据来源：自记录快照（' + since + '，每天 UTC 00:05 自动采集）。' + why + '，以下不是 Supabase 官方账单口径；恢复后自动切回官方用量。';
+  }
+
+  function selfTrendNoteText(mode) {
+    var parts = ['自记录快照：每天 UTC 00:05 左右记录一次，按 UTC 日期展示。'];
+    if (mode === 'weekly') parts.push('按周取当周最后一个记录值，首尾不足 7 天会标 *。');
+    parts.push('数据来自本站自己的数据库、文件存储和账号统计，不是 Supabase 官方账单口径；官方用量接口恢复后会自动切回官方数据。');
+    return parts.join('');
   }
 
   function drawTrendChart(chartEl, series, mode, unit, label) {
@@ -948,6 +982,7 @@
     var sub = document.getElementById('trendSub');
     var label = metric && metric.label ? metric.label : fb.label;
     if (title) title.textContent = label + ' · 最近 30 天';
+    setTrendSource('');
     var consoleLink = document.getElementById('trendConsole');
     if (consoleLink) {
       var org = trends && trends.org && trends.org.slug ? trends.org.slug : '';
@@ -971,6 +1006,15 @@
       if (sub) sub.textContent = '最近 30 天';
       setTrendError(trends.error.message || '读取官方用量失败。', false);
       return;
+    }
+    var isSelf = trends.source === 'self-recorded';
+    if (isSelf) {
+      setTrendSource(selfTrendSourceText(trends, key));
+      if (key === 'egress' || !metric) {
+        if (sub) sub.textContent = '最近 30 天';
+        setTrendError('官方组织用量接口当前不可用；自记录快照不包含出站流量，出站流量仍无法统计。接口请求数据仍可正常使用。', false);
+        return;
+      }
     }
     if (!metric) {
       if (sub) sub.textContent = '最近 30 天';
@@ -997,7 +1041,7 @@
     }
 
     var range = fmtTrendRange(trends.window);
-    if (sub) sub.textContent = (range ? range + ' · ' : '') + trendLimitText(key, metric) + ' · 官方用量';
+    if (sub) sub.textContent = (range ? range + ' · ' : '') + (isSelf ? '自记录快照' : trendLimitText(key, metric) + ' · 官方用量');
     var err = document.getElementById('trendError');
     if (err) { err.hidden = true; clearNode(err); }
     var modes = document.getElementById('trendModes');
@@ -1024,9 +1068,9 @@
     var note = document.getElementById('trendNote');
     if (note) {
       note.hidden = false;
-      note.textContent = trendNoteText(key, metric, modeKey);
+      note.textContent = isSelf ? selfTrendNoteText(modeKey) : trendNoteText(key, metric, modeKey);
     }
-    drawTrendChart(chart, series, modeKey, metric.unit, label);
+    drawTrendChart(chart, series, modeKey, metric.unit, isSelf ? label + '（自记录快照）' : label);
   }
 
   function openTrend(key, trigger) {
