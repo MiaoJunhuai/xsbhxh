@@ -426,6 +426,19 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.52-1d',
+    date: '2026-12-21',
+    groups: [
+      {
+        type: 'feature', title: '新功能',
+        items: [
+          '「后端资源监控」改为线上版：管理员在账号设置页点击后直接打开线上监控，不再需要运行本机 Node 服务；数据库、文件、月活、运行状态和接口请求数仍可查看。',
+          '管理 API Token 改存 Supabase Vault，监控数据通过仅管理员可用的 RPC 返回；出站流量和最近 30 天趋势仍等待 Supabase 的 Alpha 用量接口开放。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.51-1d',
     date: '2026-12-21',
     groups: [

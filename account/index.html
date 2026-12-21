@@ -356,7 +356,7 @@ html[data-theme="dark"] .acct-admin {
       <div class="acct-row"><span>登录状态</span><b id="acctClaim">—</b></div>
       <section class="acct-admin" id="acctAdminTools" hidden aria-labelledby="acctAdminTitle">
         <h2 class="acct-admin-title" id="acctAdminTitle">管理员工具</h2>
-        <a class="acct-admin-link" id="acctAdminMonitor" href="http://127.0.0.1:8787/" target="_blank" rel="noopener" title="在新标签页打开后端资源监控">
+        <a class="acct-admin-link" id="acctAdminMonitor" href="../monitor/" target="_blank" rel="noopener" title="在新标签页打开在线后端资源监控">
           <span class="acct-admin-link-main">
             <svg class="acct-admin-ico" viewBox="0 0 24 24" aria-hidden="true">
               <rect x="3" y="4" width="18" height="6" rx="2"></rect>
@@ -371,7 +371,7 @@ html[data-theme="dark"] .acct-admin {
             <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path>
           </svg>
         </a>
-        <p class="acct-admin-tip" id="acctAdminTip">先在电脑上运行监控服务；手机和其他设备打不开。</p>
+        <p class="acct-admin-tip" id="acctAdminTip">登录网站即可查看，随时随地打开，不再依赖本机服务。</p>
       </section>
       <div class="acct-nickedit" id="acctNickEdit" hidden>
         <input type="text" id="acctNickNew" class="acct-input" placeholder="新昵称（1~12 个字）" maxlength="12" spellcheck="false">
@@ -540,8 +540,6 @@ html[data-theme="dark"] .acct-admin {
   var nickSaveEl = document.getElementById('acctNickSave');
   var renameBtn = document.getElementById('acctRenameBtn');
   var adminToolsEl = document.getElementById('acctAdminTools');
-  var monitorLinkEl = document.getElementById('acctAdminMonitor');
-  var monitorTipEl = document.getElementById('acctAdminTip');
   var profile = null;
   var mode = 'login';
 
@@ -846,35 +844,6 @@ html[data-theme="dark"] .acct-admin {
     if (authViewEl) authViewEl.hidden = false;
     render();
   });
-
-  // 管理员工具：新窗口打开本机监控页，并把当前管理员登录态交给它验证。
-  // 本机页面会用这个登录态调用 leader_my_status 确认是本管理员后，才建立只属于本机的监控会话。
-  if (monitorLinkEl) {
-    monitorLinkEl.addEventListener('click', function (ev) {
-      ev.preventDefault();
-      var target = monitorLinkEl.getAttribute('href') || '';
-      var targetOrigin = '';
-      try { targetOrigin = new URL(target, location.href).origin; } catch (e) { return; }
-      var w = window.open(target, '_blank');
-      if (!w) {
-        if (monitorTipEl) monitorTipEl.textContent = '浏览器拦住了新窗口，请允许弹窗后再点一次。';
-        return;
-      }
-      var onMsg = function (e) {
-        if (e.source !== w || e.origin !== targetOrigin) return;
-        if (!e.data || e.data.type !== 'xsb-monitor-auth-request') return;
-        var token = (AUTH && AUTH.state() === 'on') ? AUTH.token() : '';
-        try { w.postMessage({ type: 'xsb-monitor-token', token: token }, targetOrigin); } catch (err) {}
-      };
-      window.addEventListener('message', onMsg);
-      var watcher = setInterval(function () {
-        if (w.closed) {
-          clearInterval(watcher);
-          window.removeEventListener('message', onMsg);
-        }
-      }, 3000);
-    });
-  }
 
   signupFlow = (window.XSB_SIGNUP && typeof window.XSB_SIGNUP.create === 'function') ? window.XSB_SIGNUP.create({
     emailEl: emailEl, passwordEl: passEl, nicknameEl: nickEl,
