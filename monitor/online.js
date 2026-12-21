@@ -26,6 +26,16 @@
     { key: 'mau', meter: 'monthly_active_users', label: '月活用户', unit: 'user' },
     { key: 'egress', meter: 'egress', label: '出站流量', unit: 'byte' }
   ];
+  // 出站粗估的校准均值：用户提供的官方账期页面显示 2026-11-24 至 2026-12-24 账期
+  // 到 2026-12-21 已用 Egress 0.073 GB（约 28 天）；与官方最近 7 天完整日请求量反推，
+  // 每请求约 1.2 KB。它不是官方 Egress 计量，界面必须标「粗估（非官方）」。
+  var EGRESS_EST = Object.freeze({
+    bytesPerRequest: 1200,
+    basis: '2026-12-21 官方账期 Egress 0.073 GB（账期 2026-11-24 至 2026-12-24，已过约 28 天）',
+    shortBasis: '按 2026-12-21 官方账期 Egress 0.073 GB 反推'
+  });
+  var API_COUNT_RECORD_INTERVAL_MS = 5 * 60 * 1000;
+  var lastApiCountRecordAt = 0;
   var nativeFetch = window.fetch.bind(window);
   // 仅内存：解析出的组织 + “接口暂未开放”冷却，避免每 60 秒重复打 4 个已知 403 的接口。
   var orgCache = {
@@ -258,7 +268,32 @@
       var raw = json.error.message || json.error;
       throw errFromMessage(redact(typeof raw === 'string' ? raw : '管理 API 返回错误'), 500);
     }
-    return parseApiCounts(json || {});
+    var parsed = parseApiCounts(json || {});
+    await recordApiCountsOnline(token, parsed);
+    return parsed;
+  }
+
+  // 每次实际写历史前至少相隔 5 分钟；失败的记录会在下次刷新时重试。
+  async function recordApiCountsOnline(token, parsed) {
+    if (!parsed || !Array.isArray(parsed.points) || !parsed.points.length) return;
+    var now = Date.now();
+    if (now - lastApiCountRecordAt < API_COUNT_RECORD_INTERVAL_MS) return;
+    lastApiCountRecordAt = now;
+    var points = parsed.points.map(function (p) {
+      return {
+        date: String(p.t || '').slice(0, 10),
+        rest: Math.round(num(p.rest)),
+        auth: Math.round(num(p.auth)),
+        storage: Math.round(num(p.storage)),
+        realtime: Math.round(num(p.realtime))
+      };
+    }).filter(function (p) { return /^\d{4}-\d{2}-\d{2}$/.test(p.date); });
+    if (!points.length) return;
+    try {
+      await rpc('monitor_record_api_counts', { p_points: points }, token);
+    } catch (e) {
+      // 历史写入失败不能拖垮监控主页面；保留上次尝试时间，5 分钟后重试。
+    }
   }
 
   function parseApiCounts(json) {
@@ -487,7 +522,7 @@
   ];
 
   // 官方组织用量失败时用本站自记录快照拼成同样的日 / 周结构。
-  // 自记录只覆盖数据库、文件存储和月活近似值；出站流量没有自记录，不能补一个估算值。
+  // 自记录只覆盖数据库、文件存储和月活近似值；出站流量用官方请求数单独粗估（见下）。
   function buildSelfTrends(history, officialError) {
     var rawRows = history && Array.isArray(history.rows) ? history.rows.slice() : [];
     var rows = rawRows.filter(function (r) {
@@ -530,14 +565,79 @@
     };
   }
 
+  // 出站粗估：官方 usage.api-counts 的每日请求数 × 校准均值（约 1.2 KB/次）。
+  // 这是“平均校准”的粗估，不是官方 Egress 字节计量；误差可能数倍，只能看趋势和数量级。
+  function buildEstimatedEgress(apiHistory, officialError) {
+    var rawRows = apiHistory && Array.isArray(apiHistory.rows) ? apiHistory.rows.slice() : [];
+    var rows = rawRows.filter(function (r) {
+      return r && /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || ''));
+    }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+    if (!rows.length) return null;
+
+    var daily = [];
+    var requestDaily = [];
+    var totalRequests = 0;
+    rows.forEach(function (r) {
+      var total = num(r.rest) + num(r.auth) + num(r.storage) + num(r.realtime);
+      totalRequests += total;
+      daily.push({ date: String(r.date), value: Math.round(total * EGRESS_EST.bytesPerRequest) });
+      requestDaily.push({ date: String(r.date), value: total });
+    });
+    var totalBytes = daily.reduce(function (sum, p) { return sum + p.value; }, 0);
+    var weekly = groupUtcWeeks(daily, 'sum');
+    var requestWeekly = groupUtcWeeks(requestDaily, 'sum');
+    var firstDate = rows[0].date;
+    var lastDate = rows[rows.length - 1].date;
+    var endDate = new Date(lastDate + 'T00:00:00Z');
+    endDate.setUTCDate(endDate.getUTCDate() + 1);
+    var variant = { id: 'uncached', label: '粗估出站', daily: daily, weekly: weekly, total: totalBytes, limit: LIMITS.egressBytes };
+    return {
+      key: 'egress',
+      meter: 'estimated_from_api_counts',
+      label: '出站流量',
+      unit: 'byte',
+      aggregation: 'sum',
+      estimated: true,
+      selfSourceLabel: '粗估（非官方）',
+      daily: daily,
+      weekly: weekly,
+      summary: daily[daily.length - 1].value,
+      limit: LIMITS.egressBytes,
+      variants: { uncached: variant },
+      estimate: {
+        bytesPerRequest: EGRESS_EST.bytesPerRequest,
+        basis: EGRESS_EST.basis,
+        shortBasis: EGRESS_EST.shortBasis,
+        days: rows.length,
+        firstDate: firstDate,
+        lastDate: lastDate,
+        totalRequests: totalRequests,
+        requests: { daily: requestDaily, weekly: requestWeekly }
+      },
+      window: { start: firstDate + 'T00:00:00Z', end: endDate.toISOString(), days: rows.length }
+    };
+  }
+
   async function fetchSelfTrendsOnline(token, officialError) {
-    var history;
-    try {
-      history = await rpc('monitor_metric_history', {}, token);
-    } catch (e) {
-      return null;
+    var settled = await Promise.allSettled([
+      rpc('monitor_metric_history', {}, token),
+      rpc('monitor_api_count_history', {}, token)
+    ]);
+    var base = settled[0].status === 'fulfilled' ? buildSelfTrends(settled[0].value, officialError) : null;
+    var egress = settled[1].status === 'fulfilled' ? buildEstimatedEgress(settled[1].value, officialError) : null;
+    if (base) {
+      if (egress) base.metrics.egress = egress;
+      return base;
     }
-    return buildSelfTrends(history, officialError);
+    if (!egress) return null;
+    return {
+      configured: true, ok: true, source: 'self-recorded', sourceLabel: '自记录快照',
+      error: null, officialError: friendlyTrendError(officialError),
+      org: officialError && officialError.orgSlug ? { slug: officialError.orgSlug, name: '' } : null,
+      window: egress.window, metrics: { egress: egress },
+      selfRecorded: { days: 0, firstDate: null, lastDate: null },
+      generatedAt: new Date().toISOString()
+    };
   }
 
   async function fetchTrendsOnline(token) {
@@ -653,6 +753,8 @@
     parseApiCounts: parseApiCounts,
     normalizeTrendMeter: normalizeTrendMeter,
     buildSelfTrends: buildSelfTrends,
+    buildEstimatedEgress: buildEstimatedEgress,
+    EGRESS_EST: EGRESS_EST,
     groupUtcWeeks: groupUtcWeeks,
     getTrendWindow: getTrendWindow,
     friendlyMgmtError: friendlyMgmtError,

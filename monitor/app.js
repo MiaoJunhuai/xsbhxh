@@ -21,7 +21,7 @@
     db: '数据库存储：账单、账号、游戏记录等数据加起来占用的空间。\n免费额度 500 MB，剩余 = 500 MB − 已用。',
     storage: '文件存储：上传的图片、附件等文件占用的空间。\n免费额度 1 GB；“个文件”是已上传的文件数量。',
     mau: '月活用户：最近 30 天内登录或注册过的账号数量，不是同时在线人数。\n这里按登录 / 注册时间近似统计；免费额度 50,000 人。',
-    egress: '出站流量：后端发给访客的数据总量，每月免费 5 GB（缓存出站另 5 GB）。\n管理 API 可用时会显示最近 30 天的未缓存 / 缓存用量；准确账单月数字以官方控制台为准。\n如果卡片显示「官方接口暂未开放」，是 Supabase 的 Alpha 用量接口还没对你的组织开放，不是 Token 权限问题；接口请求数据不受影响。\n官方接口不可用时，数据库、文件存储、月活会显示本站每天自记录的快照（不是官方账单口径）；出站流量没有自记录，仍显示暂不可用。',
+    egress: '出站流量：后端发给访客的数据总量，每月免费 5 GB（缓存出站另 5 GB）。\n官方组织用量接口暂未开放时，出站流量会用「官方请求次数 × 约 1.2 KB/次」给出粗估——均值按 2026-12-21 官方账期 Egress 0.073 GB（账期 11/24–12/24）反推，不是官方 Egress 计量；单次响应大小变化会让误差可能达到数倍。\n趋势图中的虚线是同期官方请求次数（右轴，次），仅作参考。\n粗估只适合看趋势和数量级，不能用于判断 5 GB 限额或账单；官方接口恢复后自动切回官方用量。数据库、文件存储、月活另有本站每天的自记录快照。',
     schema: '数据库里的数据按用途分类（称为 schema）。\n“系统开销”是数据库自身运行需要的空间，不是业务数据。',
     tables: '表是存同一类数据的表格，行数就是记录条数（带 ≈ 的是估算值）。\n占用大小包含索引。表名是程序里的名字，这里只读，不会修改任何东西。',
     runtime: '登录用户 = 注册账号总数；近 30 天活跃 ≈ 月活，两者算法略有不同。\n活跃连接是此刻数据库正在处理的连接数，不是用户数；“已运行”是数据库服务连续运行了多久。',
@@ -692,6 +692,10 @@
     var ca = metric && metric.variants ? metric.variants.cached : null;
     var used = un && un.total != null ? Number(un.total) : null;
     var cached = ca && ca.total != null ? Number(ca.total) : null;
+    var estimated = !!(metric && metric.estimated);
+    var usedEl = document.getElementById('egressUsed');
+    var pctEl = document.getElementById('egressPct');
+    var leftEl = document.getElementById('egressLeft');
     renderQuota({
       kpiId: 'kpiEgress',
       wrapId: 'egressBarWrap',
@@ -708,17 +712,38 @@
     var limitEl = document.getElementById('egressLimit');
     var cachedEl = document.getElementById('egressCached');
     if (used != null) {
-      if (limitEl) {
-        limitEl.textContent = '近 30 天 / ' + fmtBytes(limit) + ' 月额度';
-        limitEl.removeAttribute('title');
-      }
-      if (wrap) {
-        wrap.classList.remove('bar-empty');
-        wrap.setAttribute('aria-valuetext', fmtBytes(used) + ' / ' + fmtBytes(limit) + '（近 30 天未缓存）');
-      }
-      if (cachedEl) {
-        cachedEl.textContent = cached != null ? '缓存 ' + fmtBytes(cached) : '';
-        cachedEl.title = '最近 30 天缓存出站（另计 5 GB/月）';
+      if (estimated) {
+        var est = metric.estimate || {};
+        if (limitEl) {
+          limitEl.textContent = '粗估 ' + (est.days || 0) + ' 天 / ' + fmtBytes(limit) + ' 月额度';
+          limitEl.title = '出站粗估：官方请求次数 × 约 1.2 KB/次；非官方 Egress 计量，误差可能数倍，只适合看趋势和数量级，不能用于限额或账单判断。';
+        }
+        if (usedEl) usedEl.textContent = '≈ ' + fmtBytes(used);
+        if (pctEl) pctEl.textContent = '粗估';
+        if (leftEl) leftEl.textContent = '—';
+        var kpiEl = document.getElementById('kpiEgress');
+        if (kpiEl) kpiEl.removeAttribute('data-tone');
+        if (wrap) {
+          wrap.classList.remove('bar-empty');
+          wrap.setAttribute('aria-valuetext', '粗估约 ' + fmtBytes(used) + '（已记录 ' + (est.days || 0) + ' 天，非官方 Egress）');
+        }
+        if (cachedEl) {
+          cachedEl.textContent = '非官方估算';
+          cachedEl.title = '按官方请求次数 × 约 1.2 KB/次；非官方 Egress 计量，误差可能数倍。';
+        }
+      } else {
+        if (limitEl) {
+          limitEl.textContent = '近 30 天 / ' + fmtBytes(limit) + ' 月额度';
+          limitEl.removeAttribute('title');
+        }
+        if (wrap) {
+          wrap.classList.remove('bar-empty');
+          wrap.setAttribute('aria-valuetext', fmtBytes(used) + ' / ' + fmtBytes(limit) + '（近 30 天未缓存）');
+        }
+        if (cachedEl) {
+          cachedEl.textContent = cached != null ? '缓存 ' + fmtBytes(cached) : '';
+          cachedEl.title = '最近 30 天缓存出站（另计 5 GB/月）';
+        }
       }
     } else {
       if (limitEl) {
@@ -830,6 +855,12 @@
       ? '官方组织用量接口暂未开放'
       : '官方用量接口当前不可用';
     if (key === 'egress') {
+      var egress = trends && trends.metrics ? trends.metrics.egress : null;
+      if (egress && egress.estimated) {
+        var est = egress.estimate || {};
+        var per = est.bytesPerRequest ? (est.bytesPerRequest / 1024).toFixed(1) + ' KB/次' : '约 1.2 KB/次';
+        return '数据来源：出站粗估（官方请求次数 × ' + per + '；已有 ' + (est.days || 0) + ' 天；' + (est.shortBasis || '按 2026-12-21 官方账期 Egress 0.073 GB 反推') + '）。非官方计量，误差可能数倍，只适合看趋势和数量级；' + why + '，恢复后自动切回官方用量。';
+      }
       return '数据来源：自记录快照（不包含出站流量）。' + why + '，恢复后会自动切回官方用量。';
     }
     var info = trends && trends.selfRecorded;
@@ -846,6 +877,17 @@
     return parts.join('');
   }
 
+  function egressEstimateNoteText(metric, mode) {
+    var est = metric && metric.estimate ? metric.estimate : {};
+    var per = est.bytesPerRequest ? (est.bytesPerRequest / 1024).toFixed(1) + ' KB/次' : '约 1.2 KB/次';
+    var parts = ['出站粗估 = 官方 usage.api-counts 每日请求次数 × ' + per + '；校准依据：' + (est.basis || '官方账期 Egress 0.073 GB') + ' 与近 7 天完整日请求量反推并取整。'];
+    parts.push('图中虚线是同期官方请求次数（右轴，次），仅作参考。');
+    if (mode === 'weekly') parts.push('按周：每周为当周请求数换算后的合计，首尾不足 7 天会标 *。');
+    parts.push('不是 Supabase 官方 Egress 计量，单次响应大小变化会让误差可能达到数倍；只适合看趋势和数量级，不能用于 5 GB 限额或账单判断。');
+    parts.push('已记录 ' + (est.days || 0) + ' 天（' + (est.firstDate || '—') + ' 至 ' + (est.lastDate || '—') + '）；今天的数据可能尚未完整，之后每次打开监控页会补充官方最近 7 天请求数。');
+    return parts.join('');
+  }
+
   function drawTrendChart(chartEl, series, mode, unit, label) {
     clearNode(chartEl);
     var width = Math.floor(chartEl.clientWidth || 640);
@@ -853,38 +895,45 @@
     var narrow = width < 420;
     var height = narrow ? 232 : 268;
     var mLeft = narrow ? 47 : 56;
-    var mRight = 12;
     var mTop = 12;
     var mBottom = 30;
-    var plotW = Math.max(40, width - mLeft - mRight);
-    var plotH = Math.max(40, height - mTop - mBottom);
 
     var normalized = series.map(function (s) {
+      var su = s.unit || unit;
+      var isRight = s.axis === 'right';
       return {
         name: s.name,
         color: s.color,
         dash: s.dash || '',
+        right: isRight,
+        unit: su,
         points: (s.points || []).map(function (p) {
           var d = p.date || p.start || '';
           var value = Number(p.value);
           if (!isFinite(value)) value = 0;
           var title;
           if (mode === 'weekly') {
-            title = (p.start || '') + '–' + (p.end || '') + '（' + (p.days || 0) + '天' + (p.partial ? '，不足一周' : '') + '）：' + fmtTrendValue(value, unit);
+            title = (p.start || '') + '–' + (p.end || '') + '（' + (p.days || 0) + '天' + (p.partial ? '，不足一周' : '') + '）：' + fmtTrendValue(value, su);
           } else {
-            title = (p.date || '') + '：' + fmtTrendValue(value, unit);
+            title = (p.date || '') + '：' + fmtTrendValue(value, su);
           }
           return { date: d, value: value, title: title, partial: !!p.partial };
         }).filter(function (p) { return !!p.date; }).sort(function (a, b) { return a.date.localeCompare(b.date); })
       };
     });
+    var hasRight = normalized.some(function (s) { return s.right && s.points.length; });
+    var mRight = hasRight ? (narrow ? 47 : 56) : 12;
+    var plotW = Math.max(40, width - mLeft - mRight);
+    var plotH = Math.max(40, height - mTop - mBottom);
 
     var dateSet = {};
-    var maxValue = 0;
+    var maxLeft = 0;
+    var maxRight = 0;
     normalized.forEach(function (s) {
       s.points.forEach(function (p) {
         dateSet[p.date] = true;
-        if (p.value > maxValue) maxValue = p.value;
+        if (s.right) { if (p.value > maxRight) maxRight = p.value; }
+        else if (p.value > maxLeft) maxLeft = p.value;
       });
     });
     var dates = Object.keys(dateSet).sort();
@@ -893,10 +942,14 @@
       chartEl.textContent = '这个指标最近 30 天没有数据。';
       return;
     }
-    var tickStep = trendTickStep(maxValue, unit);
+    var tickStep = trendTickStep(maxLeft, unit);
     var yMax = tickStep * 4;
+    var rightStep = hasRight ? trendTickStep(maxRight, 'user') : 1;
+    var rightYMax = rightStep * 4;
     var xAt = function (i) { return n === 1 ? mLeft + plotW / 2 : mLeft + (i / (n - 1)) * plotW; };
-    var yAt = function (value) { return mTop + plotH - (value / yMax) * plotH; };
+    var yAtLeft = function (value) { return mTop + plotH - (value / yMax) * plotH; };
+    var yAtRight = function (value) { return mTop + plotH - (value / rightYMax) * plotH; };
+    var yOf = function (s, value) { return s.right ? yAtRight(value) : yAtLeft(value); };
     var dateIndex = {};
     dates.forEach(function (d, i) { dateIndex[d] = i; });
 
@@ -909,11 +962,19 @@
     });
 
     for (var t = 0; t <= 4; t++) {
-      var yy = yAt(tickStep * t);
+      var yy = yAtLeft(tickStep * t);
       svg.appendChild(svgNode('line', { x1: mLeft, x2: mLeft + plotW, y1: yy, y2: yy, class: 'trend-grid' }));
       var tick = svgNode('text', { x: mLeft - 8, y: yy + 3, class: 'trend-axis', 'text-anchor': 'end' });
       tick.textContent = fmtTrendValue(tickStep * t, unit);
       svg.appendChild(tick);
+      if (hasRight) {
+        var rt = svgNode('text', {
+          x: mLeft + plotW + 8, y: yAtRight(rightStep * t) + 3,
+          class: 'trend-axis trend-axis-right', 'text-anchor': 'start'
+        });
+        rt.textContent = fmtTrendValue(rightStep * t, 'user');
+        svg.appendChild(rt);
+      }
     }
 
     var partialByDate = {};
@@ -934,7 +995,7 @@
     normalized.forEach(function (s) {
       if (!s.points.length) return;
       var d = s.points.map(function (p) {
-        return xAt(dateIndex[p.date]) + ' ' + yAt(p.value);
+        return xAt(dateIndex[p.date]) + ' ' + yOf(s, p.value);
       });
       var path = svgNode('path', {
         d: 'M' + d.join(' L'),
@@ -949,7 +1010,7 @@
         if (idx == null) return;
         var dot = svgNode('circle', {
           cx: xAt(idx),
-          cy: yAt(p.value),
+          cy: yOf(s, p.value),
           r: normalized.length > 1 ? (n <= 7 ? 2.8 : 2.1) : (n <= 7 ? 3.2 : 2.4),
           class: 'trend-dot'
         });
@@ -964,7 +1025,7 @@
 
     var summary = normalized.filter(function (s) { return s.points.length; }).map(function (s) {
       var vals = s.points.map(function (p) { return p.value; });
-      return s.name + '：最新 ' + fmtTrendValue(vals[vals.length - 1], unit) + '，最高 ' + fmtTrendValue(Math.max.apply(null, vals), unit);
+      return s.name + '：最新 ' + fmtTrendValue(vals[vals.length - 1], s.unit) + '，最高 ' + fmtTrendValue(Math.max.apply(null, vals), s.unit);
     }).join('；');
     chartEl.setAttribute('aria-label', label + '最近 30 天' + (mode === 'weekly' ? '按周' : '按日') + '趋势图。' + summary);
     chartEl.appendChild(svg);
@@ -1010,9 +1071,10 @@
     var isSelf = trends.source === 'self-recorded';
     if (isSelf) {
       setTrendSource(selfTrendSourceText(trends, key));
-      if (key === 'egress' || !metric) {
+      if (!metric) {
         if (sub) sub.textContent = '最近 30 天';
-        setTrendError('官方组织用量接口当前不可用；自记录快照不包含出站流量，出站流量仍无法统计。接口请求数据仍可正常使用。', false);
+        if (key === 'egress') setTrendError('官方组织用量接口当前不可用；没有可用的出站请求数历史，出站流量无法粗估。接口请求数据仍可正常使用。', false);
+        else setTrendError('这个指标最近 30 天没有数据。', false);
         return;
       }
     }
@@ -1022,14 +1084,24 @@
       return;
     }
 
+    var isEstimated = !!(metric && metric.estimated);
+    var selfBadge = isEstimated ? (metric.selfSourceLabel || '粗估（非官方）') : '自记录快照';
     var modeKey = trendState.mode === 'weekly' ? 'weekly' : 'daily';
     var series = [];
     if (key === 'egress') {
       var variants = metric.variants || {};
       var uncached = variants.uncached || {};
-      var cached = variants.cached || {};
-      series.push({ name: '未缓存', color: TREND_COLORS.uncached, points: uncached[modeKey] || [] });
-      series.push({ name: '已缓存', color: TREND_COLORS.cached, points: cached[modeKey] || [], dash: '4 3' });
+      if (isEstimated) {
+        series.push({ name: '粗估出站（按请求次数）', color: TREND_COLORS.uncached, points: uncached[modeKey] || [] });
+        var requestSeries = metric.estimate && metric.estimate.requests ? metric.estimate.requests[modeKey] : null;
+        if (requestSeries && requestSeries.length) {
+          series.push({ name: '请求次数（右轴）', color: 'var(--chart-2)', points: requestSeries, axis: 'right', unit: 'user', dash: '4 3' });
+        }
+      } else {
+        var cached = variants.cached || {};
+        series.push({ name: '未缓存', color: TREND_COLORS.uncached, points: uncached[modeKey] || [] });
+        series.push({ name: '已缓存', color: TREND_COLORS.cached, points: cached[modeKey] || [], dash: '4 3' });
+      }
     } else {
       series.push({ name: label, color: fb.color, points: metric[modeKey] || [] });
     }
@@ -1040,8 +1112,8 @@
       return;
     }
 
-    var range = fmtTrendRange(trends.window);
-    if (sub) sub.textContent = (range ? range + ' · ' : '') + (isSelf ? '自记录快照' : trendLimitText(key, metric) + ' · 官方用量');
+    var range = fmtTrendRange(metric && metric.window ? metric.window : trends.window);
+    if (sub) sub.textContent = (range ? range + ' · ' : '') + (isSelf ? selfBadge : trendLimitText(key, metric) + ' · 官方用量');
     var err = document.getElementById('trendError');
     if (err) { err.hidden = true; clearNode(err); }
     var modes = document.getElementById('trendModes');
@@ -1068,9 +1140,11 @@
     var note = document.getElementById('trendNote');
     if (note) {
       note.hidden = false;
-      note.textContent = isSelf ? selfTrendNoteText(modeKey) : trendNoteText(key, metric, modeKey);
+      note.textContent = isSelf
+        ? (isEstimated ? egressEstimateNoteText(metric, modeKey) : selfTrendNoteText(modeKey))
+        : trendNoteText(key, metric, modeKey);
     }
-    drawTrendChart(chart, series, modeKey, metric.unit, isSelf ? label + '（自记录快照）' : label);
+    drawTrendChart(chart, series, modeKey, metric.unit, isSelf ? label + '（' + selfBadge + '）' : label);
   }
 
   function openTrend(key, trigger) {
