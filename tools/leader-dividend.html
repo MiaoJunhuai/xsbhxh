@@ -11,11 +11,28 @@
     <link rel="stylesheet" href="../assets/site-nav.css?v=7">
     <script defer src="../assets/auth-state.js?v=6"></script>
     <script defer src="../assets/site-nav.js?v=7"></script>
-    <script defer src="../assets/bill-app.js?v=32"></script>
-    <!-- 首屏预取：bill-app.js 还在下载时就把第一个要用的请求发出去，脚本下载完直接用结果。
+    <!-- 云账单前端按功能拆成 16 个普通脚本：共享全局作用域，必须按下面顺序 defer 加载（最后一个是启动入口）。
+         模块职责见各文件头注释或 前端本地测试区\AGENTS.md；改完记得同步 资源\长期\工具\脚本\merge-to-repo.py 的白名单。 -->
+    <script defer src="../assets/bill-core.js?v=1"></script>
+    <script defer src="../assets/bill-ui.js?v=1"></script>
+    <script defer src="../assets/bill-changelog.js?v=1"></script>
+    <script defer src="../assets/bill-banner-editor.js?v=1"></script>
+    <script defer src="../assets/bill-banner-wall.js?v=1"></script>
+    <script defer src="../assets/bill-notices.js?v=1"></script>
+    <script defer src="../assets/bill-checkin.js?v=1"></script>
+    <script defer src="../assets/bill-edit.js?v=1"></script>
+    <script defer src="../assets/bill-detail-pay.js?v=1"></script>
+    <script defer src="../assets/bill-detail.js?v=1"></script>
+    <script defer src="../assets/bill-query.js?v=1"></script>
+    <script defer src="../assets/bill-reviews.js?v=1"></script>
+    <script defer src="../assets/bill-auth.js?v=1"></script>
+    <script defer src="../assets/bill-cert.js?v=1"></script>
+    <script defer src="../assets/bill-datepicker.js?v=1"></script>
+    <script defer src="../assets/bill-boot.js?v=1"></script>
+    <!-- 首屏预取：云账单脚本还在下载时就把第一个要用的请求发出去，脚本下载完直接用结果。
          ?bill= 直达详情就只预取详情（不预取查询列表）；?code= 预取查码；其他情况预取默认账单列表。
-         参数必须和 bill-app.js 首次调用一致（列表：默认筛选 + limit 20 + 按主机决定 include_test）；
-         对不上时 bill-app.js 会自动重新请求，不会显示错数据。 -->
+         参数必须和 bill-core.js 的 SB 首次调用一致（列表：默认筛选 + limit 20 + 按主机决定 include_test）；
+         对不上时 SB 会自动重新请求，不会显示错数据。 -->
     <script>
       (function () {
         try {
@@ -61,7 +78,7 @@
     <link rel="icon" type="image/png" sizes="16x16" href="../assets/favicon-16.png">
     <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
     <link rel="manifest" href="../site.webmanifest">
-    <!-- 铭牌底图改为 bill-app.js 启动后立即预加载（preloadNameplateArt）：不跟关键脚本抢下载带宽 -->
+    <!-- 铭牌底图在 bill-core.js 里，由 bill-boot.js 启动后立即预加载（preloadNameplateArt）：不跟关键脚本抢下载带宽 -->
     <style>
         /* 锦旗文字：iOS 没有系统楷体时用自带子集兜底（Windows / macOS 仍优先用系统楷体） */
         @font-face {
@@ -1951,7 +1968,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 /* ===== 团长铭牌（认证团长专属，按威望值升级：每张已结清账单基础 5 分 + 每名成员 1 分） ===== */
 .leader-name[data-tip] { cursor: help; }
 .leader-name[data-tip]:focus { outline: none; }
-/* 铭牌气泡：真实 DOM（bill-app.js 的 showLeaderTip 负责摆位置并夹在视口内）。
+/* 铭牌气泡：真实 DOM（bill-core.js 的 showLeaderTip 负责摆位置并夹在视口内）。
    data-tip 里用换行分成两行，pre-line 保证固定两行；宽度跟文字走，不再被铭牌宽度挤成碎行。 */
 .leader-tip {
     position: fixed; z-index: 9800; pointer-events: none;
@@ -2383,7 +2400,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 .lb-tungsten { --tint:#3f464e; --np: url("../assets/np-tungsten.png"); --ink:#e8edf2; text-shadow: 0 1px 0 rgba(0,0,0,.55); }
 .lb-diamond  { --tint:#04e1f1; --np: url("../assets/np-diamond.png");  --ink:#26313c; }
 
-/* ===== 团长铭牌升级庆贺（站内信息 kind=nameplate，结构在 bill-app.js） ===== */
+/* ===== 团长铭牌升级庆贺（站内信息 kind=nameplate，结构在 bill-notices.js） ===== */
 .npup-mask {
     position: fixed; inset: 0; z-index: 9800;
     display: flex; align-items: center; justify-content: center;
@@ -3217,7 +3234,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
 
 /* ============================================================
    骨架屏（Loading Skeleton）：查询列表 / 账单详情
-   - 请求超过 200ms 才出现（bill-app.js 的 SKEL_DELAY），快请求不闪
+   - 请求超过 200ms 才出现（bill-query.js 的 SKEL_DELAY），快请求不闪
    - 流光扫光只用于骨架屏（用户确认作为 D6 的例外），颜色走主题变量
    - 卡片骨架复用真实卡片的布局类，加载完替换成真实内容，不动列宽
    ============================================================ */
@@ -3312,7 +3329,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
    日期选择器（自绘，仅桌面端）：选完日期点「确定」才写回
    ------------------------------------------------------------
    安卓 / iPhone / iPad 继续用原生 type=date（系统选择器自带确认按钮）；
-   只有桌面端由 bill-app.js 把 type=date 换成 readonly 文本框 + 日历图标，
+   只有桌面端由 bill-datepicker.js 把 type=date 换成 readonly 文本框 + 日历图标，
    点击打开 #datePop 日历，取消 / 点空白 / Esc 都不改输入框的值。
    ============================================================ */
 :root {
@@ -4425,8 +4442,8 @@ html.m2-open, html.m2-open body { overflow: hidden; }
 
             <!-- 云端 -->
             <div id="qCloudView">
-                <!-- 首屏骨架（静态）：bill-app.js 启动后、数据回来前就靠它占位；
-                     结构和 bill-app.js 的 billCardSkeletonHtml 保持一致 -->
+                <!-- 首屏骨架（静态）：bill-boot.js 启动后、数据回来前就靠它占位；
+                     结构和 bill-query.js 的 billCardSkeletonHtml 保持一致 -->
                 <div class="q-result" id="qResult">
                     <span class="sk-sr" role="status">正在加载…</span>
                     <div class="sk-boot" aria-hidden="true">
@@ -7976,7 +7993,7 @@ html.m2-open, html.m2-open body { overflow: hidden; }
   function fireInput(node) { node.dispatchEvent(new Event('input', { bubbles: true })); }
   function fireChange(node) { node.dispatchEvent(new Event('change', { bubbles: true })); }
   // 二层在 #paneEdit 外面，部分回写（改名、批量、删除）不会触发它自己的标脏监听。
-  // bill-app.js 的标脏监听挂在 #paneEdit 上，这里往它里面的物品容器派发一个冒泡 input 事件，
+  // 结账工具的标脏监听挂在 #paneEdit 上（bill-boot.js 的 bindEvents 绑定，处理函数在 bill-edit.js），这里往它里面的物品容器派发一个冒泡 input 事件，
   // 复用原有标脏 / 自动保存，不触发任何字段自己的监听。
   function markBillDirty() {
     var box = document.getElementById('itemsContainer');
