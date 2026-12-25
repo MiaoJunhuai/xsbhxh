@@ -268,6 +268,10 @@ function collectItems() {
   }).filter(x => x.name || x.price_gold || x.price_rmb);
 }
 
+/**
+ * 把当前编辑表单收集成一份账单（上传前的草稿形状）。
+ * @returns {XSB.BillDraft | null} 没有任何物品 / 人员时返回 null
+ */
 function collectBill() {
   const d = $('missionDate');
   const t = $('missionType');

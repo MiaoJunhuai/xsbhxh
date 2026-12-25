@@ -30,6 +30,11 @@ function sessCodeOf(billId) {
 /* 手机上详情面板整体滚动，关闭按钮固定在右上角；桌面抬头常驻，按钮随抬头 */
 let detailOpenSeq = 0;
 
+/**
+ * @param {string} id 账单 id
+ * @param {{ code?: string, team?: number | string, codeAt?: string, highlight?: string }} [opt]
+ * @returns {Promise<void>}
+ */
 async function openBill(id, opt) {
   opt = opt || {};
   const modal = $('billModal');
@@ -242,6 +247,10 @@ async function copyBillImage(btn) {
 }
 
 /* 账单里有没有可结的金额：没物品 / 金额全是「—」时，没有东西可结 */
+/**
+ * @param {XSB.BillDetail | XSB.BillListItem | null | undefined} b
+ * @returns {boolean}
+ */
 function billHasNoAmount(b) {
   if (!b) return true;
   if (Array.isArray(b.members)) {
@@ -256,6 +265,11 @@ function billHasNoAmount(b) {
 
 /* 未结人数为 0、而且确实有金额可结，才算结清；
  * 空账单（没物品、金额全是「—」）勾不勾都没意义，不能显示成已结清（Bug①） */
+
+/**
+ * @param {XSB.BillDetail | XSB.BillListItem | null | undefined} b
+ * @returns {boolean}
+ */
 function billSettled(b) {
   if (!b) return false;
   if ((Number(b.unsettled_gold) || 0) > 0 || (Number(b.unsettled_rmb) || 0) > 0) return false;
@@ -341,6 +355,10 @@ function updateDetailFacts(d) {
   }
 }
 
+/**
+ * @param {XSB.BillDetail} d
+ * @returns {void}
+ */
 function renderBillDetail(d) {
   // 抬头和查询列表一个读法：日期块（居中两行）｜ 上排 类型·名称、下排 团长信息
   $('bmDate').innerHTML = billDateMetaHtml(d.bill_date, d.updated_at);

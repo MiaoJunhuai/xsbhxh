@@ -1,3 +1,4 @@
+// @ts-check
 /* ============================================================
  * 团长结账工具 · 云账单前端模块｜底座 core
  * ------------------------------------------------------------
@@ -29,7 +30,7 @@ const num = (v) => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
  * 路径跟着 bill-app.js 自己所在目录走：本地 assets/、线上 assets/ 都对。 */
 const HTML2CANVAS_SRC = (function () {
   try {
-    const self = document.currentScript;
+    const self = /** @type {HTMLScriptElement | null} */ (document.currentScript);
     if (self && self.src) return new URL('html2canvas.min.js', self.src).href;
   } catch (e) {}
   return (location.pathname.indexOf('/tools/') >= 0 ? '../assets/' : 'assets/') + 'html2canvas.min.js';
@@ -100,6 +101,7 @@ const uuid = () => {
 };
 const shortTime = (iso) => {
   if (!iso) return '';
+  /** @type {any} */
   const d = new Date(iso);
   if (isNaN(d)) return '';
   return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
@@ -122,11 +124,14 @@ function weekTextOf(v) {
 function agoTextOf(v, ts) {
   const d = parseDateOnly(v);
   if (!d) return '';
+  /** @type {any} */
   const now = new Date();
+  /** @type {any} */
   const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const diff = Math.round((day0 - d) / 86400000);   // > 0 过去，< 0 未来
+  const diff = Math.round((day0 - /** @type {any} */ (d)) / 86400000);   // > 0 过去，< 0 未来
   if (diff === 0) {
     // 账单日期就是今天时，用上传时刻把相对时间说到分钟；跨天仍按天算，避免两个时间口径打架
+    /** @type {any} */
     const t = ts ? new Date(ts) : null;
     if (t && !isNaN(t) && t >= day0) {
       const mins = Math.floor((now - t) / 60000);
@@ -256,8 +261,8 @@ function showLeaderTip(anchor) {
   leaderTipShownAt = Date.now();
 }
 function bindLeaderTips() {
-  if (bindLeaderTips._bound) return;
-  bindLeaderTips._bound = true;
+  if (/** @type {any} */ (bindLeaderTips)._bound) return;
+  /** @type {any} */ (bindLeaderTips)._bound = true;
   const hit = function (ev) {
     const t = ev.target;
     return t && t.closest ? t.closest('.leader-name[data-tip]') : null;
@@ -392,8 +397,9 @@ function askUi(opts) {
 /* ============================================================
  * 1. 后端接口
  * ============================================================ */
+/** @type {XSB.SupabaseClient} */
 const SB = (function () {
-  const A = window.XSB_AUTH || {};
+  const A = /** @type {XSB.AuthBridge} */ (window.XSB_AUTH || {});
   const url = A.LB_URL || 'https://xjyovpninpfztldqoddj.supabase.co';
   const key = A.LB_KEY || 'sb_publishable_uDRHXpUMaX9Wa2WJrqefrA_cK27Qqxl';
 
@@ -427,7 +433,7 @@ const SB = (function () {
         method: 'POST', headers: headers(), body: JSON.stringify(body || {})
       });
     } catch (e) {
-      const err = new Error('网络连不上，检查一下网络或稍后再试');
+      const err = /** @type {XSB.RpcError} */ (new Error('网络连不上，检查一下网络或稍后再试'));
       err.offline = true;
       throw err;
     }
@@ -436,7 +442,7 @@ const SB = (function () {
     try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
     if (!res.ok) {
       const msg = (data && (data.message || data.error_description || data.hint)) || ('请求失败（HTTP ' + res.status + '）');
-      const err = new Error(msg);
+      const err = /** @type {XSB.RpcError} */ (new Error(msg));
       err.status = res.status;
       err.detail = data;
       throw err;
@@ -543,6 +549,7 @@ const Store = (function () {
 /* ============================================================
  * 3. 全局状态
  * ============================================================ */
+/** @type {XSB.AppState} */
 const ST = {
   localId: null,        // 当前编辑账单的 id（= public_id）
   cloudId: null,        // 已上传才有
@@ -605,6 +612,7 @@ function rememberMyTeam(d, team, code, codeAt) {
 /* ============================================================
  * 4. 登录状态
  * ============================================================ */
+/** @type {XSB.AuthApi} */
 const Auth = {
   isOn() { return !!(window.XSB_AUTH && XSB_AUTH.state() === 'on'); },
   email() { return (window.XSB_AUTH && XSB_AUTH.email()) || ''; },

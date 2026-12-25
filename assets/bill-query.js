@@ -221,6 +221,10 @@ const IS_DEV_HOST = (function () {
 let cloudPaintSeq = 0;
 let cloudReqSeq = 0;
 
+/**
+ * @param {number} page
+ * @returns {Promise<void>}
+ */
 async function loadCloud(page) {
   if (ST.query.loading) return;
   ST.query.loading = true;
@@ -696,6 +700,10 @@ function bindWallLinks(root) {  $$('[data-banner-wall]', root || document).forEa
   });
 }
 
+/**
+ * @param {XSB.BillListItem} r
+ * @returns {string}
+ */
 function billCardHtml(r) {
   const st = r.status === 'pending'
     ? { cls: 'bst-sell', text: '待售', card: 'is-sell' }
@@ -739,6 +747,10 @@ function billCardHtml(r) {
   '</div>';
 }
 
+/**
+ * @param {XSB.BillLineRow} r
+ * @returns {string}
+ */
 function lineCardHtml(r) {
   const st = r.bill_status === 'pending'
     ? '<span class="bst-pill bst-sell">待售</span>'

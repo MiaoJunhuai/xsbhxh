@@ -1,3 +1,4 @@
+// @ts-check
 /* ============================================================
  * 团长结账工具 · 云账单前端模块｜共享展示小组件
  * ------------------------------------------------------------
@@ -20,6 +21,7 @@
  * ============================================================ */
 const LEADER_BASE_POINTS = 5;
 const LEADER_MEMBER_POINTS = 1;
+/** @type {XSB.LeaderLevel[]} */
 const LEADER_LEVELS = [
   { key: 'diamond', label: '钻石', min: 720 },
   { key: 'tungsten', label: '钨钢', min: 300 },
@@ -28,19 +30,31 @@ const LEADER_LEVELS = [
   { key: 'bronze', label: '青铜', min: 0 }
 ];
 
+/**
+ * @param {number | string | null | undefined} points
+ * @returns {XSB.LeaderLevel}
+ */
 function leaderLevel(points) {
-  points = Math.max(0, parseInt(points, 10) || 0);
+  points = Math.max(0, parseInt(/** @type {string} */ (points), 10) || 0);
   for (const l of LEADER_LEVELS) if (points >= l.min) return l;
   return LEADER_LEVELS[LEADER_LEVELS.length - 1];
 }
 
+/**
+ * @param {number | string | null | undefined} idx
+ * @returns {XSB.LeaderLevel | null}
+ */
 function leaderLevelByIndex(idx) {
-  idx = parseInt(idx, 10);
+  idx = parseInt(/** @type {string} */ (idx), 10);
   if (!isFinite(idx)) return null;
   idx = Math.max(0, Math.min(LEADER_LEVELS.length - 1, idx));
   return LEADER_LEVELS[LEADER_LEVELS.length - 1 - idx];
 }
 
+/**
+ * @param {XSB.LeaderLevel} lv
+ * @returns {number}
+ */
 function leaderLevelIndex(lv) {
   const i = LEADER_LEVELS.indexOf(lv);
   return i < 0 ? -1 : LEADER_LEVELS.length - 1 - i;
@@ -48,6 +62,10 @@ function leaderLevelIndex(lv) {
 
 /* 等级只升不降：取「服务端记录的等级」和「按当前威望值算出的等级」中较高者。
  * 服务端记录的等级可能来自改规则之前，因而比按威望值算出的等级高；不能让它掉。 */
+/**
+ * @param {XSB.LeaderStats | null | undefined} stats
+ * @returns {XSB.LeaderLevel}
+ */
 function leaderLevelForStats(stats) {
   const stored = (stats && stats.nameplate_level !== undefined)
     ? leaderLevelByIndex(stats.nameplate_level) : null;
@@ -56,6 +74,10 @@ function leaderLevelForStats(stats) {
   return leaderLevelIndex(byPoints) > leaderLevelIndex(stored) ? byPoints : stored;
 }
 
+/**
+ * @param {number | string | null | undefined} rate
+ * @returns {number}
+ */
 function starLevel(rate) {
   const r = Number(rate);
   if (!isFinite(r)) return 0;
@@ -68,6 +90,10 @@ function starLevel(rate) {
 
 const RATING_LABELS = { 5: '好评如潮', 4: '多半好评', 3: '褒贬不一', 2: '多半差评', 1: '差评如潮' };
 
+/**
+ * @param {XSB.LeaderStats | null | undefined} stats
+ * @returns {string}
+ */
 function starsHtml(stats) {
   const total = (stats && stats.review_total) || 0;
   const rated = total >= 5;
@@ -85,12 +111,19 @@ function starsHtml(stats) {
     '" aria-label="' + ESC(aria) + '">' + rows + '</span>';
 }
 
+/**
+ * @param {string | null | undefined} uid
+ * @param {string | null | undefined} name
+ * @param {boolean | undefined} certified
+ * @param {XSB.LeaderStats | null | undefined} stats
+ * @returns {string}
+ */
 function leaderBadgeHtml(uid, name, certified, stats) {
   const label = name || '—';
   if (!certified || !uid) return '<span class="leader-name-plain">' + ESC(label) + '</span>';
-  const n = Math.max(0, parseInt(stats && stats.settled_bills, 10) || 0);
-  const people = Math.max(0, parseInt(stats && stats.settled_man_times, 10) || 0);
-  const points = Math.max(0, parseInt(stats && stats.nameplate_points, 10) || 0);
+  const n = Math.max(0, parseInt(/** @type {string} */ (stats && stats.settled_bills), 10) || 0);
+  const people = Math.max(0, parseInt(/** @type {string} */ (stats && stats.settled_man_times), 10) || 0);
+  const points = Math.max(0, parseInt(/** @type {string} */ (stats && stats.nameplate_points), 10) || 0);
   const lv = leaderLevelForStats(stats);
   // 气泡固定两行：第一行是身份和威望值，第二行是结清账单 / 带团人次。
   // 用换行符分段，显示时由 .leader-tip 的 white-space: pre-line 渲染成两行。
@@ -109,6 +142,10 @@ function leaderBadgeHtml(uid, name, certified, stats) {
   '</span>' + starsHtml(stats);
 }
 
+/**
+ * @param {XSB.LeaderStats | null | undefined} stats
+ * @returns {string}
+ */
 function leaderRateHtml(stats) {
   if (!stats || (stats.review_total || 0) < 5) return '';
   const pct = Math.round((Number(stats.rate) || 0) * 100);
@@ -117,6 +154,11 @@ function leaderRateHtml(stats) {
 
 /* 查询卡片 / 详情弹窗里的“这张账单的好评率”：只看这一张账单，不是团长累计。
  * 至少 5 个人评价过才显示好评率；不足 5 人时详情页只显示评价人数。 */
+/**
+ * @param {{ review_total?: number, review_rate?: number } | null | undefined} r
+ * @param {string} [label]
+ * @returns {string}
+ */
 function billRateHtml(r, label) {
   const total = Number(r && r.review_total) || 0;
   if (total < 5) return '';
@@ -125,6 +167,10 @@ function billRateHtml(r, label) {
     (label || '本单好评') + ' ' + pct + '%</span>';
 }
 
+/**
+ * @param {Array<string | null | undefined>} uids
+ * @returns {Promise<Record<string, XSB.LeaderStats>>}
+ */
 async function loadLeaderCards(uids) {
   const list = Array.from(new Set((uids || []).filter(x => /^[0-9a-f-]{36}$/i.test(x || ''))));
   if (!list.length) return ST.leaderCards;
@@ -139,8 +185,12 @@ async function loadLeaderCards(uids) {
  * items: [{ value, label, meta }]
  * 选中后 input.value = label，input.dataset.id = value（没选中就没有 dataset.id）
  */
+/**
+ * @param {XSB.SearchSelectOptions} [opts]
+ * @returns {XSB.SearchSelectHandle | null}
+ */
 function mountSearchSelect(opts) {
-  opts = opts || {};
+  opts = opts || /** @type {XSB.SearchSelectOptions} */ ({});
   const input = opts.input, panel = opts.panel, list = opts.list;
   if (!input || !panel || !list) return null;
   const items = (opts.items || []).slice();
@@ -155,7 +205,7 @@ function mountSearchSelect(opts) {
             (it.meta ? '<span class="combo-meta">' + ESC(it.meta) + '</span>' : '') + '</div>';
         }).join('')
       : '<div class="combo-empty">' + ESC(opts.empty || '没有匹配项') + '</div>';
-    const el = list.querySelector('.combo-item.active');
+    const el = /** @type {HTMLElement | null} */ (list.querySelector('.combo-item.active'));
     if (el) {
       const top = el.offsetTop, bottom = top + el.offsetHeight;
       if (top < panel.scrollTop) panel.scrollTop = top;
@@ -199,7 +249,7 @@ function mountSearchSelect(opts) {
   };
   input.onblur = function () { setTimeout(hide, 150); };
   list.onmousedown = function (ev) {
-    const it = ev.target.closest('.combo-item');
+    const it = /** @type {HTMLElement | null} */ (/** @type {Element} */ (ev.target).closest('.combo-item'));
     if (!it) return;
     ev.preventDefault();
     choose(parseInt(it.dataset.idx, 10));
