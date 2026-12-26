@@ -16,6 +16,8 @@
 <link rel="stylesheet" href="../../assets/site-nav.css?v=7" />
 <link rel="stylesheet" href="../../assets/honor/vote-shared.css?v=1" />
 <link rel="stylesheet" href="../../assets/honor/vote-public.css?v=1" />
+<!-- 第 11 轮：形象图 manifest 静态 defer（先于 app 执行，只设置 window.XSB_VOTE_AVATARS）→ 不再由 JS 二次请求 -->
+<script defer src="../../assets/honor/vote-avatars/manifest.js?v=1"></script>
 </head>
 <body>
 <!-- ===== 全站导航：结构 / 样式 / 登录态都在 assets/site-nav.*，页面只留挂载点（G1） ===== -->
@@ -23,9 +25,43 @@
 <script src="../../assets/auth-state.js?v=6"></script>
 <script src="../../assets/site-nav.js?v=7"></script>
 
-<!-- 页面内容全部由 assets/xsb-honor-vote.js 构造，用户内容只用 textContent 写入（G4） -->
+<!-- 页面内容由 assets/xsb-honor-vote.js 构造，用户内容只用 textContent 写入（G4）。
+     第 11 轮：静态首帧骨架直接写在 main 内（无可见文字 / 无假数据；小奖杯与形块 aria-hidden，读屏只读一次 .vv-sr 状态），
+     CSS 未到 / JS 未执行时也先显示这块柔和骨架；JS ready/error 后整体替换。 -->
 <main class="vv-page hv-page" id="hv-app">
-  <div class="vv-loading" role="status"><i aria-hidden="true"></i><span>正在加载…</span></div>
+  <div class="hv-loading-wrap" data-hv-skeleton aria-busy="true">
+    <div class="hv-skeleton" aria-hidden="true">
+      <div class="hv-sk-backrow"><span class="hv-sk-line hv-sk-line--back"></span></div>
+      <div class="vv-hero hv-sk-hero">
+        <span class="hv-sk-crest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3h8v6a4 4 0 0 1-8 0V3Z"/><path d="M8 5H5v2a3 3 0 0 0 3 3M16 5h3v2a3 3 0 0 1-3 3"/><path d="M12 13v4M9 20h6M10 17h4v3h-4Z"/></svg></span>
+        <span class="hv-sk-bar hv-sk-bar--eyebrow"></span>
+        <span class="hv-sk-bar hv-sk-bar--period"></span>
+        <span class="hv-sk-bar hv-sk-bar--title"></span>
+        <span class="hv-sk-rule"><span class="hv-sk-rule-line"></span><i></i><span class="hv-sk-rule-line hv-sk-rule-line--r"></span></span>
+        <span class="hv-sk-bar hv-sk-bar--state"></span>
+        <span class="hv-sk-bar hv-sk-bar--meta"></span>
+      </div>
+      <div class="hv-sk-tabs">
+        <div class="hv-sk-tab hv-sk-tab--on"><span class="hv-sk-bar hv-sk-bar--tabname"></span><span class="hv-sk-bar hv-sk-bar--tabstate"></span></div>
+        <div class="hv-sk-tab"><span class="hv-sk-bar hv-sk-bar--tabname"></span><span class="hv-sk-bar hv-sk-bar--tabstate"></span></div>
+        <div class="hv-sk-tab"><span class="hv-sk-bar hv-sk-bar--tabname"></span><span class="hv-sk-bar hv-sk-bar--tabstate"></span></div>
+      </div>
+      <div class="hv-sk-card">
+        <div class="hv-sk-card-head">
+          <span class="hv-sk-bar hv-sk-bar--h2"></span>
+          <span class="hv-sk-stats"><span class="hv-sk-bar hv-sk-bar--stat"></span><span class="hv-sk-bar hv-sk-bar--stat hv-sk-bar--stat-s"></span></span>
+        </div>
+        <div class="hv-sk-divider"></div>
+        <div class="hv-sk-rows">
+          <div class="hv-sk-row"><span class="hv-sk-dot"></span><span class="hv-sk-bar hv-sk-bar--row hv-sk-bar--row-a"></span><span class="hv-sk-bar hv-sk-bar--tail"></span></div>
+          <div class="hv-sk-row"><span class="hv-sk-dot"></span><span class="hv-sk-bar hv-sk-bar--row hv-sk-bar--row-b"></span><span class="hv-sk-bar hv-sk-bar--tail"></span></div>
+          <div class="hv-sk-row"><span class="hv-sk-dot"></span><span class="hv-sk-bar hv-sk-bar--row hv-sk-bar--row-c"></span><span class="hv-sk-bar hv-sk-bar--tail"></span></div>
+          <div class="hv-sk-row"><span class="hv-sk-dot"></span><span class="hv-sk-bar hv-sk-bar--row hv-sk-bar--row-d"></span><span class="hv-sk-bar hv-sk-bar--tail"></span></div>
+        </div>
+      </div>
+    </div>
+    <p class="vv-sr" role="status" aria-live="polite" aria-atomic="true">正在加载提名与投票页面…</p>
+  </div>
 </main>
 <noscript><p class="hv-noscript">需要开启 JavaScript 才能提名和投票。</p></noscript>
 

@@ -335,6 +335,14 @@
   async function prepareAssets() {
     await Promise.all([ensureManifest(), probePlaceholder()]);
   }
+  var assetsReadyPromise = null;
+  function ensureAssetsReady() {
+    if (!assetsReadyPromise) {
+      assetsReadyPromise = prepareAssets().catch(() => {
+      });
+    }
+    return assetsReadyPromise;
+  }
   function normalizeVoteName(name) {
     try {
       return name.normalize("NFC").trim();
@@ -535,6 +543,10 @@
   async function loadPortal(opts = {}) {
     const seq = ++state.loadSeq;
     const period = state.requestedPeriod;
+    const args = {};
+    if (period) args["p_period"] = period;
+    const assetsReady = ensureAssetsReady();
+    const rpcPromise = rpc("honor_vote_portal", args);
     if (opts.showLoading) {
       state.phase = "loading";
       state.loadError = "";
@@ -543,15 +555,19 @@
     let data = null;
     let error = "";
     try {
-      const args = {};
-      if (period) args["p_period"] = period;
-      const result = await rpc("honor_vote_portal", args);
-      if (isPortalShape(result)) data = result;
-      else error = "页面数据格式不正确，请稍后重试";
+      const result = await rpcPromise;
+      if (seq !== state.loadSeq) return { ok: false, error: "" };
+      if (isPortalShape(result)) {
+        await assetsReady;
+        if (seq !== state.loadSeq) return { ok: false, error: "" };
+        data = result;
+      } else {
+        error = "页面数据格式不正确，请稍后重试";
+      }
     } catch (e) {
+      if (seq !== state.loadSeq) return { ok: false, error: "" };
       error = errText(e);
     }
-    if (seq !== state.loadSeq) return { ok: false, error: "" };
     if (error || !data) {
       const msg = error || "页面数据格式不正确，请稍后重试";
       if (opts.keepOnError) return { ok: false, error: msg };
@@ -654,12 +670,56 @@
   }
   function renderLoading() {
     const wrap = el("div", "hv-loading-wrap");
-    const box = el("div", "vv-loading");
-    box.setAttribute("role", "status");
-    const dot = el("i");
-    dot.setAttribute("aria-hidden", "true");
-    box.append(dot, span("正在加载…"));
-    wrap.append(box);
+    wrap.setAttribute("data-hv-skeleton", "");
+    wrap.setAttribute("aria-busy", "true");
+    const sk = el("div", "hv-skeleton");
+    sk.setAttribute("aria-hidden", "true");
+    const back = el("div", "hv-sk-backrow");
+    back.append(el("span", "hv-sk-line hv-sk-line--back"));
+    sk.append(back);
+    const hero = el("div", "vv-hero hv-sk-hero");
+    const crest = el("span", "hv-sk-crest");
+    crest.append(icon("trophy"));
+    hero.append(crest);
+    hero.append(el("span", "hv-sk-bar hv-sk-bar--eyebrow"));
+    hero.append(el("span", "hv-sk-bar hv-sk-bar--period"));
+    hero.append(el("span", "hv-sk-bar hv-sk-bar--title"));
+    const rule = el("span", "hv-sk-rule");
+    rule.append(el("span", "hv-sk-rule-line"), el("i"), el("span", "hv-sk-rule-line hv-sk-rule-line--r"));
+    hero.append(rule);
+    hero.append(el("span", "hv-sk-bar hv-sk-bar--state"));
+    hero.append(el("span", "hv-sk-bar hv-sk-bar--meta"));
+    sk.append(hero);
+    const tabs = el("div", "hv-sk-tabs");
+    for (let i = 0; i < 3; i++) {
+      const tab = el("div", i === 0 ? "hv-sk-tab hv-sk-tab--on" : "hv-sk-tab");
+      tab.append(el("span", "hv-sk-bar hv-sk-bar--tabname"), el("span", "hv-sk-bar hv-sk-bar--tabstate"));
+      tabs.append(tab);
+    }
+    sk.append(tabs);
+    const card = el("div", "hv-sk-card");
+    const head = el("div", "hv-sk-card-head");
+    head.append(el("span", "hv-sk-bar hv-sk-bar--h2"));
+    const stats = el("span", "hv-sk-stats");
+    stats.append(el("span", "hv-sk-bar hv-sk-bar--stat"), el("span", "hv-sk-bar hv-sk-bar--stat hv-sk-bar--stat-s"));
+    head.append(stats);
+    card.append(head);
+    card.append(el("div", "hv-sk-divider"));
+    const rows = el("div", "hv-sk-rows");
+    const kinds = ["a", "b", "c", "d"];
+    for (let i = 0; i < kinds.length; i++) {
+      const row = el("div", "hv-sk-row");
+      row.append(el("span", "hv-sk-dot"), el("span", "hv-sk-bar hv-sk-bar--row hv-sk-bar--row-" + kinds[i]), el("span", "hv-sk-bar hv-sk-bar--tail"));
+      rows.append(row);
+    }
+    card.append(rows);
+    sk.append(card);
+    wrap.append(sk);
+    const status = el("p", "vv-sr", "正在加载提名与投票页面…");
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    status.setAttribute("aria-atomic", "true");
+    wrap.append(status);
     return wrap;
   }
   function renderErrorView() {
@@ -842,7 +902,7 @@
     closePopover(false);
     if (state.phase === "loading") {
       setDocumentTitle(null);
-      appEl.replaceChildren(renderLoading());
+      if (!appEl.querySelector("[data-hv-skeleton]")) appEl.replaceChildren(renderLoading());
       return;
     }
     if (state.phase === "error" || !state.portal) {
@@ -2634,10 +2694,9 @@
     const A = getAuth();
     if (A && typeof A.onChange === "function") A.onChange(handleAuthChange);
     state.requestedPeriod = readPeriodFromUrl();
-    await prepareAssets();
     await loadPortal({ showLoading: true });
   }
-  if (document.readyState === "loading") {
+  if (document.readyState === "loading" && !document.getElementById("hv-app")) {
     document.addEventListener("DOMContentLoaded", () => {
       void boot();
     }, { once: true });

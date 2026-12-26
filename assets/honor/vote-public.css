@@ -9,7 +9,7 @@
 html.hv-modal-open,
 html.hv-modal-open body { overflow: hidden; }
 
-.hv-loading-wrap { min-height: 48vh; display: flex; align-items: center; justify-content: center; }
+.hv-loading-wrap { display: block; }
 .hv-noscript { text-align: center; color: var(--vv-muted); padding: 24px 12px; }
 
 .hv-backrow .hv-admin-link { flex: none; }
@@ -771,4 +771,120 @@ html.hv-modal-open body { overflow: hidden; }
 @media (max-width: 370px) {
   .hv-mode-opt { white-space: normal; padding-top: 6px; padding-bottom: 6px; }
   .hv-mode-opt .hv-seg-text { max-width: 100%; text-align: center; text-wrap: balance; line-height: 1.4; }
+}
+
+/* ============================================================
+ * 第 11 轮：加载骨架屏（荣誉证书同款）
+ * 仅 .hv-skeleton 内的占位形块使用柔和扫光；原始色只出现在 :root / html[data-theme="dark"] 的 --hv-sk-* token 层。
+ * 其余规则不写任何动画 / 过渡；prefers-reduced-motion 时扫光停止，静态骨架保持可读。
+ * 结构对应最终提名 / 投票页：返回行 · 深绿证书 hero · 三项目选项卡 · 纸面内容卡；全部为形块，不含阶段文字 / 假数据。
+ * ============================================================ */
+:root {
+  --hv-sk-base: rgba(118, 102, 72, .16);
+  --hv-sk-sheen: rgba(255, 252, 241, .95);
+  --hv-sk-on-dark-base: rgba(236, 208, 150, .30);
+  --hv-sk-on-dark-sheen: rgba(255, 244, 214, .64);
+  --hv-sk-crest-ink: rgba(224, 185, 111, .60);
+  --hv-sk-rule-line: rgba(228, 196, 128, .48);
+  --hv-sk-rule-gem: rgba(224, 185, 111, .72);
+}
+html[data-theme="dark"] {
+  --hv-sk-base: rgba(238, 226, 200, .12);
+  --hv-sk-sheen: rgba(255, 246, 224, .30);
+  --hv-sk-on-dark-base: rgba(236, 208, 150, .26);
+  --hv-sk-on-dark-sheen: rgba(255, 244, 214, .56);
+  --hv-sk-crest-ink: rgba(228, 196, 129, .58);
+  --hv-sk-rule-line: rgba(228, 196, 128, .42);
+  --hv-sk-rule-gem: rgba(228, 196, 129, .68);
+}
+
+/* 页面骨架容器：正常文档流（不再用旧转圈布局） */
+.hv-loading-wrap { display: block; }
+.hv-skeleton { display: block; }
+
+/* 返回行占位：与真实 .vv-backrow（32px 高 + 14px 下间距）对齐 */
+.hv-sk-backrow { display: flex; align-items: center; height: 32px; margin-bottom: 14px; }
+.hv-sk-line { position: relative; display: block; overflow: hidden; border-radius: 999px; background: var(--hv-sk-base); }
+.hv-sk-line--back { width: 94px; height: 10px; }
+
+/* 占位形块统一柔和底 + 从左向右的轻盈扫光（只动 transform，无 filter / box-shadow 动画） */
+.hv-sk-bar { position: relative; display: block; overflow: hidden; flex: none; background: var(--hv-sk-base); border-radius: 999px; }
+.hv-sk-dot { position: relative; display: block; overflow: hidden; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--hv-sk-base); }
+.hv-sk-bar::after, .hv-sk-line::after, .hv-sk-dot::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 22%, var(--hv-sk-sheen) 50%, transparent 78%); transform: translateX(-65%); animation: hv-sk-sweep 1.9s ease-in-out infinite; }
+@keyframes hv-sk-sweep { 0% { transform: translateX(-65%); } 100% { transform: translateX(65%); } }
+
+/* 证书 hero 骨架：外层 vv-hero 复用真实深绿渐变 / 金边 / 内金线 / 圆角 / 阴影 / padding；柔金形块占位，不写阶段文字 */
+.hv-sk-hero { display: flex; flex-direction: column; align-items: center; --hv-sk-base: var(--hv-sk-on-dark-base); --hv-sk-sheen: var(--hv-sk-on-dark-sheen); }
+.hv-sk-crest { width: 46px; height: 46px; margin: 0 auto 8px; border-radius: 50%; display: grid; place-items: center; color: var(--hv-sk-crest-ink); border: 1px solid var(--vv-on-forest-line); }
+.hv-sk-crest svg { display: block; width: 24px; height: 24px; }
+.hv-sk-bar--eyebrow { width: 168px; height: 10px; margin: 0 auto; }
+.hv-sk-bar--period { width: 92px; height: 10px; margin: 14px auto 0; }
+.hv-sk-bar--title { width: clamp(112px, 12vw, 148px); height: clamp(47px, 8vw, 72px); border-radius: 16px; margin: 16px auto 0; }
+.hv-sk-rule { display: flex; align-items: center; justify-content: center; gap: 10px; width: min(320px, 76%); height: 6px; margin: 13px auto 12px; }
+.hv-sk-rule-line { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--hv-sk-rule-line)); }
+.hv-sk-rule-line--r { transform: scaleX(-1); }
+.hv-sk-rule i { width: 6px; height: 6px; background: var(--hv-sk-rule-gem); transform: rotate(45deg); flex: none; }
+.hv-sk-bar--state { width: 136px; height: 34px; margin: 0 auto; }
+.hv-sk-bar--meta { width: 196px; height: 10px; margin: 8px auto 12px; }
+
+/* 三项目选项卡骨架：对齐真实 .hv-tabs / .hv-tab 的三列等宽、圆角、最小高度、间距与深绿弱选中示意 */
+.hv-sk-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: stretch; margin: 16px 0 14px; }
+.hv-sk-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 96px; padding: 13px 6px 27px; border: 1px solid var(--vv-border-strong); border-radius: 15px; background: var(--vv-surface); }
+.hv-sk-tab--on { border-color: var(--vv-gold); background-color: var(--vv-forest); background-image: linear-gradient(158deg, var(--vv-forest-2) 0%, var(--vv-forest) 52%, var(--vv-forest-deep) 100%); box-shadow: var(--vv-shadow-soft), inset 0 1px 0 var(--vv-on-forest-line); --hv-sk-base: var(--hv-sk-on-dark-base); --hv-sk-sheen: var(--hv-sk-on-dark-sheen); }
+.hv-sk-bar--tabname { width: 68px; height: 12px; }
+.hv-sk-bar--tabstate { width: 46px; height: 8px; }
+@media (min-width: 640px) {
+  .hv-sk-tabs { gap: 12px; margin-bottom: 16px; }
+  .hv-sk-tab { min-height: 94px; padding: 15px 14px 28px; gap: 7px; border-radius: 16px; }
+  .hv-sk-bar--tabname { width: 74px; height: 13px; }
+  .hv-sk-bar--tabstate { width: 54px; }
+  .hv-sk-bar--h2 { width: 136px; }
+}
+@media (min-width: 1024px) {
+  .hv-sk-tabs { gap: 14px; margin-bottom: 18px; }
+  .hv-sk-tab { min-height: 98px; padding: 16px 18px 29px; }
+  .hv-sk-bar--tabname { width: 78px; }
+  .hv-sk-bar--tabstate { width: 58px; }
+}
+/* 390/320：真实选项卡的项目名会折两行（高约 109px）；骨架同高，ready 时内容卡起点不跳动 */
+@media (max-width: 402px) {
+  .hv-sk-tab { min-height: 109px; }
+}
+
+/* 内容纸卡骨架：与真实 .vv-card 同纸面 / 圆角 / 阴影 / 内边距；标题条 + 两个短统计条 + 细分割线 + 四行柔光行卡 */
+.hv-sk-card { background: var(--vv-surface); border: 1px solid var(--vv-border); border-radius: var(--vv-radius); box-shadow: var(--vv-shadow-soft); padding: clamp(16px, 2.6vw, 26px); }
+.hv-sk-card-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px; min-height: 32px; }
+.hv-sk-bar--h2 { width: 124px; height: 16px; border-radius: 6px; }
+.hv-sk-stats { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.hv-sk-bar--stat { width: 66px; height: 10px; }
+.hv-sk-bar--stat-s { width: 54px; }
+.hv-sk-divider { height: 1px; background: var(--vv-border); margin: 18px 0 16px; }
+.hv-sk-rows { display: flex; flex-direction: column; gap: 12px; }
+.hv-sk-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--vv-border); border-radius: 14px; background: var(--vv-surface-2); }
+.hv-sk-bar--row { flex: 1 1 auto; min-width: 0; height: 11px; border-radius: 999px; }
+.hv-sk-bar--row-a { max-width: 58%; }
+.hv-sk-bar--row-b { max-width: 46%; }
+.hv-sk-bar--row-c { max-width: 64%; }
+.hv-sk-bar--row-d { max-width: 40%; }
+.hv-sk-bar--tail { width: 52px; height: 10px; margin-left: auto; }
+
+@media (max-width: 480px) {
+  .hv-sk-card { border-radius: 17px; }
+  .hv-sk-rows { gap: 10px; }
+  .hv-sk-row { padding: 11px 12px; gap: 10px; border-radius: 12px; }
+  .hv-sk-dot { width: 24px; height: 24px; }
+  .hv-sk-bar--tail { width: 44px; height: 9px; }
+  .hv-sk-bar--meta { width: 178px; }
+}
+@media (max-width: 360px) {
+  .hv-sk-bar--meta { width: 158px; }
+  .hv-sk-bar--tail { width: 36px; }
+  .hv-sk-bar--h2 { width: 104px; }
+  .hv-sk-bar--stat { width: 58px; }
+  .hv-sk-bar--stat-s { width: 46px; }
+}
+
+/* 减少动态偏好：扫光完全停止（不显示伪元素高光），静态柔和骨架仍然清晰可读 */
+@media (prefers-reduced-motion: reduce) {
+  .hv-sk-bar::after, .hv-sk-line::after, .hv-sk-dot::after { animation: none; opacity: 0; }
 }
