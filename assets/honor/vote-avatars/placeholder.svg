@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="136" viewBox="0 0 120 136" fill="none">
+  <title>角色形象占位轮廓</title>
+  <path d="M56.5 22.5c-.8-6.6 3.6-11.3 10.4-11.7 4.4-.2 7.4 1.9 8.6 5.2" stroke="#b89a63" stroke-width="2.1" stroke-linecap="round" opacity=".8"/>
+  <path d="M35 48c0-15.2 10.7-26.5 25-26.5S85 32.8 85 48c0 14.6-10.5 24.5-25 24.5S35 62.6 35 48Z" fill="#b89a63" fill-opacity=".09" stroke="#b89a63" stroke-width="2.4" stroke-dasharray="6 5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="52.5" cy="47.5" r="1.9" fill="#93ad9a"/>
+  <circle cx="67.5" cy="47.5" r="1.9" fill="#93ad9a"/>
+  <path d="M55.5 56.5c1.4 1.5 3 2.2 4.5 2.2s3.1-.7 4.5-2.2" stroke="#93ad9a" stroke-width="1.9" stroke-linecap="round"/>
+  <path d="M45 71.5c-9 2-17 7-23 15-5 7-8 17-8 28v9.5c0 3.3 2.7 6 6 6h80c3.3 0 6-2.7 6-6v-9.5c0-11-3-21-8-28-6-8-14-13-23-15" fill="none" stroke="#b89a63" stroke-width="2.4" stroke-dasharray="6 5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M46.5 73c3.4 7.6 8 12.2 13.5 12.2S70.1 80.6 73.5 73" stroke="#93ad9a" stroke-width="2" stroke-linecap="round"/>
+  <path d="M60 88.5 65 95l-5 6.5-5-6.5Z" fill="#93ad9a" fill-opacity=".9"/>
+</svg>

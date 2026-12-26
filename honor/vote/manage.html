@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>提名与投票管理 · 新手保护协会</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="荣誉榜提名与投票管理后台（仅刀个刀可用）">
+<script src="../../assets/theme.js?v=2"></script>
+<link rel="stylesheet" href="../../assets/theme.css?v=1">
+<link rel="icon" href="../../assets/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../../assets/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="../../assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://xjyovpninpfztldqoddj.supabase.co" crossorigin>
+<link rel="stylesheet" href="../../assets/site-nav.css?v=7">
+<link rel="stylesheet" href="../../assets/honor/vote-shared.css?v=1">
+<link rel="stylesheet" href="../../assets/honor/vote-admin.css?v=1">
+</head>
+<body class="vadm-body">
+<!-- 全站导航：结构 / 样式 / 登录态都在 assets/site-nav.*，页面只留挂载点（G1） -->
+<div id="site-nav" data-page="about"></div>
+<script src="../../assets/auth-state.js?v=6"></script>
+<script src="../../assets/site-nav.js?v=7"></script>
+
+<main class="vv-page vadm-page" id="vadm-root">
+  <div class="vv-backrow">
+    <a class="vv-back" href="index.html" id="vadm-back-link">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg>
+      公开投票页
+    </a>
+    <span class="vv-backrow-meta">刀个刀 · 管理后台</span>
+  </div>
+
+  <header class="vv-hero vadm-hero">
+    <div class="vv-hero-crest" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 3l7 2.8v5.4c0 4.4-2.8 7.7-7 9.8-4.2-2.1-7-5.4-7-9.8V5.8L12 3z"/><path d="M8.8 11.8l2.2 2.2 4.3-4.5"/></svg>
+    </div>
+    <p class="vv-hero-eyebrow">新手保护协会 · 荣誉榜</p>
+    <h1 class="vv-hero-title">提名与投票管理</h1>
+    <p class="vv-hero-period" id="vadm-hero-period" hidden></p>
+    <div class="vv-hero-rule" aria-hidden="true"><span></span><i></i><span></span></div>
+    <div class="vv-hero-status" id="vadm-hero-status" role="status"><b>正在核验…</b></div>
+    <p class="vadm-hero-times" id="vadm-hero-times" hidden></p>
+  </header>
+
+  <div id="vadm-main" class="vadm-main">
+    <div class="vv-loading" role="status">正在读取后台数据…</div>
+  </div>
+</main>
+
+<noscript>
+  <div class="vv-page vadm-page"><div class="vv-card"><p>管理后台需要启用 JavaScript 才能使用。</p></div></div>
+</noscript>
+
+<script defer src="../../assets/xsb-honor-vote-admin.js?v=1"></script>
+</body>
+</html>

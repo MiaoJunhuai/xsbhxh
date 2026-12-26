@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script src="../../assets/theme.js?v=2"></script>
+<link rel="stylesheet" href="../../assets/theme.css?v=1" />
+<title>荣誉榜 · 新手保护联盟</title>
+<meta name="description" content="新手保护联盟月度荣誉榜官方页面，查看当期安排并参与。" />
+<link rel="icon" href="../../assets/favicon.ico" sizes="any" />
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png" />
+<link rel="icon" type="image/png" sizes="16x16" href="../../assets/favicon-16.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="../../assets/apple-touch-icon.png" />
+<link rel="manifest" href="../../site.webmanifest" />
+<link rel="preconnect" href="https://xjyovpninpfztldqoddj.supabase.co" crossorigin />
+<link rel="stylesheet" href="../../assets/site-nav.css?v=7" />
+<link rel="stylesheet" href="../../assets/honor/vote-shared.css?v=1" />
+<link rel="stylesheet" href="../../assets/honor/vote-public.css?v=1" />
+</head>
+<body>
+<!-- ===== 全站导航：结构 / 样式 / 登录态都在 assets/site-nav.*，页面只留挂载点（G1） ===== -->
+<div id="site-nav" data-page="about"></div>
+<script src="../../assets/auth-state.js?v=6"></script>
+<script src="../../assets/site-nav.js?v=7"></script>
+
+<!-- 页面内容全部由 assets/xsb-honor-vote.js 构造，用户内容只用 textContent 写入（G4） -->
+<main class="vv-page hv-page" id="hv-app">
+  <div class="vv-loading" role="status"><i aria-hidden="true"></i><span>正在加载…</span></div>
+</main>
+<noscript><p class="hv-noscript">需要开启 JavaScript 才能提名和投票。</p></noscript>
+
+<script defer src="../../assets/xsb-honor-vote.js?v=1"></script>
+</body>
+</html>

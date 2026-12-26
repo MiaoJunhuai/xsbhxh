@@ -1,0 +1,856 @@
+/* ============================================================
+ * 荣誉榜月度评选 · 入口横幅（旧月份荣誉页 + 新版结果页共用）
+ * ------------------------------------------------------------
+ * 独立加载：不依赖 vote-shared.css；颜色全部集中在 .hve 的 --hve-* 变量（浅色 / 深色各一套），
+ * 其余规则只引用变量。根元素仍是 <a class="honor-vote-entry hve" data-hv-entry href="…">，
+ * 状态由 assets/xsb-honor-vote-entry.js 写入 data-state（loading / error / upcoming / nominating / collecting / voting / ended）。
+ * 动效只在 data-state="nominating" / "voting" 下启用（徽标实心点的扩散光环 + CTA 金色流光）；
+ * 其他状态完全静止；prefers-reduced-motion: reduce 时全部停止，仅保留静态高亮。
+ * ============================================================ */
+
+.honor-vote-entry.hve {
+  /* ---- 浅色纸面页上的证书深绿 + 金线（默认） ---- */
+  --hve-serif: "STZhongsong", "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", "SimSun", "XSB Honor Serif", serif;
+  --hve-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --hve-forest-a: #1d5c47;
+  --hve-forest-b: #123f31;
+  --hve-forest-c: #09281f;
+  --hve-glow: rgba(238, 196, 110, .20);
+  --hve-gold-bright: #f2d493;
+  --hve-gold: #d9b067;
+  --hve-gold-line: rgba(232, 196, 126, .62);
+  --hve-gold-inner: rgba(232, 196, 126, .24);
+  --hve-title: #fcf2d8;
+  --hve-title-live: #fff8e3;
+  --hve-title-glow: rgba(255, 226, 160, .34);
+  --hve-eyebrow: #ecd3a0;
+  --hve-muted: rgba(248, 235, 204, .82);
+  --hve-badge-live-bg: rgba(240, 198, 112, .17);
+  --hve-badge-live-border: rgba(244, 212, 148, .72);
+  --hve-badge-live-ink: #ffe7af;
+  --hve-dot-live: #ffd98a;
+  --hve-dot-halo: rgba(255, 217, 138, .20);
+  --hve-dot-ring: rgba(255, 217, 138, .64);
+  --hve-badge-idle-bg: rgba(248, 235, 204, .07);
+  --hve-badge-idle-border: rgba(248, 235, 204, .32);
+  --hve-badge-idle-ink: rgba(248, 235, 204, .90);
+  --hve-badge-warm-bg: rgba(228, 176, 90, .16);
+  --hve-badge-warm-border: rgba(238, 196, 120, .52);
+  --hve-badge-warm-ink: #f5d9a2;
+  --hve-cta-top: #f4d899;
+  --hve-cta-bottom: #ddb469;
+  --hve-cta-ink: #142d23;
+  --hve-cta-border: #f2d493;
+  --hve-cta-hover-top: #ffe4ab;
+  --hve-cta-hover-bottom: #e9c37a;
+  --hve-cta-idle-bg: rgba(248, 235, 204, .06);
+  --hve-cta-idle-ink: #fcefce;
+  --hve-cta-idle-border: rgba(248, 235, 204, .34);
+  --hve-cta-sheen: rgba(255, 252, 235, .66);
+  --hve-cta-shadow: 0 10px 18px -12px rgba(5, 24, 17, .7);
+  --hve-seal-bg: rgba(5, 26, 19, .46);
+  --hve-seal-ring: rgba(232, 196, 126, .66);
+  --hve-seal-icon: #f3d79e;
+  --hve-inner-line: rgba(232, 196, 126, .28);
+  --hve-shadow: 0 24px 46px -30px rgba(22, 44, 33, .66), 0 3px 10px -6px rgba(22, 44, 33, .32);
+  --hve-shadow-hover: 0 28px 52px -30px rgba(22, 44, 33, .72), 0 4px 14px -8px rgba(22, 44, 33, .36);
+  --hve-focus-ring: #0f3e31;
+  /* 第 8 轮：quiet 弱提醒（loading / error / upcoming）——浅暖纸面、低刺激、高对比 */
+  --hve-quiet-bg: #fbf3e1;
+  --hve-quiet-border: rgba(140, 112, 68, .30);
+  --hve-quiet-ink: #4c4030;
+  --hve-quiet-strong: #2e271d;
+  --hve-quiet-icon: #8a6d3b;
+  --hve-quiet-sep: #8f7c60;
+  /* 第 9 轮：居中紧凑提示牌的精细层级（周期稍弱暖棕 / 开启时间中等加重金棕 / 极轻内高光） */
+  --hve-quiet-period: #745c3f;
+  --hve-quiet-time: #6b522a;
+  --hve-quiet-highlight: rgba(255, 253, 245, .82);
+}
+
+/* ---- 深色主题（旧页由 theme.js 写 html[data-theme="dark"]）：更沉的金绿底 + 更亮的金线/米白字 ---- */
+html[data-theme="dark"] .honor-vote-entry.hve {
+  --hve-forest-a: #1b4f40;
+  --hve-forest-b: #0f3029;
+  --hve-forest-c: #071c17;
+  --hve-glow: rgba(238, 196, 110, .14);
+  --hve-gold-bright: #f7dda4;
+  --hve-gold: #e3bf7d;
+  --hve-gold-line: rgba(247, 222, 166, .72);
+  --hve-gold-inner: rgba(247, 222, 166, .27);
+  --hve-title: #fff4d9;
+  --hve-title-live: #fffbe9;
+  --hve-title-glow: rgba(255, 226, 160, .42);
+  --hve-eyebrow: #f3dbaa;
+  --hve-muted: rgba(254, 242, 214, .87);
+  --hve-badge-live-bg: rgba(244, 202, 118, .21);
+  --hve-badge-live-border: rgba(250, 221, 160, .82);
+  --hve-badge-live-ink: #fff0c6;
+  --hve-dot-live: #ffe19b;
+  --hve-dot-halo: rgba(255, 225, 155, .22);
+  --hve-dot-ring: rgba(255, 225, 155, .70);
+  --hve-badge-idle-bg: rgba(254, 242, 214, .08);
+  --hve-badge-idle-border: rgba(254, 242, 214, .38);
+  --hve-badge-idle-ink: rgba(254, 242, 214, .94);
+  --hve-badge-warm-bg: rgba(232, 180, 96, .19);
+  --hve-badge-warm-border: rgba(244, 205, 138, .62);
+  --hve-badge-warm-ink: #ffe3b3;
+  --hve-cta-top: #f9e0a7;
+  --hve-cta-bottom: #e5bf78;
+  --hve-cta-ink: #0e261e;
+  --hve-cta-border: #f9e4b2;
+  --hve-cta-hover-top: #ffeab9;
+  --hve-cta-hover-bottom: #f0cd8b;
+  --hve-cta-idle-bg: rgba(254, 242, 214, .07);
+  --hve-cta-idle-ink: #fff2d2;
+  --hve-cta-idle-border: rgba(254, 242, 214, .42);
+  --hve-cta-sheen: rgba(255, 253, 240, .70);
+  --hve-cta-shadow: 0 12px 20px -12px rgba(0, 0, 0, .8);
+  --hve-seal-bg: rgba(2, 15, 11, .56);
+  --hve-seal-ring: rgba(247, 222, 166, .74);
+  --hve-seal-icon: #f9e0a7;
+  --hve-inner-line: rgba(247, 222, 166, .30);
+  --hve-shadow: 0 26px 50px -28px rgba(0, 0, 0, .82), 0 4px 14px -8px rgba(0, 0, 0, .55);
+  --hve-shadow-hover: 0 30px 56px -28px rgba(0, 0, 0, .86), 0 6px 18px -10px rgba(0, 0, 0, .62);
+  --hve-focus-ring: #ffe3a6;
+  /* 第 8 轮：深色主题下的 quiet 弱提醒（沉静暖暗纸 + 米白字，不沿用浅色底） */
+  --hve-quiet-bg: #1a211c;
+  --hve-quiet-border: rgba(232, 211, 170, .24);
+  --hve-quiet-ink: #e7dcc4;
+  --hve-quiet-strong: #fbf1d8;
+  --hve-quiet-icon: #d3bc8c;
+  --hve-quiet-sep: #b8a888;
+  --hve-quiet-period: #d8c7a6;
+  --hve-quiet-time: #eed4a0;
+  --hve-quiet-highlight: rgba(255, 246, 224, .07);
+}
+
+/* ---------- 整条横幅（主级入口，占满内容宽度） ---------- */
+a.honor-vote-entry.hve {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: clamp(14px, 1.8vw, 22px);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0 0 20px;
+  padding: clamp(14px, 1.5vw, 17px) clamp(18px, 2.4vw, 30px);
+  box-sizing: border-box;
+  border: 1px solid var(--hve-gold-line);
+  border-radius: 22px;
+  background-color: var(--hve-forest-b);
+  background-image:
+    radial-gradient(115% 170% at 94% -24%, var(--hve-glow) 0%, transparent 48%),
+    linear-gradient(132deg, var(--hve-forest-a) 0%, var(--hve-forest-b) 46%, var(--hve-forest-c) 100%);
+  color: var(--hve-title);
+  font-family: var(--hve-sans);
+  text-align: left;
+  text-decoration: none;
+  box-shadow: var(--hve-shadow);
+  overflow: hidden;
+  isolation: isolate;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 证书内层金色细线（双层边线的内层；只装饰，不拦截点击） */
+a.honor-vote-entry.hve::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid var(--hve-inner-line);
+  border-radius: 16px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+a.honor-vote-entry.hve:hover {
+  border-color: var(--hve-gold-bright);
+  box-shadow: var(--hve-shadow-hover);
+}
+
+a.honor-vote-entry.hve:focus-visible {
+  outline: 3px solid var(--hve-focus-ring);
+  outline-offset: 3px;
+}
+
+/* ---------- 左：圆形徽章 / 印章 ---------- */
+a.honor-vote-entry.hve > .hve-seal {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 1px solid var(--hve-seal-ring);
+  background: var(--hve-seal-bg);
+  color: var(--hve-seal-icon);
+  box-shadow: inset 0 0 0 4px var(--hve-seal-bg), inset 0 0 0 5px var(--hve-inner-line);
+}
+a.honor-vote-entry.hve > .hve-seal svg {
+  display: block;
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+
+/* ---------- 中：眉题（周期） / 主标题（阶段） / 状态行 ---------- */
+a.honor-vote-entry.hve > .hve-copy {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+.honor-vote-entry.hve .hve-eyebrow {
+  display: block;
+  max-width: 100%;
+  margin: 0;
+  font-family: var(--hve-sans);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: .13em;
+  color: var(--hve-eyebrow);
+  overflow-wrap: anywhere;
+}
+.honor-vote-entry.hve .hve-title {
+  display: block;
+  max-width: 100%;
+  margin: 0;
+  font-family: var(--hve-serif);
+  font-size: clamp(26px, 2.35vw, 31px);
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: .045em;
+  color: var(--hve-title);
+  overflow-wrap: anywhere;
+}
+.honor-vote-entry.hve .hve-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 12px;
+  margin-top: 3px;
+  min-width: 0;
+  max-width: 100%;
+}
+.honor-vote-entry.hve .hve-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 10px 2px 9px;
+  box-sizing: border-box;
+  border: 1px solid var(--hve-badge-idle-border);
+  border-radius: 999px;
+  background: var(--hve-badge-idle-bg);
+  color: var(--hve-badge-idle-ink);
+  font-family: var(--hve-sans);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: .06em;
+  white-space: nowrap;
+}
+.honor-vote-entry.hve .hve-dot {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+}
+.honor-vote-entry.hve .hve-badge-text { display: inline-block; }
+.honor-vote-entry.hve .hve-meta {
+  display: inline-block;
+  font-family: var(--hve-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: .02em;
+  color: var(--hve-muted);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 右：金色主 CTA（整条 a 可点；这里只做视觉，不是嵌套交互控件） ---------- */
+a.honor-vote-entry.hve > .hve-cta {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: none;
+  min-width: 128px;
+  min-height: 46px;
+  padding: 0 16px 0 19px;
+  box-sizing: border-box;
+  border: 1px solid var(--hve-cta-border);
+  border-radius: 13px;
+  background-color: var(--hve-cta-bottom);
+  background-image: linear-gradient(180deg, var(--hve-cta-top) 0%, var(--hve-cta-bottom) 100%);
+  color: var(--hve-cta-ink);
+  font-family: var(--hve-sans);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: .05em;
+  white-space: nowrap;
+  box-shadow: var(--hve-cta-shadow);
+}
+.honor-vote-entry.hve .hve-cta-text { position: relative; z-index: 1; display: inline-block; }
+.honor-vote-entry.hve .hve-cta-arrow {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.honor-vote-entry.hve .hve-cta-arrow svg { display: block; width: 18px; height: 18px; }
+
+a.honor-vote-entry.hve:hover > .hve-cta {
+  border-color: var(--hve-cta-border);
+  background-image: linear-gradient(180deg, var(--hve-cta-hover-top) 0%, var(--hve-cta-hover-bottom) 100%);
+}
+
+/* loading / error：中性 CTA（不做亮金实底，不假装正在行动） */
+a.honor-vote-entry.hve[data-state="loading"] > .hve-cta,
+a.honor-vote-entry.hve[data-state="error"] > .hve-cta {
+  border-color: var(--hve-cta-idle-border);
+  background-color: var(--hve-cta-idle-bg);
+  background-image: none;
+  color: var(--hve-cta-idle-ink);
+  box-shadow: none;
+}
+a.honor-vote-entry.hve[data-state="loading"]:hover > .hve-cta,
+a.honor-vote-entry.hve[data-state="error"]:hover > .hve-cta {
+  background-color: var(--hve-badge-idle-bg);
+  background-image: none;
+}
+
+/* 读屏专用摘要（只在阶段变化时由 TS 更新；倒计时不进 aria-live） */
+.honor-vote-entry.hve .hve-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- 各状态配色（静态部分） ---------- */
+/* 名单整理中：暖金徽标，静态 */
+.honor-vote-entry.hve[data-state="collecting"] .hve-badge {
+  border-color: var(--hve-badge-warm-border);
+  background: var(--hve-badge-warm-bg);
+  color: var(--hve-badge-warm-ink);
+}
+/* 已结束 / 未开启 / 读取中 / 暂未更新：中性徽标，空心静态圆点（默认 idle 变量即是） */
+
+/* ---------- 进行中（仅 nominating / voting）：实心发光点 + 亮金徽标 + 更亮主标题 ---------- */
+.honor-vote-entry.hve[data-state="nominating"] .hve-title,
+.honor-vote-entry.hve[data-state="voting"] .hve-title {
+  color: var(--hve-title-live);
+  text-shadow: 0 0 22px var(--hve-title-glow);
+}
+.honor-vote-entry.hve[data-state="nominating"] .hve-badge,
+.honor-vote-entry.hve[data-state="voting"] .hve-badge {
+  border-color: var(--hve-badge-live-border);
+  background: var(--hve-badge-live-bg);
+  color: var(--hve-badge-live-ink);
+}
+.honor-vote-entry.hve[data-state="nominating"] .hve-dot,
+.honor-vote-entry.hve[data-state="voting"] .hve-dot {
+  border-color: var(--hve-dot-live);
+  background: var(--hve-dot-live);
+  color: var(--hve-dot-live);
+  box-shadow: 0 0 0 3px var(--hve-dot-halo);
+}
+
+/* 动效一：实心点的柔和扩散光环（2.4s；只画在 ::after 光晕上，不改布局尺寸） */
+.honor-vote-entry.hve[data-state="nominating"] .hve-dot::after,
+.honor-vote-entry.hve[data-state="voting"] .hve-dot::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 2px solid var(--hve-dot-ring);
+  pointer-events: none;
+  animation: hve-halo 2.4s cubic-bezier(.22, .7, .3, 1) infinite;
+}
+
+/* 动效二：CTA 金色面上的周期性流光（2.8s；绝对定位的亮带在按钮内部掠过，不影响文字/尺寸） */
+.honor-vote-entry.hve[data-state="nominating"] > .hve-cta::after,
+.honor-vote-entry.hve[data-state="voting"] > .hve-cta::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 46%;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 0%, var(--hve-cta-sheen) 50%, transparent 100%);
+  opacity: 0;
+  animation: hve-sheen 2.8s ease-in-out infinite;
+}
+
+@keyframes hve-halo {
+  0% { transform: scale(1); opacity: .85; }
+  70% { transform: scale(3.1); opacity: 0; }
+  100% { transform: scale(3.1); opacity: 0; }
+}
+@keyframes hve-sheen {
+  0% { transform: translateX(-140%) skewX(-18deg); opacity: 0; }
+  10% { opacity: .9; }
+  52% { opacity: .85; }
+  70% { transform: translateX(330%) skewX(-18deg); opacity: 0; }
+  100% { transform: translateX(330%) skewX(-18deg); opacity: 0; }
+}
+
+/* 减少动态效果：进行中也不播放任何动画，只保留实心金点 + 金徽标 + 亮标题 + 金色 CTA 的静态高亮 */
+@media (prefers-reduced-motion: reduce) {
+  .honor-vote-entry.hve[data-state="nominating"] .hve-dot::after,
+  .honor-vote-entry.hve[data-state="voting"] .hve-dot::after {
+    animation: none;
+    opacity: 0;
+  }
+  .honor-vote-entry.hve[data-state="nominating"] > .hve-cta::after,
+  .honor-vote-entry.hve[data-state="voting"] > .hve-cta::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* ---------- 手机（≤720px）：徽章 + 文案一组；金色 CTA 整行居底、全宽、≥48px 触控高，箭头保留 ---------- */
+@media (max-width: 720px) {
+  a.honor-vote-entry.hve {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 12px;
+    align-items: start;
+    margin-bottom: 16px;
+    padding: 15px 16px 14px;
+    border-radius: 20px;
+  }
+  a.honor-vote-entry.hve::before { inset: 5px; border-radius: 15px; }
+  a.honor-vote-entry.hve > .hve-seal { width: 46px; height: 46px; margin-top: 2px; }
+  a.honor-vote-entry.hve > .hve-seal svg { width: 26px; height: 26px; }
+  a.honor-vote-entry.hve > .hve-copy { align-self: center; }
+  .honor-vote-entry.hve .hve-eyebrow { font-size: 11.5px; line-height: 1.5; letter-spacing: .08em; }
+  .honor-vote-entry.hve .hve-title { font-size: 26px; line-height: 1.24; letter-spacing: .04em; }
+  .honor-vote-entry.hve .hve-status-row { gap: 5px 10px; margin-top: 2px; }
+  .honor-vote-entry.hve .hve-meta { font-size: 12.5px; }
+  a.honor-vote-entry.hve > .hve-cta {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 16px;
+    border-radius: 12px;
+    font-size: 15px;
+  }
+}
+
+/* ---------- 320 左右小屏：再收一点内边距与标题，主标题/状态/CTA 全部完整可读 ---------- */
+@media (max-width: 360px) {
+  a.honor-vote-entry.hve {
+    column-gap: 10px;
+    row-gap: 10px;
+    padding: 14px 13px 13px;
+    border-radius: 18px;
+  }
+  a.honor-vote-entry.hve > .hve-seal { width: 44px; height: 44px; }
+  a.honor-vote-entry.hve > .hve-seal svg { width: 24px; height: 24px; }
+  .honor-vote-entry.hve .hve-eyebrow { font-size: 11px; letter-spacing: .04em; }
+  .honor-vote-entry.hve .hve-title { font-size: 24px; }
+  .honor-vote-entry.hve .hve-badge { padding: 2px 9px 2px 8px; gap: 5px; font-size: 11.5px; }
+  .honor-vote-entry.hve .hve-meta { font-size: 12px; }
+  a.honor-vote-entry.hve > .hve-cta { min-height: 48px; font-size: 14.5px; }
+}
+
+/* ============================================================
+ * 第 8 轮：状态分级 —— quiet 弱提醒（仅 loading / error / 未开启 upcoming）
+ * 安静纸面条：小静态时钟图标 + sans 14–15px 的「短周期 · 提名未开启 · 开启时间」；无金色实底、无 CTA/箭头、
+ * 无大标题/重阴影/圆章/徽标/任何动效；融入纸底，把视觉重点还给下方荣誉主体。
+ * 其余状态（nominating / voting / collecting / ended）继续使用上面的主级深绿证书横幅，collecting 仍醒目、静态、可点击可聚焦。
+ * 不可交互（移除 href / 不可 Tab / cursor 默认）由 JS setQuiet() 同步；CSS 仅负责外观与禁用 hover/focus。
+ * ============================================================ */
+a.honor-vote-entry.hve > .hve-seal > svg.hve-quiet-glyph { display: none; }
+
+a.honor-vote-entry.hve[data-state="loading"],
+a.honor-vote-entry.hve[data-state="error"],
+a.honor-vote-entry.hve[data-state="upcoming"] {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  column-gap: 9px;
+  row-gap: 0;
+  width: 100%;
+  min-height: 0;
+  margin: 0 0 16px;
+  padding: 11px 16px;
+  border: 1px solid var(--hve-quiet-border);
+  border-radius: 13px;
+  background-color: var(--hve-quiet-bg);
+  background-image: none;
+  color: var(--hve-quiet-ink);
+  font-family: var(--hve-sans);
+  box-shadow: none;
+  overflow: visible;
+  cursor: default;
+  pointer-events: auto;
+  text-decoration: none;
+}
+a.honor-vote-entry.hve[data-state="loading"]:hover,
+a.honor-vote-entry.hve[data-state="error"]:hover,
+a.honor-vote-entry.hve[data-state="upcoming"]:hover {
+  border-color: var(--hve-quiet-border);
+  background-color: var(--hve-quiet-bg);
+  box-shadow: none;
+}
+a.honor-vote-entry.hve[data-state="loading"]:focus-visible,
+a.honor-vote-entry.hve[data-state="error"]:focus-visible,
+a.honor-vote-entry.hve[data-state="upcoming"]:focus-visible { outline: none; }
+a.honor-vote-entry.hve[data-state="loading"]::before,
+a.honor-vote-entry.hve[data-state="error"]::before,
+a.honor-vote-entry.hve[data-state="upcoming"]::before { content: none; display: none; }
+
+/* 左：小静态时钟（18px 线稿；quiet 下隐藏原大圆章星章 SVG，仅显示 TS 注入的时钟） */
+a.honor-vote-entry.hve[data-state="loading"] > .hve-seal,
+a.honor-vote-entry.hve[data-state="error"] > .hve-seal,
+a.honor-vote-entry.hve[data-state="upcoming"] > .hve-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  align-self: center;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--hve-quiet-icon);
+}
+a.honor-vote-entry.hve[data-state="loading"] > .hve-seal > svg,
+a.honor-vote-entry.hve[data-state="error"] > .hve-seal > svg,
+a.honor-vote-entry.hve[data-state="upcoming"] > .hve-seal > svg { display: none; width: 18px; height: 18px; }
+a.honor-vote-entry.hve[data-state="loading"] > .hve-seal > svg.hve-quiet-glyph,
+a.honor-vote-entry.hve[data-state="error"] > .hve-seal > svg.hve-quiet-glyph,
+a.honor-vote-entry.hve[data-state="upcoming"] > .hve-seal > svg.hve-quiet-glyph { display: block; width: 18px; height: 18px; }
+
+/* 中：一行常规 sans 文案（周期 · 提名未开启 · 开启时间）；窄屏自然折成两行，仍很矮 */
+a.honor-vote-entry.hve[data-state="loading"] > .hve-copy,
+a.honor-vote-entry.hve[data-state="error"] > .hve-copy,
+a.honor-vote-entry.hve[data-state="upcoming"] > .hve-copy {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px 8px;
+  min-width: 0;
+}
+a.honor-vote-entry.hve[data-state="loading"] .hve-eyebrow,
+a.honor-vote-entry.hve[data-state="error"] .hve-eyebrow,
+a.honor-vote-entry.hve[data-state="upcoming"] .hve-eyebrow {
+  display: inline;
+  max-width: none;
+  margin: 0;
+  font-family: var(--hve-sans);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: .01em;
+  color: var(--hve-quiet-ink);
+  overflow-wrap: anywhere;
+}
+a.honor-vote-entry.hve[data-state="loading"] .hve-eyebrow:empty,
+a.honor-vote-entry.hve[data-state="error"] .hve-eyebrow:empty,
+a.honor-vote-entry.hve[data-state="upcoming"] .hve-eyebrow:empty { display: none; }
+a.honor-vote-entry.hve[data-state="loading"] .hve-eyebrow:not(:empty)::after,
+a.honor-vote-entry.hve[data-state="error"] .hve-eyebrow:not(:empty)::after,
+a.honor-vote-entry.hve[data-state="upcoming"] .hve-eyebrow:not(:empty)::after {
+  content: "·";
+  margin-left: 7px;
+  color: var(--hve-quiet-sep);
+  font-weight: 400;
+}
+a.honor-vote-entry.hve[data-state="loading"] .hve-title,
+a.honor-vote-entry.hve[data-state="error"] .hve-title,
+a.honor-vote-entry.hve[data-state="upcoming"] .hve-title {
+  display: inline;
+  max-width: none;
+  margin: 0;
+  font-family: var(--hve-sans);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.55;
+  letter-spacing: .02em;
+  color: var(--hve-quiet-strong);
+  text-shadow: none;
+  overflow-wrap: anywhere;
+}
+a.honor-vote-entry.hve[data-state="loading"] .hve-status-row,
+a.honor-vote-entry.hve[data-state="error"] .hve-status-row,
+a.honor-vote-entry.hve[data-state="upcoming"] .hve-status-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin: 0;
+  padding: 0;
+  max-width: none;
+  min-width: 0;
+}
+a.honor-vote-entry.hve[data-state="loading"] .hve-badge,
+a.honor-vote-entry.hve[data-state="error"] .hve-badge,
+a.honor-vote-entry.hve[data-state="upcoming"] .hve-badge { display: none; }
+a.honor-vote-entry.hve[data-state="loading"] .hve-meta,
+a.honor-vote-entry.hve[data-state="error"] .hve-meta,
+a.honor-vote-entry.hve[data-state="upcoming"] .hve-meta {
+  display: inline;
+  font-family: var(--hve-sans);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: .01em;
+  color: var(--hve-quiet-ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+a.honor-vote-entry.hve[data-state="loading"] .hve-meta:empty,
+a.honor-vote-entry.hve[data-state="error"] .hve-meta:empty,
+a.honor-vote-entry.hve[data-state="upcoming"] .hve-meta:empty { display: none; }
+a.honor-vote-entry.hve[data-state="loading"] .hve-meta:not(:empty)::before,
+a.honor-vote-entry.hve[data-state="error"] .hve-meta:not(:empty)::before,
+a.honor-vote-entry.hve[data-state="upcoming"] .hve-meta:not(:empty)::before {
+  content: "·";
+  margin-right: 7px;
+  color: var(--hve-quiet-sep);
+  font-weight: 400;
+}
+/* quiet 下彻底移除 CTA / 箭头 / 金色胶囊的任何占位与视觉 */
+a.honor-vote-entry.hve[data-state="loading"] > .hve-cta,
+a.honor-vote-entry.hve[data-state="error"] > .hve-cta,
+a.honor-vote-entry.hve[data-state="upcoming"] > .hve-cta { display: none; }
+
+/* 手机 quiet：同一条小纸只需略收内边距；文字仍 14–14.5px，390/320 自然折为两行、总高约 60–70px */
+@media (max-width: 720px) {
+  a.honor-vote-entry.hve[data-state="loading"],
+  a.honor-vote-entry.hve[data-state="error"],
+  a.honor-vote-entry.hve[data-state="upcoming"] {
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    column-gap: 8px;
+  }
+}
+@media (max-width: 360px) {
+  a.honor-vote-entry.hve[data-state="loading"],
+  a.honor-vote-entry.hve[data-state="error"],
+  a.honor-vote-entry.hve[data-state="upcoming"] { padding: 10px 11px; column-gap: 7px; }
+}
+
+/* 手机 narrow：文字自然换行时，开启时间落到第二行——隐藏它前面的分隔点，避免行首出现孤立的「·」；
+   周期后的那一个「·」留在第一行末尾（2026 年 12 月 · 提名未开启 / 12-31 00:00 开始提名）。
+   分隔点只是 CSS 装饰，meta 文本本身保持完整可访问（aria-label / live 也完整）。 */
+@media (max-width: 480px) {
+  a.honor-vote-entry.hve[data-state="loading"] .hve-meta:not(:empty)::before,
+  a.honor-vote-entry.hve[data-state="error"] .hve-meta:not(:empty)::before,
+  a.honor-vote-entry.hve[data-state="upcoming"] .hve-meta:not(:empty)::before {
+    content: none;
+    display: none;
+    margin: 0;
+  }
+}
+
+/* ============================================================
+ * 第 9 轮：quiet 重排 —— 居中紧凑的暖纸提示牌（仅 loading / error / upcoming）
+ * 低调但精致专业：外框只包住内容（fit-content）并在主内容区水平居中；整行文案居中、单行不折行；
+ * 左小钟 18px 与文字垂直中心对齐；圆角 999px 柔和胶囊、浅暖纸底、淡金棕细边、仅一层极轻内高光（无投影/无渐变）。
+ * 文字层级：周期稍弱暖棕 15px/500 ·「提名未开启」深暖棕 15.5px/700 · 开启时间金棕 15px/600 · 分隔点低对比纤细。
+ * 交互语义完全沿用第 8 轮：无 CTA/无链接/role=note/不可 Tab/无 hover 提升/无任何动效。
+ * 其余状态（nominating / voting / collecting / ended）与动效规则一律未动。
+ * ============================================================ */
+a.honor-vote-entry.hve[data-state="loading"],
+a.honor-vote-entry.hve[data-state="error"],
+a.honor-vote-entry.hve[data-state="upcoming"] {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 11px;
+  row-gap: 0;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 0;
+  margin: 0 auto 16px;
+  padding: 10px 26px;
+  border: 1px solid var(--hve-quiet-border);
+  border-radius: 999px;
+  background-color: var(--hve-quiet-bg);
+  background-image: none;
+  color: var(--hve-quiet-ink);
+  font-family: var(--hve-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  box-shadow: inset 0 1px 0 var(--hve-quiet-highlight);
+  overflow: visible;
+  cursor: default;
+  pointer-events: auto;
+  text-decoration: none;
+}
+/* hover 保持原样：不提升、不变色、阴影保持同一层极轻内高光 */
+a.honor-vote-entry.hve[data-state="loading"]:hover,
+a.honor-vote-entry.hve[data-state="error"]:hover,
+a.honor-vote-entry.hve[data-state="upcoming"]:hover {
+  border-color: var(--hve-quiet-border);
+  background-color: var(--hve-quiet-bg);
+  box-shadow: inset 0 1px 0 var(--hve-quiet-highlight);
+}
+a.honor-vote-entry.hve[data-state="loading"]:focus-visible,
+a.honor-vote-entry.hve[data-state="error"]:focus-visible,
+a.honor-vote-entry.hve[data-state="upcoming"]:focus-visible { outline: none; }
+/* 左：小钟与整行文字垂直中心对齐（尺寸/颜色沿用第 8 轮 18px 小线稿） */
+a.honor-vote-entry.hve[data-state="loading"] > .hve-seal,
+a.honor-vote-entry.hve[data-state="error"] > .hve-seal,
+a.honor-vote-entry.hve[data-state="upcoming"] > .hve-seal { align-self: center; margin: 0; flex: none; }
+/* 文案组：以内容实际宽度为准、整组居中，三段同一行（桌面） */
+a.honor-vote-entry.hve[data-state="loading"] > .hve-copy,
+a.honor-vote-entry.hve[data-state="error"] > .hve-copy,
+a.honor-vote-entry.hve[data-state="upcoming"] > .hve-copy {
+  position: relative;
+  z-index: 1;
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 9px;
+  min-width: 0;
+  text-align: center;
+}
+a.honor-vote-entry.hve[data-state="loading"] .hve-eyebrow,
+a.honor-vote-entry.hve[data-state="error"] .hve-eyebrow,
+a.honor-vote-entry.hve[data-state="upcoming"] .hve-eyebrow {
+  display: inline;
+  max-width: none;
+  margin: 0;
+  font-family: var(--hve-sans);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: .02em;
+  color: var(--hve-quiet-period);
+  overflow-wrap: anywhere;
+}
+a.honor-vote-entry.hve[data-state="loading"] .hve-title,
+a.honor-vote-entry.hve[data-state="error"] .hve-title,
+a.honor-vote-entry.hve[data-state="upcoming"] .hve-title {
+  display: inline;
+  max-width: none;
+  margin: 0;
+  font-family: var(--hve-sans);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: .03em;
+  color: var(--hve-quiet-strong);
+  text-shadow: none;
+  overflow-wrap: anywhere;
+}
+a.honor-vote-entry.hve[data-state="loading"] .hve-status-row,
+a.honor-vote-entry.hve[data-state="error"] .hve-status-row,
+a.honor-vote-entry.hve[data-state="upcoming"] .hve-status-row {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  max-width: none;
+  min-width: 0;
+}
+a.honor-vote-entry.hve[data-state="loading"] .hve-meta,
+a.honor-vote-entry.hve[data-state="error"] .hve-meta,
+a.honor-vote-entry.hve[data-state="upcoming"] .hve-meta {
+  display: inline;
+  font-family: var(--hve-sans);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: .015em;
+  color: var(--hve-quiet-time);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* 手机 390 / 320：紧凑居中牌（宽约 270–290px，高约 70px）；文字两行且每行居中，小钟在左与整组垂直居中；第二行无行首孤立点 */
+@media (max-width: 480px) {
+  a.honor-vote-entry.hve[data-state="loading"],
+  a.honor-vote-entry.hve[data-state="error"],
+  a.honor-vote-entry.hve[data-state="upcoming"] {
+    width: fit-content;
+    max-width: min(100%, 18em);
+    margin: 0 auto 14px;
+    padding: 10px 20px;
+    border-radius: 18px;
+    column-gap: 9px;
+    align-items: center;
+    justify-content: center;
+  }
+  a.honor-vote-entry.hve[data-state="loading"] > .hve-seal,
+  a.honor-vote-entry.hve[data-state="error"] > .hve-seal,
+  a.honor-vote-entry.hve[data-state="upcoming"] > .hve-seal { align-self: center; margin: 0; }
+  a.honor-vote-entry.hve[data-state="loading"] > .hve-copy,
+  a.honor-vote-entry.hve[data-state="error"] > .hve-copy,
+  a.honor-vote-entry.hve[data-state="upcoming"] > .hve-copy {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 3px 8px;
+    text-align: center;
+  }
+  a.honor-vote-entry.hve[data-state="loading"] .hve-status-row,
+  a.honor-vote-entry.hve[data-state="error"] .hve-status-row,
+  a.honor-vote-entry.hve[data-state="upcoming"] .hve-status-row { flex: 0 1 auto; justify-content: center; }
+  /* 时间前的分隔点在窄屏（文字换行时）隐藏，保证开启时间落第二行时行首没有孤立的「·」；meta 文本保持完整 */
+  a.honor-vote-entry.hve[data-state="loading"] .hve-meta:not(:empty)::before,
+  a.honor-vote-entry.hve[data-state="error"] .hve-meta:not(:empty)::before,
+  a.honor-vote-entry.hve[data-state="upcoming"] .hve-meta:not(:empty)::before {
+    content: none;
+    display: none;
+    margin: 0;
+  }
+}
