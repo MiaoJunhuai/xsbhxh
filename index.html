@@ -836,6 +836,40 @@
 
   footer a { color: var(--ink-2); text-decoration: none; border-bottom: 1px dashed var(--ink-3); }
   footer a:hover { color: var(--green-d); }
+  footer .foot-links {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-top: 12px;
+  }
+  footer .foot-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--ink-2);
+    font-weight: 700;
+    letter-spacing: .3px;
+    transition: color .18s ease, border-color .18s ease;
+  }
+  footer .foot-link:hover,
+  footer .foot-link:focus-visible {
+    color: var(--green-d);
+    border-color: currentColor;
+  }
+  footer .foot-link:focus-visible {
+    outline: 2px solid var(--green);
+    outline-offset: 2px;
+  }
+  footer .foot-link svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
 
   /* ================= 响应式 ================= */
   @media (max-width: 760px) {
@@ -1211,6 +1245,12 @@ html[data-theme="dark"] .hero-copy h1 { text-shadow: 0 1px 0 rgba(0, 0, 0, .5); 
 
 <footer>
   <p class="foot-title">新手保护联盟 · 守护每一位新手</p>
+  <p class="foot-links">
+    <a class="foot-link" href="https://ifdian.net/a/daoligedao" target="_blank" rel="noopener noreferrer" aria-label="在新窗口打开爱发电主页">
+      爱发电主页
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+    </a>
+  </p>
 </footer>
 
 <script>
