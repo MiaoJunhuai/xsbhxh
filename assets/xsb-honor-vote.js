@@ -350,18 +350,27 @@
       return (name || "").trim();
     }
   }
-  function manifestEntry(name) {
+  function manifestEntry(name, period) {
     const w = window;
     const mf = w.XSB_VOTE_AVATARS;
-    if (!mf || typeof mf !== "object" || !mf.images || typeof mf.images !== "object") return null;
-    const raw = mf.images[normalizeVoteName(name)];
-    if (!raw || typeof raw !== "object") return null;
-    const obj = raw;
-    const file = typeof obj.file === "string" ? obj.file : "";
-    const width = typeof obj.width === "number" && Number.isFinite(obj.width) && obj.width > 0 ? obj.width : 0;
-    const height = typeof obj.height === "number" && Number.isFinite(obj.height) && obj.height > 0 ? obj.height : 0;
-    if (!file || !width || !height) return null;
-    return { file, width, height };
+    if (!mf || typeof mf !== "object") return null;
+    const pick = (bag) => {
+      if (!bag || typeof bag !== "object") return null;
+      const raw = bag[normalizeVoteName(name)];
+      if (!raw || typeof raw !== "object") return null;
+      const obj = raw;
+      const file = typeof obj.file === "string" ? obj.file : "";
+      const width = typeof obj.width === "number" && Number.isFinite(obj.width) && obj.width > 0 ? obj.width : 0;
+      const height = typeof obj.height === "number" && Number.isFinite(obj.height) && obj.height > 0 ? obj.height : 0;
+      if (!file || !width || !height) return null;
+      return { file, width, height };
+    };
+    const p = typeof period === "string" ? period : "";
+    const periods = mf.periods;
+    if (p && periods && typeof periods === "object" && Object.prototype.hasOwnProperty.call(periods, p)) {
+      return pick(periods[p]);
+    }
+    return pick(mf.images);
   }
   function inlinePlaceholderSvg() {
     const wrap = document.createElement("template");
@@ -386,8 +395,8 @@
     }
     return inlinePlaceholderSvg();
   }
-  function buildPixelImage(name, naturalScale = true) {
-    const entry = manifestEntry(name);
+  function buildPixelImage(name, naturalScale = true, period = "") {
+    const entry = manifestEntry(name, period);
     if (!entry) return null;
     const img = document.createElement("img");
     img.alt = "";
@@ -405,9 +414,9 @@
     img.src = ASSET_BASE + encodeURIComponent(entry.file);
     return img;
   }
-  function buildAvatar(name, containerClass) {
+  function buildAvatar(name, containerClass, period = "") {
     const box = el("div", "hv-art " + containerClass);
-    const img = buildPixelImage(name);
+    const img = buildPixelImage(name, true, period);
     if (img) {
       img.addEventListener("error", () => {
         box.replaceChildren(buildPlaceholder());
@@ -418,9 +427,9 @@
     }
     return box;
   }
-  function buildChoiceAvatar(name) {
+  function buildChoiceAvatar(name, period = "") {
     const box = el("div", "hv-cand-art");
-    const img = buildPixelImage(name, false);
+    const img = buildPixelImage(name, false, period);
     if (img) {
       img.addEventListener("error", () => {
         box.replaceChildren(buildPlaceholder());
@@ -1379,7 +1388,7 @@
       return panel;
     }
     if (cat.has_voted === true) {
-      panel.append(renderRankingPanel(voting, cat));
+      panel.append(renderRankingPanel(voting, cat, portal.selected_period));
       return panel;
     }
     if (!votingIsOpen(voting)) {
@@ -1401,7 +1410,7 @@
   function rankValue(v) {
     return typeof v === "number" && Number.isFinite(v) ? v : Infinity;
   }
-  function renderRankingPanel(voting, cat) {
+  function renderRankingPanel(voting, cat, period = "") {
     const open = votingIsOpen(voting);
     const ranking = cat.ranking;
     const card = el("div", "vv-card hv-result");
@@ -1477,7 +1486,7 @@
       tdRank.append(no);
       const tdPerson = el("td", "hv-rank-person");
       const inner = el("div", "hv-rank-person-inner");
-      inner.append(buildAvatar(typeof row.name === "string" ? row.name : "", "hv-rank-art"));
+      inner.append(buildAvatar(typeof row.name === "string" ? row.name : "", "hv-rank-art", period));
       const nm = el("span", "hv-rank-name");
       nm.textContent = typeof row.name === "string" ? row.name : "";
       inner.append(nm);
@@ -1924,7 +1933,7 @@
       btn.type = "button";
       btn.setAttribute("aria-pressed", on ? "true" : "false");
       btn.setAttribute("data-candidate-id", String(cand.id));
-      const art = buildChoiceAvatar(typeof cand.name === "string" ? cand.name : "");
+      const art = buildChoiceAvatar(typeof cand.name === "string" ? cand.name : "", portal.selected_period);
       const nm = el("span", "hv-cand-name");
       nm.textContent = typeof cand.name === "string" ? cand.name : "";
       const mark = el("span", "hv-cand-mark");
