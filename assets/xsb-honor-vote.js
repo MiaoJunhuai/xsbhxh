@@ -1595,8 +1595,6 @@
         const idNum = Number(btn.getAttribute("data-candidate-id"));
         const on = draft.selected.indexOf(idNum) >= 0;
         btn.setAttribute("aria-pressed", on ? "true" : "false");
-        const mark = btn.querySelector(".hv-cand-mark");
-        if (mark) mark.hidden = !on;
       });
     }
     const countEl = appEl.querySelector("[data-hv-pick-count]");
@@ -1938,7 +1936,6 @@
       nm.textContent = typeof cand.name === "string" ? cand.name : "";
       const mark = el("span", "hv-cand-mark");
       mark.setAttribute("aria-hidden", "true");
-      mark.hidden = !on;
       mark.append(icon("check"));
       btn.append(art, nm, mark);
       btn.addEventListener("click", () => {

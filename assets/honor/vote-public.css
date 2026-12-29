@@ -417,12 +417,22 @@ html.hv-modal-open body { overflow: hidden; }
   border-radius: 50%;
   display: grid;
   place-items: center;
+  /* 未选中：空心圆圈提示可点选；选中后由 aria-pressed 切换成实心圆 + 勾 */
+  background: transparent;
+  color: var(--vv-accent);
+  border: 2px solid var(--vv-border-strong);
+  pointer-events: none;
+}
+.hv-cand-mark svg { width: 14px; height: 14px; stroke-width: 2.2; display: none; }
+.hv-cand[aria-pressed="false"]:hover .hv-cand-mark { border-color: var(--vv-accent); background: var(--vv-accent-soft); }
+.hv-cand[aria-pressed="true"] .hv-cand-mark {
   background: var(--vv-accent);
   color: var(--vv-surface-raised);
   border: 1px solid var(--vv-surface-raised);
-  pointer-events: none;
 }
-.hv-cand-mark svg { width: 14px; height: 14px; stroke-width: 2.2; display: block; }
+.hv-cand[aria-pressed="true"] .hv-cand-mark svg { display: block; }
+/* 名额已满：未选中的卡片虚线框，不再显示空心圆圈暗示可勾选；已选中的仍可点按取消 */
+.hv-cands.is-full .hv-cand[aria-pressed="false"] .hv-cand-mark { display: none; }
 /* 排行 / 结果卡仍按原图宽高（H16 整数缩放，buildPixelImage naturalScale=true）；以下为通用基础规则 */
 .hv-art { display: block; margin: 0 auto; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
 .hv-art img { display: block; margin: 0 auto; }
