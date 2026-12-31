@@ -61,7 +61,8 @@ const CHANGELOG = [
       {
         type: 'ux', title: '优化体验',
         items: [
-          '账单查询页的「共 N 张」挪到「云端账单 / 本地文件夹」切换按钮旁边，一眼就能看到。'
+          '账单查询页的「共 N 张」挪到「云端账单 / 本地文件夹」切换按钮旁边，一眼就能看到。',
+          '交易税表头右侧新增说明按钮，可查看摆摊阶梯交易税率和当面交易税说明。'
         ]
       }
     ]
@@ -733,6 +734,9 @@ const CHANGELOG = [
  *   - 以后发布新版本（CHANGELOG[0].version 变化）红点会再次出现
  * ============================================================ */
 const CHANGELOG_SEEN_KEY = 'xsb_changelog_seen_v1';
+/* 「新」标签的起始基线：更早的旧历史版本不补标「新」；
+ * 从基线到最新之间、用户没读过的版本全部标「新」（以后跨日期 / 连续发多个版本也按这条规则）。 */
+const CHANGELOG_NEW_BASELINE = 'v0.6.61-1d';
 function changelogLatestVersion() {
   return (CHANGELOG[0] && CHANGELOG[0].version) || '';
 }
@@ -755,10 +759,30 @@ function markChangelogSeen() {
   try { localStorage.setItem(CHANGELOG_SEEN_KEY, changelogLatestVersion()); } catch (e) {}
   syncChangelogDot();
 }
+/* 未读的新条目索引（最新在前）：
+ *   - 已读版本在基线及之后：它之前（更新）的所有条目都算未读，全部标新；
+ *   - 已读的是基线之前的旧版本 / 已合并的旧版本 / 没有已读记录：从基线到最新的条目全部标新；
+ *   - 已读就是最新版本：没有新条目。
+ * 更早的旧历史版本（基线之前）不补标「新」。 */
+function changelogNewIndexes() {
+  const cur = changelogLatestVersion();
+  if (!cur) return [];
+  let seen = '';
+  try { seen = localStorage.getItem(CHANGELOG_SEEN_KEY) || ''; } catch (e) {}
+  if (seen === cur) return [];
+  const baselineIdx = CHANGELOG.findIndex((g) => g.version === CHANGELOG_NEW_BASELINE);
+  const floorIdx = baselineIdx >= 0 ? baselineIdx : Math.max(0, CHANGELOG.length - 1);
+  let seenIdx = -1;
+  if (seen) seenIdx = CHANGELOG.findIndex((g) => g.version === seen);
+  const upper = (seenIdx >= 0 && seenIdx <= floorIdx) ? seenIdx : floorIdx + 1;
+  const out = [];
+  for (let i = 0; i < upper; i++) out.push(i);
+  return out;
+}
 function openChangelog() {
-  const isNew = changelogIsUnread();
+  const unread = new Set(changelogNewIndexes());
   const body = CHANGELOG.map((g, i) => {
-    const isNewItem = isNew && i === 0;
+    const isNewItem = unread.has(i);
     return '<div class="changelog-item' + (isNewItem ? ' is-new' : '') + '">' +
       '<div class="changelog-date">' +
         (g.version ? '<span class="changelog-ver">' + ESC(g.version) + '</span>' : '') +
