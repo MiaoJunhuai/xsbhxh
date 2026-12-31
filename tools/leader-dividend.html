@@ -115,7 +115,7 @@
     </script>
     <script defer src="../assets/bill-core.js?v=1"></script>
     <script defer src="../assets/bill-ui.js?v=1"></script>
-    <script defer src="../assets/bill-changelog.js?v=4"></script>
+    <script defer src="../assets/bill-changelog.js?v=5"></script>
     <script defer src="../assets/bill-banner-editor.js?v=1"></script>
     <script defer src="../assets/bill-banner-wall.js?v=1"></script>
     <script defer src="../assets/bill-notices.js?v=1"></script>
@@ -1061,7 +1061,7 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     border: 1px solid #e2e8f0; background: #fff; color: #64748b; cursor: pointer;
 }
 .q-view.is-active { background: #eef2ff; border-color: #c7d2fe; color: #4f46e5; }
-.q-count { margin-left: auto; font-size: .78rem; color: #8792a2; }
+.q-count { font-size: .78rem; color: #8792a2; white-space: nowrap; }
 
 .q-result { display: flex; flex-direction: column; gap: 9px; }
 .q-empty { text-align: center; padding: 44px 16px; color: #9aa5b4; font-size: .86rem; }
@@ -2439,6 +2439,13 @@ tr.over-limit td { background: #fecaca; transition: background-color 0.12s ease;
     width: 5px; height: 5px; border-radius: 50%; background: #cbd5e1;
 }
 .changelog-group li + li { margin-top: 4px; }
+/* 未读的新版本：只在标题旁显示红底「新」小标签，不整框铺底色、不加边框、不改徽章和日期；
+ * 看过一次后「新」标签消失，恢复普通样式 */
+.changelog-new-tag {
+    display: inline-flex; align-items: center; padding: 0 6px; border-radius: 999px;
+    background: #ef4444; color: #fff; font-size: .64rem; font-weight: 700;
+    line-height: 1.7; letter-spacing: .02em;
+}
 
 /* Bug 反馈按钮：和右边的认证按钮同一形制，只把颜色换成红色 */
 .cert-btn.bug-report-btn {
