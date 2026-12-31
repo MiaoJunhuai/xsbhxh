@@ -65,6 +65,7 @@
     --amber: #b8861e;
     --radius: 22px;
     --shadow: 0 18px 40px -26px rgba(90, 66, 30, .45);
+    --photo-cycle: 8s;             /* 第三张合影（两态）的渐变轮替周期：小图与大图共用 */
   }
 
   * { box-sizing: border-box; }
@@ -678,13 +679,41 @@
     line-height: 1.95;
   }
 
+  /* 关于我们的活动合影：三张合影像荣誉榜一样自动横向无缝滚动（从右往左）。
+     轨道里放两组相同内容，动画平移 -50%（复用荣誉榜的 honor-marquee 关键帧）。
+     第三张跨年合影有「基础合影 / 祝福字版」两态，小图和大图都走同一套 photo-crossfade 渐变轮替。 */
   .about-photos {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px;
+    --photo-gap: 18px;
+    --photo-w: clamp(260px, 40vw, 470px);
+    position: relative;
+    overflow: hidden;
+    overflow: clip;                /* 同样裁切但不成为滚动容器：焦点移入 / 离开时不会把轨道滚偏 */
+    padding: 2px 0;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 4%, #000 96%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 4%, #000 96%, transparent 100%);
   }
 
+  .photos-track {
+    display: flex;
+    width: max-content;
+    animation: honor-marquee var(--photos-duration, 24s) linear infinite;
+    will-change: transform;
+  }
+
+  .photos-group {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--photo-gap);
+    padding-right: var(--photo-gap);
+  }
+
+  .about-photos:hover .photos-track,
+  .about-photos:focus-within .photos-track { animation-play-state: paused; }
+
   .about-photos figure {
+    flex: none;
+    width: var(--photo-w);
     margin: 0;
     padding: 10px;
     background: #fffdf9;
@@ -699,8 +728,6 @@
     display: block;
     width: 100%;
     height: auto;
-    aspect-ratio: 16 / 9;
-    object-fit: cover;
     border-radius: 12px;
     background: #f3ead9;
   }
@@ -726,12 +753,45 @@
     display: block;
     width: 100%;
     height: auto;
-    aspect-ratio: 16 / 9;
-    object-fit: cover;
     border-radius: 12px;
     background: #f3ead9;
     transition: transform .3s ease;
   }
+
+  /* 第三张合影小图：两张同尺寸图叠放。前两张素材是 16:9，跨年素材是 4:3，各按自身完整比例展示、不裁人 */
+  .photo-cycle {
+    position: relative;
+    display: block;
+    aspect-ratio: 1600 / 1198;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #0b0d2a;
+  }
+
+  .photo-cycle picture {
+    position: absolute;
+    inset: 0;
+  }
+
+  .photo-cycle img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 0;
+  }
+
+  /* 两态互补：A 显示 0–40%、淡出 40–50%、隐藏 50–90%、淡入 90–100%；B 延迟半个周期正好反相。
+     任何时刻两张图的不透明度之和都是 1，渐变时不会露出底色。 */
+  @keyframes photo-crossfade {
+    0%, 40% { opacity: 1; }
+    50%, 90% { opacity: 0; }
+    100% { opacity: 1; }
+  }
+
+  .photo-cycle img { animation: photo-crossfade var(--photo-cycle, 8s) ease-in-out infinite; }
+  .photo-cycle picture:nth-child(2) img { animation-delay: calc(var(--photo-cycle, 8s) / -2); }
 
   .photo-link::after {
     content: "点击查看大图";
@@ -771,10 +831,11 @@
     backdrop-filter: blur(6px);
     opacity: 0;
     visibility: hidden;
-    transition: opacity .22s ease, visibility .22s;
+    /* 关闭：先淡出透明度，.22s 后再隐藏；打开：可见性立即生效，关闭按钮才能马上收到焦点（G6） */
+    transition: opacity .22s ease, visibility 0s linear .22s;
   }
 
-  .lightbox.is-open { opacity: 1; visibility: visible; }
+  .lightbox.is-open { opacity: 1; visibility: visible; transition: opacity .22s ease, visibility 0s linear 0s; }
 
   .lightbox-stage {
     width: 100%;
@@ -792,6 +853,42 @@
     border-radius: 14px;
     background: #fff;
     box-shadow: 0 30px 80px rgba(0, 0, 0, .5);
+  }
+
+  /* 第三张合影大图：两张图叠放在同一画框里，打开时动画才启动（每次从基础合影开始渐变）；
+     画框按 4:3 素材比例同时受视口宽、高约束，手机横竖屏都不溢出。 */
+  .lightbox .lightbox-cycle {
+    position: relative;
+    width: min(1200px, calc(100vw - 48px), calc(88vh * 1600 / 1198));
+    aspect-ratio: 1600 / 1198;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #0b0d2a;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .5);
+  }
+
+  .lightbox .lightbox-cycle img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    object-fit: cover;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    opacity: 0;
+  }
+
+  .lightbox .lightbox-cycle img.photo-state-a { opacity: 1; }
+
+  .lightbox.is-open .lightbox-cycle img {
+    animation: photo-crossfade var(--photo-cycle, 8s) ease-in-out infinite;
+  }
+
+  .lightbox.is-open .lightbox-cycle img.photo-state-b {
+    animation-delay: calc(var(--photo-cycle, 8s) / -2);
   }
 
   .lightbox-close {
@@ -813,6 +910,27 @@
   }
 
   .lightbox-close:hover { background: rgba(255, 255, 255, .3); }
+
+  .lightbox-close svg { width: 20px; height: 20px; display: block; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .photos-track { animation: none; }
+    .about-photos {
+      overflow-x: auto;
+      overflow-y: hidden;
+      overscroll-behavior-x: contain;
+      touch-action: pan-x pan-y;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(120, 98, 64, .35) transparent;
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+    .photos-group[aria-hidden="true"] { display: none; }
+    .photo-cycle img { animation: none; }
+    .photo-cycle picture:nth-child(2) { display: none; }
+    .lightbox.is-open .lightbox-cycle img { animation: none; }
+    .lightbox.is-open .lightbox-cycle img.photo-state-b { display: none; }
+  }
 
   /* ================= 页脚 ================= */
   footer {
@@ -890,7 +1008,7 @@
     .about-panel { padding: 18px; border-radius: 20px; }
     .about-honor { margin-top: 16px; }
     .about-copy { font-size: 14px; margin-bottom: 16px; }
-    .about-photos { grid-template-columns: 1fr; gap: 14px; }
+    .about-photos { --photo-gap: 14px; --photo-w: min(74vw, 340px); }
     .cards { grid-template-columns: 1fr; gap: 14px; }
     .card { padding: 20px; }
     .card-feature {
@@ -1012,7 +1130,7 @@ html[data-theme="dark"] .hero-copy h1 { text-shadow: 0 1px 0 rgba(0, 0, 0, .5); 
       <a class="card" href="tools/leader-dividend.html" style="--accent:#3e8fc1;--accent-soft:#e9f3fb">
         <div class="card-top">
           <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/></svg></span>
-          <span class="card-tag">v0.6.58-1d</span>
+          <span class="card-tag">v0.6.59-1d</span>
         </div>
         <h3>团长结账工具 <span class="beta-badge">Beta · 测试中</span></h3>
         <p>按权重和队伍分配远征收益：金币 / 人民币双货币、摆摊税与奶补、团长转队长或一人付所有，支持一键粘贴人员、分队和截图发给队员。</p>
@@ -1115,24 +1233,80 @@ html[data-theme="dark"] .hero-copy h1 { text-shadow: 0 1px 0 rgba(0, 0, 0, .5); 
     <div class="about-panel">
       <p class="about-copy">新手保护联盟是致力于保护新手的家族联盟。我们平时一起开远征、打副本，也会组织家族活动。希望每个刚入坑的新手都有人带、有规则可依，也能在这里找到一起玩下去的伙伴。</p>
       <div class="about-photos">
-        <figure>
-          <a class="photo-link" href="assets/activity-1.webp" data-lightbox>
-            <picture>
-              <source srcset="assets/activity-1.webp" type="image/webp" />
-              <img src="assets/activity-1.jpg" width="1200" height="675" loading="lazy" alt="第一届活动合影" />
-            </picture>
-          </a>
-          <figcaption>第一届活动合影</figcaption>
-        </figure>
-        <figure>
-          <a class="photo-link" href="assets/activity-2.webp" data-lightbox>
-            <picture>
-              <source srcset="assets/activity-2.webp" type="image/webp" />
-              <img src="assets/activity-2.jpg" width="1200" height="675" loading="lazy" alt="第二届活动合影" />
-            </picture>
-          </a>
-          <figcaption>第二届活动合影</figcaption>
-        </figure>
+        <!-- 两组相同内容实现无缝循环；第二组只作视觉副本（aria-hidden + tabindex=-1）。
+             第三张跨年合影：基础合影与祝福字版叠放，小图轮替 photo-crossfade；大图由 assets/xsb-home-photos.js 读取 data-lightbox-cycle 展示。 -->
+        <div class="photos-track" style="--photos-duration:24s">
+          <div class="photos-group">
+            <figure>
+              <a class="photo-link" href="assets/activity-1.webp" data-lightbox>
+                <picture>
+                  <source srcset="assets/activity-1.webp" type="image/webp" />
+                  <img src="assets/activity-1.jpg" width="1200" height="675" loading="lazy" alt="第一届活动合影" />
+                </picture>
+              </a>
+              <figcaption>第一届活动合影</figcaption>
+            </figure>
+            <figure>
+              <a class="photo-link" href="assets/activity-2.webp" data-lightbox>
+                <picture>
+                  <source srcset="assets/activity-2.webp" type="image/webp" />
+                  <img src="assets/activity-2.jpg" width="1200" height="675" loading="lazy" alt="第二届活动合影" />
+                </picture>
+              </a>
+              <figcaption>第二届活动合影</figcaption>
+            </figure>
+            <figure>
+              <a class="photo-link" href="assets/activity-3.webp" data-lightbox data-lightbox-cycle="assets/activity-3-wish.webp">
+                <span class="photo-cycle">
+                  <picture>
+                    <source srcset="assets/activity-3.webp" type="image/webp" />
+                    <img src="assets/activity-3.jpg" width="1600" height="1198" loading="lazy" alt="2026-2027 跨年活动合影" draggable="false" />
+                  </picture>
+                  <picture aria-hidden="true">
+                    <source srcset="assets/activity-3-wish.webp" type="image/webp" />
+                    <img src="assets/activity-3-wish.jpg" width="1600" height="1198" loading="lazy" alt="" draggable="false" />
+                  </picture>
+                </span>
+              </a>
+              <figcaption>2026-2027 跨年合影</figcaption>
+            </figure>
+          </div>
+          <div class="photos-group" aria-hidden="true">
+            <figure>
+              <a class="photo-link" href="assets/activity-1.webp" data-lightbox tabindex="-1">
+                <picture>
+                  <source srcset="assets/activity-1.webp" type="image/webp" />
+                  <img src="assets/activity-1.jpg" width="1200" height="675" loading="lazy" alt="" />
+                </picture>
+              </a>
+              <figcaption>第一届活动合影</figcaption>
+            </figure>
+            <figure>
+              <a class="photo-link" href="assets/activity-2.webp" data-lightbox tabindex="-1">
+                <picture>
+                  <source srcset="assets/activity-2.webp" type="image/webp" />
+                  <img src="assets/activity-2.jpg" width="1200" height="675" loading="lazy" alt="" />
+                </picture>
+              </a>
+              <figcaption>第二届活动合影</figcaption>
+            </figure>
+            <figure>
+              <a class="photo-link" href="assets/activity-3.webp" data-lightbox data-lightbox-cycle="assets/activity-3-wish.webp" tabindex="-1">
+                <span class="photo-cycle">
+                  <picture>
+                    <source srcset="assets/activity-3.webp" type="image/webp" />
+                    <img src="assets/activity-3.jpg" width="1600" height="1198" loading="lazy" alt="" draggable="false" />
+                  </picture>
+                  <picture aria-hidden="true">
+                    <source srcset="assets/activity-3-wish.webp" type="image/webp" />
+                    <img src="assets/activity-3-wish.jpg" width="1600" height="1198" loading="lazy" alt="" draggable="false" />
+                  </picture>
+                </span>
+              </a>
+              <figcaption>2026-2027 跨年合影</figcaption>
+            </figure>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1253,79 +1427,8 @@ html[data-theme="dark"] .hero-copy h1 { text-shadow: 0 1px 0 rgba(0, 0, 0, .5); 
   </p>
 </footer>
 
+<script defer src="assets/xsb-home-photos.js?v=1"></script>
 <script>
-  (function () {
-    var links = Array.prototype.slice.call(document.querySelectorAll('[data-lightbox]'));
-    if (!links.length) return;
-
-    var box = document.createElement('div');
-    box.className = 'lightbox';
-    box.setAttribute('role', 'dialog');
-    box.setAttribute('aria-modal', 'true');
-    box.setAttribute('aria-label', '查看大图');
-    box.innerHTML = '<button type="button" class="lightbox-close" aria-label="关闭">×</button><div class="lightbox-stage"></div>';
-    document.body.appendChild(box);
-
-    var stage = box.querySelector('.lightbox-stage');
-    var closeBtn = box.querySelector('.lightbox-close');
-    var lastFocus = null;
-    var loadToken = 0;
-
-    function open(link) {
-      var token = ++loadToken;
-      var thumb = link.querySelector('img');
-      var fullSrc = link.getAttribute('href');
-      var placeholder = thumb ? (thumb.currentSrc || thumb.src) : '';
-
-      // 每次打开都新建 img，彻底避免复用旧元素造成串图
-      var next = document.createElement('img');
-      next.alt = thumb ? thumb.alt : '';
-      if (placeholder) next.src = placeholder;
-
-      var old = stage.querySelector('img');
-      if (old) {
-        stage.replaceChild(next, old);
-      } else {
-        stage.appendChild(next);
-      }
-
-      // 预加载大图，完成后替换（丢弃过期请求，防止快速切换时串图）
-      var full = new Image();
-      full.onload = function () {
-        if (token !== loadToken) return;
-        if (next.src !== full.src) next.src = full.src;
-      };
-      full.src = fullSrc;
-
-      box.classList.add('is-open');
-      document.body.style.overflow = 'hidden';
-      lastFocus = link;
-      closeBtn.focus();
-    }
-
-    function close() {
-      loadToken++;
-      box.classList.remove('is-open');
-      document.body.style.overflow = '';
-      if (lastFocus) lastFocus.focus();
-    }
-
-    links.forEach(function (a) {
-      a.addEventListener('click', function (e) {
-        e.preventDefault();
-        open(a);
-      });
-    });
-
-    box.addEventListener('click', function (e) {
-      if (e.target === box) close();
-    });
-    closeBtn.addEventListener('click', close);
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && box.classList.contains('is-open')) close();
-    });
-  })();
-
   (function () {
     var btns = Array.prototype.slice.call(document.querySelectorAll('[data-copy]'));
     if (!btns.length) return;
