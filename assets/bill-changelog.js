@@ -49,6 +49,18 @@ function openBugReport() {
  * ============================================================ */
 const CHANGELOG = [
   {
+    version: 'v0.6.60-1d',
+    date: '2027-01-01',
+    groups: [
+      {
+        type: 'bug', title: 'Bug 修复',
+        items: [
+          '修复团长结账工具偶尔加载不出账单、账单区显示英文「leaderBadgeHtml is not defined」的问题：页面某个脚本文件偶发没下载成功时，现在会自动补载重试，全部加载完整后再显示账单；自动重试仍失败时改为中文提示和「刷新页面」按钮，不再出现英文报错。'
+        ]
+      }
+    ]
+  },
+  {
     version: 'v0.6.59-1d',
     date: '2027-01-01',
     groups: [

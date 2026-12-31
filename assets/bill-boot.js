@@ -467,35 +467,48 @@ window.addEventListener('beforeunload', (ev) => {
   ev.returnValue = '';
 });
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', boot);
-} else {
-  boot();
+// 供 index.html 内部或控制台调试用
+function exposeBillApp() {
+  window.BillApp = {
+    collectBill, applyBill, saveAndUpload, loadCloud, loadLocal, openBill, switchPane,
+    importLocal, exportToFolder, switchFolder, billFileName, shareCodeText, certCodeText, pickCode,
+    isWorkSafe, loadCertState, openCertModal, openPasteModal, shareTeamToClipboard,
+    loadCertList, saveContact, flashMemberRow,
+    openCheckinModal, closeCheckinModal,
+    openNoticeModal, closeNoticeModal, loadNoticeTemplates,
+    openNotice, openNoticeById, openNameplateUp, openNameplateProgress, closeNameplateUp, openBugReport, openBanner,
+    openAllReviews,
+    openWall, loadBannerWall, refreshWall,
+    state: ST, Store,
+    // 测试钩子：headless 里没法弹系统选文件夹对话框，直接注入数据测渲染
+    _setLocalForTest(list, versions) {
+      ST.local.list = list || [];
+      ST.local.versions = versions || {};
+      switchQSource('local');
+      renderLocalRows();
+    },
+    // 测试钩子：验证列表日期块的「周几 + 几天前」
+    _dateMetaForTest(v, ts) { return { week: weekTextOf(v), ago: agoTextOf(v, ts) }; },
+    _billCardForTest(r) { return billCardHtml(r); },
+    // 测试钩子：铭牌等级 / 气泡渲染
+    _leaderBadgeForTest(uid, name, certified, stats) { return leaderBadgeHtml(uid, name, certified, stats); },
+    _leaderLevelForTest(points) { return leaderLevel(points).key; }
+  };
 }
 
-// 供 index.html 内部或控制台调试用
-window.BillApp = {
-  collectBill, applyBill, saveAndUpload, loadCloud, loadLocal, openBill, switchPane,
-  importLocal, exportToFolder, switchFolder, billFileName, shareCodeText, certCodeText, pickCode,
-  isWorkSafe, loadCertState, openCertModal, openPasteModal, shareTeamToClipboard,
-  loadCertList, saveContact, flashMemberRow,
-  openCheckinModal, closeCheckinModal,
-  openNoticeModal, closeNoticeModal, loadNoticeTemplates,
-  openNotice, openNoticeById, openNameplateUp, openNameplateProgress, closeNameplateUp, openBugReport, openBanner,
-  openAllReviews,
-  openWall, loadBannerWall, refreshWall,
-  state: ST, Store,
-  // 测试钩子：headless 里没法弹系统选文件夹对话框，直接注入数据测渲染
-  _setLocalForTest(list, versions) {
-    ST.local.list = list || [];
-    ST.local.versions = versions || {};
-    switchQSource('local');
-    renderLocalRows();
-  },
-  // 测试钩子：验证列表日期块的「周几 + 几天前」
-  _dateMetaForTest(v, ts) { return { week: weekTextOf(v), ago: agoTextOf(v, ts) }; },
-  _billCardForTest(r) { return billCardHtml(r); },
-  // 测试钩子：铭牌等级 / 气泡渲染
-  _leaderBadgeForTest(uid, name, certified, stats) { return leaderBadgeHtml(uid, name, certified, stats); },
-  _leaderLevelForTest(points) { return leaderLevel(points).key; }
-};
+function startBillApp() {
+  exposeBillApp();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+}
+
+// 有脚本加载守卫时（index.html 里的内联脚本）：等缺失的脚本补载回来后再启动，避免带着缺模块运行；
+// 没有守卫（旧页面 / 测试片段）时保持原来的立即启动行为。
+if (window.__XSB_BILL_GUARD__ && typeof window.__XSB_BILL_GUARD__.whenReady === 'function') {
+  window.__XSB_BILL_GUARD__.whenReady(startBillApp);
+} else {
+  startBillApp();
+}

@@ -221,6 +221,15 @@ const IS_DEV_HOST = (function () {
 let cloudPaintSeq = 0;
 let cloudReqSeq = 0;
 
+/* 列表区出错时给用户看的文案：脚本没加载完整这类代码错误，不再把英文异常原文
+ * （如 "leaderBadgeHtml is not defined"）直接甩到页面上；正常的业务 / 网络提示照旧显示。 */
+function listErrorText(e, fallback) {
+  if (e && (e.name === 'ReferenceError' || e.name === 'TypeError' || e.name === 'SyntaxError')) {
+    return '页面组件没有加载完整，请刷新页面重试';
+  }
+  return (e && e.message) || fallback || '加载失败';
+}
+
 /**
  * @param {number} page
  * @returns {Promise<void>}
@@ -294,7 +303,7 @@ async function loadCloud(page) {
     }
   } catch (e) {
     console.error('[loadCloud]', e);
-    if (box) box.innerHTML = '<div class="q-empty">' + ESC(e.message || '加载失败') + '</div>';
+    if (box) box.innerHTML = '<div class="q-empty">' + ESC(listErrorText(e, '加载失败')) + '</div>';
   } finally {
     cancelSkel();
     ST.query.loading = false;
@@ -462,7 +471,7 @@ async function loadLocal() {
     renderLocalRows();
   } catch (e) {
     console.error('[loadLocal]', e);
-    if (box) box.innerHTML = '<div class="q-empty">' + ESC(e.message || '读取失败') + '</div>';
+    if (box) box.innerHTML = '<div class="q-empty">' + ESC(listErrorText(e, '读取失败')) + '</div>';
   } finally {
     cancelSkel();
     busy(rbtn, false);
