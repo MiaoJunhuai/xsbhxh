@@ -708,8 +708,13 @@
     padding-right: var(--photo-gap);
   }
 
-  .about-photos:hover .photos-track,
-  .about-photos:focus-within .photos-track { animation-play-state: paused; }
+  /* 鼠标悬停暂停（只限真正能悬停的设备，避免触屏“粘性 hover”让滚动带停住）；
+     只有用键盘 Tab 导航时（html.xsb-kbd-nav，见 home-photos.ts）焦点落在滚动带内才暂停——
+     关闭大图后脚本把焦点还给缩略图也会命中 :focus-within，但鼠标 / 触摸操作不该让滚动带停住。 */
+  @media (hover: hover) {
+    .about-photos:hover .photos-track { animation-play-state: paused; }
+  }
+  html.xsb-kbd-nav .about-photos:focus-within .photos-track { animation-play-state: paused; }
 
   .about-photos figure {
     flex: none;
@@ -1427,7 +1432,7 @@ html[data-theme="dark"] .hero-copy h1 { text-shadow: 0 1px 0 rgba(0, 0, 0, .5); 
   </p>
 </footer>
 
-<script defer src="assets/xsb-home-photos.js?v=2"></script>
+<script defer src="assets/xsb-home-photos.js?v=3"></script>
 <script>
   (function () {
     var btns = Array.prototype.slice.call(document.querySelectorAll('[data-copy]'));

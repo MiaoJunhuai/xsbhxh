@@ -26,6 +26,15 @@
     );
     io.observe(win);
   }
+  function initKeyboardNavMode() {
+    const root = document.documentElement;
+    document.addEventListener("keydown", function(e) {
+      if (e.key === "Tab") root.classList.add("xsb-kbd-nav");
+    }, true);
+    document.addEventListener("pointerdown", function() {
+      root.classList.remove("xsb-kbd-nav");
+    }, true);
+  }
   function initHomePhotos() {
     const links = Array.from(document.querySelectorAll("a[data-lightbox]"));
     if (!links.length) return;
@@ -105,6 +114,7 @@
       if (e.key === "Escape" && box.classList.contains("is-open")) close();
     });
   }
+  initKeyboardNavMode();
   initPhotoPreload();
   initHomePhotos();
 })();
