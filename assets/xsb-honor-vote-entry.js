@@ -74,12 +74,6 @@
     voting: { title: "投票进行中", badge: "正在进行", cta: "前往投票" },
     ended: { title: "投票已结束", badge: "已结束", cta: "查看投票页" }
   };
-  var ENDED_PUBLISHED = {
-    title: "结果已公布",
-    badge: "已公布",
-    cta: "查看结果",
-    meta: "本期荣誉榜已上线"
-  };
   function parseMs(value) {
     if (typeof value !== "string" || !value) return null;
     const t = Date.parse(value);
@@ -91,6 +85,15 @@
   function monthKeyOf(ms) {
     const d = new Date(ms + BEIJING_OFFSET_MS);
     return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1);
+  }
+  function nextPeriodKey(period) {
+    if (!period) return null;
+    const m = /^(\d{4})-(\d{2})$/.exec(period);
+    if (!m) return null;
+    const y = parseInt(m[1], 10);
+    const mo = parseInt(m[2], 10);
+    if (mo < 1 || mo > 12) return null;
+    return mo === 12 ? y + 1 + "-01" : y + "-" + pad2(mo + 1);
   }
   function formatPeriodLabel(period) {
     if (typeof period !== "string") return "";
@@ -168,7 +171,7 @@
     const p0 = r0.data;
     const now0 = parseMs(p0.now);
     const month = now0 !== null ? monthKeyOf(now0) : monthKeyOf(Date.now());
-    if (p0.voting && p0.voting.is_open === true) {
+    if (p0.voting && votingOpen(p0.voting)) {
       const period2 = pickPeriod(p0.voting.period, p0.selected_period, month);
       return { ok: true, view: { state: "voting", period: period2, deadlineMs: parseMs(p0.voting.ends_at), opensMs: null }, serverNowMs: now0 };
     }
@@ -186,8 +189,10 @@
       if (votingOpen(p.voting)) {
         return { ok: true, view: { state: "voting", period: period2, deadlineMs: parseMs(p.voting.ends_at), opensMs: null }, serverNowMs };
       }
-      const published = await isResultPublished(period2);
-      return { ok: true, view: { state: "ended", period: period2, deadlineMs: null, opensMs: null, published }, serverNowMs };
+      if (!await isResultPublished(period2)) {
+        return { ok: true, view: { state: "ended", period: period2, deadlineMs: null, opensMs: null }, serverNowMs };
+      }
+      return resolveNextPeriod(period2, serverNowMs);
     }
     const nom = p.nomination || {};
     const period = pickPeriod(nom.period, p.selected_period, cur);
@@ -200,12 +205,47 @@
     if (nom.state === "upcoming") {
       if (p0.voting && !votingOpen(p0.voting)) {
         const endedPeriod = pickPeriod(p0.voting.period, p0.selected_period, cur);
-        const published = await isResultPublished(endedPeriod);
-        return { ok: true, view: { state: "ended", period: endedPeriod, deadlineMs: null, opensMs: null, published }, serverNowMs };
+        if (!await isResultPublished(endedPeriod)) {
+          return { ok: true, view: { state: "ended", period: endedPeriod, deadlineMs: null, opensMs: null }, serverNowMs };
+        }
       }
       return { ok: true, view: { state: "upcoming", period, deadlineMs: null, opensMs: parseMs(nom.opens_at) }, serverNowMs };
     }
     return { ok: false };
+  }
+  async function resolveNextPeriod(period, serverNowMs) {
+    const next = nextPeriodKey(period);
+    if (!next) return { ok: false };
+    const r = await callPortal({ p_period: next });
+    if (!r.ok) {
+      return { ok: true, view: { state: "upcoming", period: next, deadlineMs: null, opensMs: null }, serverNowMs };
+    }
+    const q = r.data;
+    const qNow = parseMs(q.now);
+    const qServerNow = qNow !== null ? qNow : serverNowMs;
+    const qnom = q.nomination || {};
+    const qPeriod = pickPeriod(qnom.period, q.selected_period, next);
+    if (q.voting) {
+      const qVotingPeriod = pickPeriod(q.voting.period, q.selected_period, qPeriod);
+      if (votingOpen(q.voting)) {
+        return { ok: true, view: { state: "voting", period: qVotingPeriod, deadlineMs: parseMs(q.voting.ends_at), opensMs: null }, serverNowMs: qServerNow };
+      }
+      if (!await isResultPublished(qVotingPeriod)) {
+        return { ok: true, view: { state: "ended", period: qVotingPeriod, deadlineMs: null, opensMs: null }, serverNowMs: qServerNow };
+      }
+      const next2 = nextPeriodKey(next);
+      return next2 ? { ok: true, view: { state: "upcoming", period: next2, deadlineMs: null, opensMs: null }, serverNowMs: qServerNow } : { ok: false };
+    }
+    if (qnom.state === "open") {
+      return { ok: true, view: { state: "nominating", period: qPeriod, deadlineMs: parseMs(qnom.closes_at), opensMs: parseMs(qnom.opens_at) }, serverNowMs: qServerNow };
+    }
+    if (qnom.state === "closed") {
+      return { ok: true, view: { state: "collecting", period: qPeriod, deadlineMs: null, opensMs: null }, serverNowMs: qServerNow };
+    }
+    if (qnom.state === "upcoming") {
+      return { ok: true, view: { state: "upcoming", period: qPeriod, deadlineMs: null, opensMs: parseMs(qnom.opens_at) }, serverNowMs: qServerNow };
+    }
+    return { ok: true, view: { state: "upcoming", period: next, deadlineMs: null, opensMs: null }, serverNowMs };
   }
   async function isResultPublished(period) {
     if (!period) return false;
@@ -214,18 +254,6 @@
       return set.has(period);
     } catch (_) {
       return false;
-    }
-  }
-  function resultLink(c, period) {
-    if (!period || !/^\d{4}-\d{2}$/.test(period)) return c.href;
-    try {
-      const base = new URL(c.href, location.href);
-      const url = new URL("../" + period + ".html", base);
-      const h = (location.hash || "").replace(/^#/, "");
-      if (h === "leader" || h === "healer" || h === "buddy") url.hash = h;
-      return url.toString();
-    } catch (_) {
-      return c.href;
     }
   }
   function part(root, name) {
@@ -298,19 +326,13 @@
   }
   function applyView(c, view, serverNowMs) {
     c.lastView = view;
-    const endedPublished = view.state === "ended" && view.published === true;
-    const copy = endedPublished ? ENDED_PUBLISHED : COPY[view.state];
+    const copy = COPY[view.state];
     const quiet = view.state === "upcoming";
     setQuiet(c, quiet);
-    if (!quiet) {
-      const href = endedPublished ? resultLink(c, view.period) : c.href;
-      if (href) c.root.setAttribute("href", href);
-    }
     c.offsetMs = serverNowMs !== null ? serverNowMs - Date.now() : null;
     c.root.setAttribute("data-state", view.state);
-    c.root.setAttribute("data-result", endedPublished ? "published" : "none");
     c.root.removeAttribute("aria-busy");
-    const dKey = view.state + "|" + (view.period || "") + "|" + (view.deadlineMs === null ? "" : String(view.deadlineMs)) + "|" + (endedPublished ? "published" : "waiting");
+    const dKey = view.state + "|" + (view.period || "") + "|" + (view.deadlineMs === null ? "" : String(view.deadlineMs));
     if (c.deadlineKey !== dKey) {
       c.deadlineKey = dKey;
       c.deadlineFired = false;
@@ -381,7 +403,7 @@
       return;
     }
     if (view.state === "ended") {
-      setText(meta, view.published === true ? ENDED_PUBLISHED.meta : "等待公布结果");
+      setText(meta, "等待公布结果");
       return;
     }
     setText(meta, "");
