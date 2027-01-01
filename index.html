@@ -688,6 +688,9 @@
     position: relative;
     overflow: hidden;
     overflow: clip;                /* 同样裁切但不成为滚动容器：焦点移入 / 离开时不会把轨道滚偏 */
+    touch-action: pan-y pinch-zoom; /* 纵向滚页面 / 双指缩放留给浏览器；横向手势由 home-photos.ts 手动拖动接管 */
+    -webkit-user-select: none;
+    user-select: none;             /* 拖动时不会拖选图注文字 */
     padding: 2px 0;
     -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 4%, #000 96%, transparent 100%);
     mask-image: linear-gradient(90deg, transparent 0, #000 4%, #000 96%, transparent 100%);
@@ -715,6 +718,8 @@
     .about-photos:hover .photos-track { animation-play-state: paused; }
   }
   html.xsb-kbd-nav .about-photos:focus-within .photos-track { animation-play-state: paused; }
+  /* 手动拖动中（窗口带 .is-dragging，见 home-photos.ts）：无论鼠标还是触摸都先暂停自动滚动，松手后从当前位置继续 */
+  .about-photos.is-dragging .photos-track { animation-play-state: paused; }
 
   .about-photos figure {
     flex: none;
@@ -735,6 +740,7 @@
     height: auto;
     border-radius: 12px;
     background: #f3ead9;
+    -webkit-user-drag: none;       /* 鼠标拖动时不要拖出图片残影（脚本里也拦了 dragstart） */
   }
 
   .about-photos figcaption {
@@ -799,7 +805,7 @@
   .photo-cycle picture:nth-child(2) img { animation-delay: calc(var(--photo-cycle, 8s) / -2); }
 
   .photo-link::after {
-    content: "点击查看大图";
+    content: "左右拖动 · 点击看大图";
     position: absolute;
     left: 50%;
     bottom: 10px;
@@ -821,6 +827,14 @@
   .photo-link:focus-visible::after { opacity: 1; }
 
   .photo-link:hover img { transform: scale(1.02); }
+
+  /* 手动左右拖动（见 home-photos.ts）：可拖动时鼠标显示 grab / grabbing；拖动中隐藏查看大图提示、取消悬停放大 */
+  .about-photos.is-draggable { cursor: grab; }
+  .about-photos.is-draggable .photo-link { cursor: grab; }
+  .about-photos.is-draggable.is-dragging,
+  .about-photos.is-draggable.is-dragging .photo-link { cursor: grabbing; }
+  .about-photos.is-dragging .photo-link::after { opacity: 0; }
+  .about-photos.is-dragging .photo-link img { transform: none; }
 
   /* ================= 大图查看 ================= */
   .lightbox {
@@ -1135,7 +1149,7 @@ html[data-theme="dark"] .hero-copy h1 { text-shadow: 0 1px 0 rgba(0, 0, 0, .5); 
       <a class="card" href="tools/leader-dividend.html" style="--accent:#3e8fc1;--accent-soft:#e9f3fb">
         <div class="card-top">
           <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/></svg></span>
-          <span class="card-tag">v0.6.61-1d</span>
+          <span class="card-tag">v0.6.62-1d</span>
         </div>
         <h3>团长结账工具 <span class="beta-badge">Beta · 测试中</span></h3>
         <p>按权重和队伍分配远征收益：金币 / 人民币双货币、摆摊税与奶补、团长转队长或一人付所有，支持一键粘贴人员、分队和截图发给队员。</p>
@@ -1432,7 +1446,7 @@ html[data-theme="dark"] .hero-copy h1 { text-shadow: 0 1px 0 rgba(0, 0, 0, .5); 
   </p>
 </footer>
 
-<script defer src="assets/xsb-home-photos.js?v=4"></script>
+<script defer src="assets/xsb-home-photos.js?v=5"></script>
 <script>
   (function () {
     var btns = Array.prototype.slice.call(document.querySelectorAll('[data-copy]'));
