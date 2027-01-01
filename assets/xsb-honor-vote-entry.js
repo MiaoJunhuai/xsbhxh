@@ -131,6 +131,10 @@
       return { ok: true, view: { state: "collecting", period, deadlineMs: null, opensMs: null }, serverNowMs };
     }
     if (nom.state === "upcoming") {
+      if (p0.voting && !votingOpen(p0.voting)) {
+        const endedPeriod = pickPeriod(p0.voting.period, p0.selected_period, cur);
+        return { ok: true, view: { state: "ended", period: endedPeriod, deadlineMs: null, opensMs: null }, serverNowMs };
+      }
       return { ok: true, view: { state: "upcoming", period, deadlineMs: null, opensMs: parseMs(nom.opens_at) }, serverNowMs };
     }
     return { ok: false };

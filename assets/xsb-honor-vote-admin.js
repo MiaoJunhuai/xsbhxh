@@ -22,6 +22,15 @@
       return false;
     }
   }
+  var REFRESH_RETRY_GAP = 15e3;
+  var lastRefreshAttemptAt = 0;
+  async function reviveExpiredSession(A) {
+    if (A.state() !== "expired") return;
+    const now = Date.now();
+    if (now - lastRefreshAttemptAt < REFRESH_RETRY_GAP) return;
+    lastRefreshAttemptAt = now;
+    await refreshSession();
+  }
   async function postRpc(name, args, token) {
     const A = authApi();
     const headers = { apikey: A.LB_KEY, "Content-Type": "application/json" };
@@ -48,12 +57,13 @@
   }
   async function rpc(name, args = {}, requireAuth = false) {
     const A = authApi();
-    let token = sessionToken(A.state());
     if (requireAuth) {
       if (A.state() === "expired") await refreshSession();
-      token = sessionToken(A.state());
-      if (!token) throw new Error("请先登录管理员账号");
+    } else {
+      await reviveExpiredSession(A);
     }
+    let token = sessionToken(A.state());
+    if (requireAuth && !token) throw new Error("请先登录管理员账号");
     let res;
     try {
       res = await postRpc(name, args, token);
