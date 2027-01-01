@@ -1375,11 +1375,29 @@ a.timeline-month:focus-visible { outline: 2px solid var(--focus); outline-offset
     if (maxIw * k > availW + 0.01) return Math.max(0.05, availW / maxIw); /* 超宽素材连 1× 都放不下时的等比兜底 */
     return k;
   }
+  /* 排行头像：比首屏人气档再小一号（2027-01-02 用户要求「投票结果里的角色形象小一点，比人气xx上的再小一号」）。
+     人气档每源像素占 m 个设备像素（m = --runner-scale × dpr；手机窄屏为兜底小数）；
+     排行每源像素占整数设备像素 n = max(1, round(m × 0.75))（约人气档的 3/4；若没有比人气档小再减 1），排行 CSS 单位 = n / dpr，
+     所以任何 DPR（含 125% / 175%）下「显示宽 × dpr / 原图宽」恒为整数 n。
+     可用宽放不下时降整数 n（至少 1）；连 1 个设备像素/源像素都放不下才等比兜底。
+     100% 桌面（m = 1）时 n = 1 = 原图 1:1，是整数设备像素下的最小清晰档，无法再小。 */
+  function fitRankUnit(runnerScale, dpr, availW, maxIw) {
+    if (!(dpr > 0)) dpr = 1;
+    if (!(runnerScale > 0)) runnerScale = 1;
+    var m = runnerScale * dpr;
+    var n = Math.max(1, Math.round(m * 0.75));
+    if (n >= m - 0.05 && n > 1) n = n - 1;
+    if (maxIw > 0 && availW > 0) {
+      while (n > 1 && maxIw * n / dpr > availW + 0.01) n--;
+      if (maxIw * n / dpr > availW + 0.01) return Math.max(0.05 / dpr, availW / maxIw); /* 超宽素材兜底 */
+    }
+    return n / dpr;
+  }
   function scaleListAvatars(panel) {
     if (!panel || (panel.hasAttribute && panel.hasAttribute('hidden'))) return;
     var dpr = (typeof window.devicePixelRatio === 'number' && window.devicePixelRatio > 0) ? window.devicePixelRatio : 1;
     var pref = Math.max(1, Math.round(dpr));
-    /* 排行：同一面板统一整数单位（按该面板最宽原图与行内容可用宽取不超过 pref 的最大整数档）；预留固定头像列宽 */
+    /* 排行：比首屏人气档再小一号（约 3/4，整数设备像素/源像素）；预留固定头像列宽 */
     var rankImgs = Array.prototype.slice.call(panel.querySelectorAll('.rank-art img.roll-avatar'));
     if (rankImgs.length) {
       var maxReal = 0, hasPh = false;
@@ -1393,7 +1411,13 @@ a.timeline-month:focus-visible { outline: 2px solid var(--focus); outline-offset
         var rcs = window.getComputedStyle(row);
         avail = row.clientWidth - (parseFloat(rcs.paddingLeft) || 0) - (parseFloat(rcs.paddingRight) || 0);
       }
-      var ru = fitAvatarUnit(pref, avail, maxReal);
+      var hero = panel.querySelector('.roll-hero');
+      var rs = 1;
+      if (hero) {
+        rs = parseFloat(window.getComputedStyle(hero).getPropertyValue('--runner-scale'));
+        if (!(rs > 0)) rs = 1;
+      }
+      var ru = fitRankUnit(rs, dpr, avail, maxReal);
       panel.style.setProperty('--rank-unit', String(ru));
       var colW = hasPh ? 45 : 0;
       rankImgs.forEach(function (img) {
@@ -1402,7 +1426,7 @@ a.timeline-month:focus-visible { outline: 2px solid var(--focus); outline-offset
           if (w > colW) colW = w;
         }
       });
-      panel.style.setProperty('--rank-art-col', (Math.round(colW * 1000) / 1000) + 'px');
+      panel.style.setProperty('--rank-art-col', (Math.ceil(colW * 10) / 10) + 'px');
     }
     /* 寄语：同一面板统一整数单位（可用宽取寄语头像栏/手机单列内宽；占位图固定 60×68 不参与倍率） */
     var wordImgs = Array.prototype.slice.call(panel.querySelectorAll('.word-art img.roll-avatar'));
