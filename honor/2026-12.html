@@ -1117,7 +1117,9 @@ a.timeline-month:focus-visible { outline: 2px solid var(--focus); outline-offset
 
     var showcase = el('div', 'roll-showcase');
     var top = [], second = [];
-    cat.candidates.slice(0, 3).forEach(function (c) {
+    /* 2027-01-02 用户要求：并列同票同等展示——遍历全部得票候选人，rank 1 全进第一档，
+       rank 2/3（含并列第 3）全进第二档；不再按导出顺序 slice(0, 3) 截掉并列者。 */
+    cat.candidates.forEach(function (c) {
       if (c.rank === 1) top.push(c);
       else if (c.rank <= 3) second.push(c);
     });
