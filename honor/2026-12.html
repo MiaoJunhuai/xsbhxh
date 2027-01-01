@@ -633,7 +633,8 @@ a.timeline-month:focus-visible { outline: 2px solid var(--focus); outline-offset
   border-bottom: 1px solid var(--line);
 }
 .rank-row:last-child { border-bottom-color: transparent; }
-.rank-art { flex: none; display: flex; align-items: center; justify-content: flex-start; min-width: 0; max-width: 100%; }
+/* 排行头像列固定宽（JS 写 --rank-art-col = 本面板头像显示宽最大值）：右侧名次/姓名/票数/进度条起点对齐同一竖线 */
+.rank-art { flex: none; display: flex; align-items: center; justify-content: flex-start; width: var(--rank-art-col, auto); min-width: 0; max-width: 100%; }
 .rank-body { flex: 1 1 150px; min-width: 0; }
 .rank-place {
   display: block;
@@ -671,9 +672,19 @@ a.timeline-month:focus-visible { outline: 2px solid var(--focus); outline-offset
 .rank-votes small { font-size: 11px; color: var(--ink-3); }
 .rank-bar { display: block; height: 5px; margin-top: 8px; border-radius: 999px; background: var(--track); overflow: hidden; }
 .rank-bar i { display: block; height: 100%; border-radius: inherit; background: var(--bar-fill); }
-/* 排行 / 寄语里的像素图：1× 源像素（整数单位 1）；超宽原图等比兜底 */
-.rank-art img.is-pixel,
-.word-art img.is-pixel { width: calc(var(--iw, 1) * 1px); height: auto; max-width: 100%; }
+/* 排行 / 寄语里的像素图（H16 通用口径）：按 devicePixelRatio 取整数单位，宽高显式 = 原图宽高 × 单位，不裁切 */
+.rank-art img.is-pixel {
+  width: calc(var(--iw, 1) * var(--rank-unit, 1) * 1px);
+  height: calc(var(--ih, 1) * var(--rank-unit, 1) * 1px);
+  max-width: none;
+  max-height: none;
+}
+.word-art img.is-pixel {
+  width: calc(var(--iw, 1) * var(--word-unit, 1) * 1px);
+  height: calc(var(--ih, 1) * var(--word-unit, 1) * 1px);
+  max-width: none;
+  max-height: none;
+}
 .rank-art img.is-placeholder { width: 45px; height: 51px; }
 
 .chart-note { margin: clamp(14px, 2vw, 18px) 0 0; text-align: center; font-size: 12px; line-height: 1.8; color: var(--ink-3); }
@@ -1356,12 +1367,65 @@ a.timeline-month:focus-visible { outline: 2px solid var(--focus); outline-offset
     hero.style.setProperty('--top-scale', String(sTop));
     hero.style.setProperty('--runner-scale', String(sRun));
   }
+  /* ---------- H16 通用口径：排行 / 寄语像素图的整数设备像素单位 + 排行头像列对齐（2027-01-02 修复） ---------- */
+  function fitAvatarUnit(pref, availW, maxIw) {
+    if (!(availW > 0) || !(maxIw > 0)) return pref;
+    var k = pref;
+    while (k > 1 && maxIw * k > availW + 0.01) k--;
+    if (maxIw * k > availW + 0.01) return Math.max(0.05, availW / maxIw); /* 超宽素材连 1× 都放不下时的等比兜底 */
+    return k;
+  }
+  function scaleListAvatars(panel) {
+    if (!panel || (panel.hasAttribute && panel.hasAttribute('hidden'))) return;
+    var dpr = (typeof window.devicePixelRatio === 'number' && window.devicePixelRatio > 0) ? window.devicePixelRatio : 1;
+    var pref = Math.max(1, Math.round(dpr));
+    /* 排行：同一面板统一整数单位（按该面板最宽原图与行内容可用宽取不超过 pref 的最大整数档）；预留固定头像列宽 */
+    var rankImgs = Array.prototype.slice.call(panel.querySelectorAll('.rank-art img.roll-avatar'));
+    if (rankImgs.length) {
+      var maxReal = 0, hasPh = false;
+      rankImgs.forEach(function (img) {
+        if (img.classList.contains('is-pixel')) { var w = parseInt(img.getAttribute('data-iw') || '0', 10) || 0; if (w > maxReal) maxReal = w; }
+        else if (img.classList.contains('is-placeholder')) hasPh = true;
+      });
+      var row = panel.querySelector('.ranking .rank-row');
+      var avail = 0;
+      if (row) {
+        var rcs = window.getComputedStyle(row);
+        avail = row.clientWidth - (parseFloat(rcs.paddingLeft) || 0) - (parseFloat(rcs.paddingRight) || 0);
+      }
+      var ru = fitAvatarUnit(pref, avail, maxReal);
+      panel.style.setProperty('--rank-unit', String(ru));
+      var colW = hasPh ? 45 : 0;
+      rankImgs.forEach(function (img) {
+        if (img.classList.contains('is-pixel')) {
+          var w = (parseInt(img.getAttribute('data-iw') || '0', 10) || 0) * ru;
+          if (w > colW) colW = w;
+        }
+      });
+      panel.style.setProperty('--rank-art-col', (Math.round(colW * 1000) / 1000) + 'px');
+    }
+    /* 寄语：同一面板统一整数单位（可用宽取寄语头像栏/手机单列内宽；占位图固定 60×68 不参与倍率） */
+    var wordImgs = Array.prototype.slice.call(panel.querySelectorAll('.word-art img.roll-avatar'));
+    if (wordImgs.length) {
+      var maxWord = 0;
+      wordImgs.forEach(function (img) {
+        if (img.classList.contains('is-pixel')) { var w = parseInt(img.getAttribute('data-iw') || '0', 10) || 0; if (w > maxWord) maxWord = w; }
+      });
+      var headRow = panel.querySelector('.word-card .word-head');
+      var availWord = 0;
+      if (headRow) {
+        var hs = window.getComputedStyle(headRow);
+        availWord = headRow.clientWidth - (parseFloat(hs.paddingLeft) || 0) - (parseFloat(hs.paddingRight) || 0);
+      }
+      panel.style.setProperty('--word-unit', String(fitAvatarUnit(pref, availWord, maxWord)));
+    }
+  }
   function applyAllScales() {
-    var heroes = document.querySelectorAll('.roll-panel .roll-hero');
-    Array.prototype.forEach.call(heroes, function (hero) {
-      var panel = hero.parentNode;
-      if (panel && panel.hasAttribute && panel.hasAttribute('hidden')) return;
-      scaleHero(hero);
+    var panels = document.querySelectorAll('.roll-panel');
+    Array.prototype.forEach.call(panels, function (panel) {
+      if (!panel || (panel.hasAttribute && panel.hasAttribute('hidden'))) return;
+      scaleHero(panel.querySelector('.roll-hero'));
+      scaleListAvatars(panel);
     });
   }
   var resizeQueued = false;
@@ -1372,11 +1436,22 @@ a.timeline-month:focus-visible { outline: 2px solid var(--focus); outline-offset
     raf(function () { resizeQueued = false; applyAllScales(); });
   }
   var removeDprWatch = null;
+  var lastSeenDpr = 0;
+  var dprPollTimer = null;
   function watchDpr() {
     if (removeDprWatch) { removeDprWatch(); removeDprWatch = null; }
+    lastSeenDpr = window.devicePixelRatio || 1;
+    /* 兜底：有些浏览器 / 模拟环境改变设备像素比时不派发 resolution 媒体查询事件，
+       每 400ms 比较一次 devicePixelRatio，变了就重算（开销只是一次属性读取）。 */
+    if (dprPollTimer === null && window.setInterval) {
+      dprPollTimer = window.setInterval(function () {
+        var now = window.devicePixelRatio || 1;
+        if (Math.abs(now - lastSeenDpr) > 1e-6) { lastSeenDpr = now; scheduleScales(); watchDpr(); }
+      }, 400);
+    }
     if (!window.matchMedia) return;
     var q = window.matchMedia('(resolution: ' + (window.devicePixelRatio || 1) + 'dppx)');
-    var onChange = function () { scheduleScales(); watchDpr(); };
+    var onChange = function () { lastSeenDpr = window.devicePixelRatio || 1; scheduleScales(); watchDpr(); };
     if (q.addEventListener) {
       q.addEventListener('change', onChange);
       removeDprWatch = function () { q.removeEventListener('change', onChange); };
@@ -1420,6 +1495,7 @@ a.timeline-month:focus-visible { outline: 2px solid var(--focus); outline-offset
     else document.title = BASE_TITLE;
     syncMonthLinks(key);
     scaleHero(panel.querySelector('.roll-hero'));
+    scaleListAvatars(panel);
     if (options.focus) tab.focus();
     if (options.updateHash) {
       try { window.history.replaceState(null, '', '#' + key); }
