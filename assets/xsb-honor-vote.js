@@ -124,6 +124,66 @@
     return hit ? hit.name : key;
   }
 
+  // src/lib/honor-results.ts
+  function resultsManifestUrl(scriptFile) {
+    try {
+      const nodes = document.querySelectorAll("script[src]");
+      for (let i = 0; i < nodes.length; i++) {
+        const s = nodes[i];
+        const src = s.getAttribute("src") || "";
+        if (!src) continue;
+        const clean = src.split("?")[0].split("#")[0];
+        const file = clean.substring(clean.lastIndexOf("/") + 1);
+        if (file !== scriptFile) continue;
+        const abs = new URL(src, location.href);
+        return new URL("../honor/results.json", abs).toString();
+      }
+    } catch (_) {
+    }
+    return null;
+  }
+  function periodSet(data) {
+    const out = /* @__PURE__ */ new Set();
+    const list = data && typeof data === "object" && !Array.isArray(data) ? data.results : null;
+    if (!Array.isArray(list)) return out;
+    for (const it of list) {
+      if (typeof it === "string" && /^\d{4}-\d{2}$/.test(it)) out.add(it);
+    }
+    return out;
+  }
+  async function loadPublishedResults(scriptFile, timeoutMs = 2500) {
+    const empty = /* @__PURE__ */ new Set();
+    const url = resultsManifestUrl(scriptFile);
+    if (!url) return empty;
+    let ctrl = null;
+    try {
+      ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    } catch (_) {
+      ctrl = null;
+    }
+    let timer = 0;
+    if (ctrl && timeoutMs > 0) {
+      timer = window.setTimeout(() => {
+        try {
+          if (ctrl) ctrl.abort();
+        } catch (_) {
+        }
+      }, timeoutMs);
+    }
+    try {
+      const init = { method: "GET", cache: "no-store", headers: { Accept: "application/json" } };
+      if (ctrl) init.signal = ctrl.signal;
+      const res = await fetch(url + "?t=" + Date.now(), init);
+      if (!res || !res.ok) return empty;
+      const data = await res.json();
+      return periodSet(data);
+    } catch (_) {
+      return empty;
+    } finally {
+      if (timer) window.clearTimeout(timer);
+    }
+  }
+
   // src/entries/honor-vote.ts
   var CATEGORY_KEYS = ["leader", "healer", "buddy"];
   var GUEST_NICK_KEY = "xsbhxh_hv_guest_nick";
@@ -212,6 +272,7 @@
   var state = {
     phase: "loading",
     portal: null,
+    resultPublished: false,
     loadError: "",
     pendingNotice: "",
     requestedPeriod: "",
@@ -595,6 +656,13 @@
       state.portal = null;
       renderApp();
       return { ok: false, error: msg };
+    }
+    if (data.voting && !votingIsOpen(data.voting)) {
+      const published = await loadPublishedResults("xsb-honor-vote.js");
+      if (seq !== state.loadSeq) return { ok: false, error: "" };
+      state.resultPublished = published.has(data.voting.period);
+    } else {
+      state.resultPublished = false;
     }
     applyPortal(data, opts.focus);
     return { ok: true, error: "" };
@@ -1402,6 +1470,18 @@
       return panel;
     }
     if (!votingIsOpen(voting)) {
+      const pubPeriod = voting.period || portal.selected_period;
+      if (state.resultPublished && /^\d{4}-\d{2}$/.test(pubPeriod)) {
+        const card = emptyStateCard("flag", "本轮投票已结束", "结果已公布，请查看本期荣誉榜。", "hv-ended-card is-published");
+        const actions = el("div", "hv-empty-actions hv-ended-actions");
+        const link = el("a", "vv-btn vv-btn--primary hv-ended-result-link");
+        link.href = "../" + pubPeriod + ".html";
+        link.append(icon("trophy"), span("查看本期荣誉榜"));
+        actions.append(link);
+        card.append(actions);
+        panel.append(card);
+        return panel;
+      }
       panel.append(emptyStateCard("flag", "本轮投票已结束", "结果核对中，请留意后续公布。", "hv-ended-card"));
       return panel;
     }
@@ -1510,6 +1590,17 @@
     }
     table.append(tbody);
     card.append(table);
+    if (!open && state.resultPublished) {
+      const pubPeriod = voting.period || period;
+      if (/^\d{4}-\d{2}$/.test(pubPeriod)) {
+        const actions = el("div", "hv-empty-actions hv-result-actions");
+        const link = el("a", "vv-btn vv-btn--outline hv-result-link");
+        link.href = "../" + pubPeriod + ".html";
+        link.append(icon("trophy"), span("查看本期荣誉榜"));
+        actions.append(link);
+        card.append(actions);
+      }
+    }
     return card;
   }
   function renderPickCount(container, count, max) {

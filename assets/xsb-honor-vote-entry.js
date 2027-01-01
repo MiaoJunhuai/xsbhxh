@@ -1,6 +1,66 @@
 /* 由 前端本地测试区/src/entries/honor-vote-entry.ts 构建生成（npm run build:ts），不要手改；改源码后重新构建。 */
 "use strict";
 (() => {
+  // src/lib/honor-results.ts
+  function resultsManifestUrl(scriptFile) {
+    try {
+      const nodes = document.querySelectorAll("script[src]");
+      for (let i = 0; i < nodes.length; i++) {
+        const s = nodes[i];
+        const src = s.getAttribute("src") || "";
+        if (!src) continue;
+        const clean = src.split("?")[0].split("#")[0];
+        const file = clean.substring(clean.lastIndexOf("/") + 1);
+        if (file !== scriptFile) continue;
+        const abs = new URL(src, location.href);
+        return new URL("../honor/results.json", abs).toString();
+      }
+    } catch (_) {
+    }
+    return null;
+  }
+  function periodSet(data) {
+    const out = /* @__PURE__ */ new Set();
+    const list = data && typeof data === "object" && !Array.isArray(data) ? data.results : null;
+    if (!Array.isArray(list)) return out;
+    for (const it of list) {
+      if (typeof it === "string" && /^\d{4}-\d{2}$/.test(it)) out.add(it);
+    }
+    return out;
+  }
+  async function loadPublishedResults(scriptFile, timeoutMs = 2500) {
+    const empty = /* @__PURE__ */ new Set();
+    const url = resultsManifestUrl(scriptFile);
+    if (!url) return empty;
+    let ctrl = null;
+    try {
+      ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    } catch (_) {
+      ctrl = null;
+    }
+    let timer = 0;
+    if (ctrl && timeoutMs > 0) {
+      timer = window.setTimeout(() => {
+        try {
+          if (ctrl) ctrl.abort();
+        } catch (_) {
+        }
+      }, timeoutMs);
+    }
+    try {
+      const init = { method: "GET", cache: "no-store", headers: { Accept: "application/json" } };
+      if (ctrl) init.signal = ctrl.signal;
+      const res = await fetch(url + "?t=" + Date.now(), init);
+      if (!res || !res.ok) return empty;
+      const data = await res.json();
+      return periodSet(data);
+    } catch (_) {
+      return empty;
+    } finally {
+      if (timer) window.clearTimeout(timer);
+    }
+  }
+
   // src/entries/honor-vote-entry.ts
   var RPC_NAME = "honor_vote_portal";
   var RPC_TIMEOUT_MS = 8e3;
@@ -13,6 +73,12 @@
     collecting: { title: "名单整理中", badge: "整理中", cta: "查看进度" },
     voting: { title: "投票进行中", badge: "正在进行", cta: "前往投票" },
     ended: { title: "投票已结束", badge: "已结束", cta: "查看投票页" }
+  };
+  var ENDED_PUBLISHED = {
+    title: "结果已公布",
+    badge: "已公布",
+    cta: "查看结果",
+    meta: "本期荣誉榜已上线"
   };
   function parseMs(value) {
     if (typeof value !== "string" || !value) return null;
@@ -120,7 +186,8 @@
       if (votingOpen(p.voting)) {
         return { ok: true, view: { state: "voting", period: period2, deadlineMs: parseMs(p.voting.ends_at), opensMs: null }, serverNowMs };
       }
-      return { ok: true, view: { state: "ended", period: period2, deadlineMs: null, opensMs: null }, serverNowMs };
+      const published = await isResultPublished(period2);
+      return { ok: true, view: { state: "ended", period: period2, deadlineMs: null, opensMs: null, published }, serverNowMs };
     }
     const nom = p.nomination || {};
     const period = pickPeriod(nom.period, p.selected_period, cur);
@@ -133,11 +200,33 @@
     if (nom.state === "upcoming") {
       if (p0.voting && !votingOpen(p0.voting)) {
         const endedPeriod = pickPeriod(p0.voting.period, p0.selected_period, cur);
-        return { ok: true, view: { state: "ended", period: endedPeriod, deadlineMs: null, opensMs: null }, serverNowMs };
+        const published = await isResultPublished(endedPeriod);
+        return { ok: true, view: { state: "ended", period: endedPeriod, deadlineMs: null, opensMs: null, published }, serverNowMs };
       }
       return { ok: true, view: { state: "upcoming", period, deadlineMs: null, opensMs: parseMs(nom.opens_at) }, serverNowMs };
     }
     return { ok: false };
+  }
+  async function isResultPublished(period) {
+    if (!period) return false;
+    try {
+      const set = await loadPublishedResults("xsb-honor-vote-entry.js");
+      return set.has(period);
+    } catch (_) {
+      return false;
+    }
+  }
+  function resultLink(c, period) {
+    if (!period || !/^\d{4}-\d{2}$/.test(period)) return c.href;
+    try {
+      const base = new URL(c.href, location.href);
+      const url = new URL("../" + period + ".html", base);
+      const h = (location.hash || "").replace(/^#/, "");
+      if (h === "leader" || h === "healer" || h === "buddy") url.hash = h;
+      return url.toString();
+    } catch (_) {
+      return c.href;
+    }
   }
   function part(root, name) {
     return root.querySelector('[data-hve-part="' + name + '"]');
@@ -178,8 +267,6 @@
   }
   function setQuiet(c, quiet) {
     if (quiet) {
-      const current = c.root.getAttribute("href");
-      if (current) c.href = current;
       c.root.removeAttribute("href");
       c.root.setAttribute("role", "note");
       c.root.removeAttribute("tabindex");
@@ -211,13 +298,19 @@
   }
   function applyView(c, view, serverNowMs) {
     c.lastView = view;
-    const copy = COPY[view.state];
+    const endedPublished = view.state === "ended" && view.published === true;
+    const copy = endedPublished ? ENDED_PUBLISHED : COPY[view.state];
     const quiet = view.state === "upcoming";
     setQuiet(c, quiet);
+    if (!quiet) {
+      const href = endedPublished ? resultLink(c, view.period) : c.href;
+      if (href) c.root.setAttribute("href", href);
+    }
     c.offsetMs = serverNowMs !== null ? serverNowMs - Date.now() : null;
     c.root.setAttribute("data-state", view.state);
+    c.root.setAttribute("data-result", endedPublished ? "published" : "none");
     c.root.removeAttribute("aria-busy");
-    const dKey = view.state + "|" + (view.period || "") + "|" + (view.deadlineMs === null ? "" : String(view.deadlineMs));
+    const dKey = view.state + "|" + (view.period || "") + "|" + (view.deadlineMs === null ? "" : String(view.deadlineMs)) + "|" + (endedPublished ? "published" : "waiting");
     if (c.deadlineKey !== dKey) {
       c.deadlineKey = dKey;
       c.deadlineFired = false;
@@ -288,7 +381,7 @@
       return;
     }
     if (view.state === "ended") {
-      setText(meta, "等待公布结果");
+      setText(meta, view.published === true ? ENDED_PUBLISHED.meta : "等待公布结果");
       return;
     }
     setText(meta, "");

@@ -898,3 +898,10 @@ html[data-theme="dark"] {
 @media (prefers-reduced-motion: reduce) {
   .hv-sk-bar::after, .hv-sk-line::after, .hv-sk-dot::after { animation: none; opacity: 0; }
 }
+
+/* 2027-01-02：投票结束且结果已公布，结束卡片的结果页主按钮。.vv-page a 的链接色优先级高于 .vv-btn--primary，
+   这里恢复深绿底上的浅金文字（含 visited / hover / active），避免对比度过低。 */
+.hv-page a.hv-ended-result-link,
+.hv-page a.hv-ended-result-link:visited,
+.hv-page a.hv-ended-result-link:hover,
+.hv-page a.hv-ended-result-link:active { color: var(--vv-on-forest); }
